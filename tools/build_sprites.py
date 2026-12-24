@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 import clips
-from pixels import Canvas, auto, ramp, rgb
+from pixels import ART, Canvas, auto, ramp, rgb
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites')
 PARENT = dict(torso='hips', head='torso', armR='torso', armL='torso', foreR='armR', foreL='armL', legR='hips', legL='hips', shinR='legR', shinL='legL')
@@ -42,27 +42,33 @@ class Body:
     def t(self, f, u): return self.J['hips'] + self.tf * f + self.tup * u  # on the trunk: f to the front, u up from the hips
 
 
-def strand(c, a, ang, n, step, r0, r1, ram, wave=0., ph=0., curl=0.):
+def strand(c, a, ang, n, step, r0, r1, ram, wave=0., ph=0., curl=0., glow=False, base=.52):
     """A lock of hair, a sash end, a ribbon: a chain that thins to its tip. ang 0 = down, 90 = back."""
-    p = np.array(a, float); r0 *= c.thin; r1 *= c.thin; step *= c.reach
-    for i in range(n):
-        t = i / n; g = math.radians(ang + curl * t + math.sin(ph + i * .9) * wave * (.3 + t)); q = p + np.array([-math.sin(g), math.cos(g)]) * step
-        c.limb(p, q, r0 + (r1 - r0) * t, r0 + (r1 - r0) * (t + 1 / n), ram); p = q
-    return p
-
-
-def arm(c, b, s, skin, sleeve, cuff, r=(2.5, 2.2, 1.9), glove=None, bare=False):
-    a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; r = [q * c.thin for q in r]
-    c.limb(a, e, r[0], r[1], skin if bare else sleeve); c.limb(e, h, r[1], r[2], glove if glove is not None else skin); m = e + (h - e) * .72
-    if cuff is not None: c.limb(m - (h - e) * .12, m, r[2] + .7, r[2] + .7, cuff)
-    c.ball(h, r[2] + .2, r[2] + .2, skin)
+    p = np.array(a, float); r0 *= c.thin; r1 *= c.thin; step *= c.reach; P = [p]; R = [r0]
+    for i in range(n): t = i / n; g = math.radians(ang + curl * t + math.sin(ph + i * .9) * wave * (.3 + t)); p = p + np.array([-math.sin(g), math.cos(g)]) * step; P.append(p); R.append(r0 + (r1 - r0) * (i + 1) / n)
+    c.tube(P, R, ram, glow, base); return p
 
 
 def leg(c, b, s, cloth, boot, r=(3.3, 2.7, 2.1), band=None):
     a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; r = [q * (c.thin if c.thin < 1 else 1) for q in r]; d = b.unit(f - k); fw = np.array([d[1], -d[0]]) if d[1] >= 0 else np.array([-d[1], d[0]])
-    c.limb(a, k, r[0], r[1], cloth); c.limb(k, f, r[1], r[2], boot); toe = f + fw * r[1] * 1.5 + d * .8
-    c.limb(f + d * .6, toe, r[2], r[2] * .72, boot)
+    c.tube([a, k], [r[0], r[1]], cloth); c.tube([k, k + (f - k) * .35, f], [r[1], r[1] * 1.05, r[2]], boot); toe = f + fw * r[1] * 1.5 + d * .8
+    c.tube([f + d * .6, toe], [r[2], r[2] * .72], boot)
     if band is not None: c.limb(k + d * 1.5 - fw * 1.6, k + d * 1.5 + fw * 1.6, .8, .8, band)
+
+
+def shoe(c, b, s, ram, r=2.0, long=4.2):
+    """A foot, flat to its shin's way."""
+    k, f = b.J['shin' + s], b.J['foot' + s]; d = b.unit(f - k); fw = np.array([d[1], -d[0]]) if d[1] >= 0 else np.array([-d[1], d[0]]); c.tube([f - d * .4 - fw * .8, f + fw * long * .5 + d * .5, f + fw * long + d * 1.0], [r, r, r * .6], ram)
+
+
+def face(c, b, skin, eye, r=5.0, brow=None, lash=False):
+    """Skull, jaw, nose, an eye that can be read, and an ear."""
+    q = r * b.s.get('hs', 1); c.tube([b.J['neck'] - b.up * 1.8, b.h(0, 2.4)], [q * .36, q * .38], skin, base=.3); c.ball(b.h(-.3, r + 1.0), q * .98, q * 1.02, skin)
+    if b.face <= -.15: return
+    c.poly([b.h(-2.4, 2.4), b.h(-.6, -.3), b.h(2.8, -.5), b.h(r * .92, 1.4), b.h(r * 1.0, r * .8), b.h(r * .95, r * 1.5), b.h(-1, r * 1.6)], skin, curve=True, base=.56, tilt=(-.02, -.3))
+    c.tube([b.h(r * .84, r * 1.12), b.h(r * 1.03, r * .84), b.h(r * .84, r * .72)], [.35, .55, .3], skin, base=.66)
+    c.tube([b.h(r * .3, r * 1.12), b.h(r * .95, r * 1.1)], [.5, .45], np.array([skin[1]] * 2))  # no eyes: only the shade under the brow
+    c.ball(b.h(-r * .3, r * .9), q * .17, q * .25, skin, base=.62)
 
 
 def trunk(c, b, top, wide=(6.4, 4.6), base=.55):
@@ -80,169 +86,203 @@ def head(c, b, skin, eye, r=5.0):
 
 
 # ---------------------------------------------------------------- the heroes
-G = ramp('#ffd27a', '#fff0b4', '#ffffff')
+G = ramp('#ffb84a', '#ffe08a', '#fff6cc')
 def ashka(c, b, w):
-    """Fire: a bare-armed brawler. Wine coat open to the waist, iron vents on the forearms, a mane that burns at the ends."""
-    skin, coat, dark, iron, gold = auto('#c98a5e'), auto('#a3302a'), auto('#3a2a34'), auto('#6b7284'), auto('#d99a3a'); hair = ramp('#4a1a1c', '#8a2a1e', '#d1481f', '#f28a2c', '#ffd25e')
-    vent = lambda s: [c.limb(b.J['fore' + s] + (b.J['hand' + s] - b.J['fore' + s]) * t, b.J['fore' + s] + (b.J['hand' + s] - b.J['fore' + s]) * (t + .06), .9, .9, G, True) for t in (.3, .62)]
-    strand(c, b.t(-3, 2), w['cloth'] * .8 + 6, 6, 2.1, 3.0, 1.6, coat, 9, w['ph']); arm(c, b, 'L', skin, coat, None, (2.6, 2.6, 2.0), iron, True); leg(c, b, 'L', dark, auto('#5a2026'))
-    for i, (u, a, n) in enumerate(((8.4, 84, 6), (6.4, 66, 7), (4, 48, 7))): strand(c, b.h(-3, u), a + w['hair'], n, 1.9, 2.4, .6, hair, 16, w['ph'] + i)
-    leg(c, b, 'R', dark, auto('#6e262b'), band=gold); T = trunk(c, b, coat); c.poly([b.t(1.2, T), b.t(3.2, T), b.t(2.8, 2), b.t(.4, 1)], skin)
-    c.limb(b.t(-3, 1), b.t(3, 1), 1.3, 1.3, gold); c.ball(b.t(2.2, 1), 1.2, 1.2, G, True); strand(c, b.t(1.6, 0), w['cloth'] * .25 - w['front'], 5, 2.2, 2.2, 1.4, coat, 6, w['ph'] + 2)
-    head(c, b, skin, rgb('#2a1420')); 
-    for f, u, a, n in ((-2.4, 8.6, 128, 5), (-.4, 10, 152, 6), (1.8, 10, 170, 5), (3.6, 9, 196, 3)): strand(c, b.h(f, u), a - (0 if b.face > -.15 else 60), n, 1.7, 2.1, .5, hair, 12, w['ph'] * 1.4 + f)
-    c.limb(b.h(-4.6, 7.4), b.h(4.7, 8.2), 1.0, 1.0, gold); c.limb(b.h(-2.6, 4.2), b.h(-2.4, 7), 1.5, 1.7, dark)
-    arm(c, b, 'R', skin, coat, None, (2.8, 2.8, 2.2), iron, True); vent('R'); c.ball(b.J['armR'] - b.tup * -.6, 3.0, 2.3, gold)
+    """Fire: compact and broad, a pit fighter. Iron gauntlets as big as her head, loose trousers, a mane that is mostly flame."""
+    skin, coat, dark, iron, gold = auto('#b97a50'), ramp('#4a1420', '#7c1f22', '#b03426', '#d9543a'), ramp('#1c1622', '#2c2230', '#44323e', '#5e4650'), ramp('#2a2c3a', '#454a5c', '#6c7488', '#a2acba', '#d8dde0'), ramp('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e'); hair = ramp('#7c1a16', '#b82c16', '#e4561c', '#f88c2a', '#ffc04a'); hot = ramp('#ff9a2e', '#ffc650', '#ffe894')
+    def limb_leg(s):
+        a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; m = k + (f - k) * .52; c.tube([k, f], [2.0, 1.8], gold if s == 'R' else auto('#8a5a2a')); shoe(c, b, s, dark, 2.0, 4.4); c.tube([a, a + (k - a) * .55, k, m], [3.5, 4.5, 4.4, 2.5], dark); c.tube([m - b.unit(f - k) * .3, m + b.unit(f - k) * .9], [2.5, 2.3], coat)
+    def gaunt(s):
+        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); n = np.array([u[1], -u[0]]); c.tube([a, a + (e - a) * .4, e], [2.6, 2.9, 2.2], skin); c.tube([e + u * .4, e + u * 3.4, h - u * .6], [2.6, 3.7, 3.3], iron); c.tube([e + u * .2 - n * 2.4, e + u * .2 + n * 2.4], [.9, .9], gold)
+        c.tube([h, h + u * 1.8], [3.3, 2.9], iron); [c.tube([e + (h - e) * t - n * 1.7, e + (h - e) * t + n * 1.7], [.6, .6], G, True) for t in (.5,)]; c.tube([h + u * 2.8 - n * 1.9, h + u * 2.8 + n * 1.9], [.9, .9], gold)
+    strand(c, b.t(-3, 3), w['cloth'] * .9 + 14, 7, 2.3, 2.5, 1.2, coat, 13, w['ph']); gaunt('L'); limb_leg('L')
+    for f, u, a, n, r in ((-3, 8, 88, 8, 4.2), (-2.6, 4, 62, 7, 3.8)): strand(c, b.h(f, u), a + w['hair'] * .8, n, 2.2, r, .4, hair, 15, w['ph'] + u); strand(c, b.h(f - 1, u), a + w['hair'] * .8, n - 3, 2.1, r * .42, .4, hot, 15, w['ph'] + u, 0, True)
+    limb_leg('R'); T = b.s['torso'] * b.k + 1.6; c.poly([b.t(-5.8, T - .4), b.t(-2, T + .8), b.t(3.4, T + .4), b.t(6.2, T - 1.6), b.t(5.4, T * .62), b.t(3.4, T * .3), b.t(3.5, -1), b.t(-3.7, -1), b.t(-3.6, T * .3), b.t(-6, T * .62)], skin, curve=True)
+    c.tube([b.t(2.6, T * .72), b.t(5, T * .64)], [.35, .25], np.array([skin[0]] * 2)); c.tube([b.t(2.4, T * .5), b.t(2.2, T * .2)], [.3, .2], np.array([skin[1]] * 2))
+    c.poly([b.t(-6.2, T), b.t(-1.6, T + 1.4), b.t(1.4, T + .6), b.t(.2, T * .66), b.t(-1.4, T * .36), b.t(-4.6, T * .34), b.t(-6.6, T * .7)], coat, curve=True); c.tube([b.t(-3.4, T + 1.2), b.t(-.6, T + 1.6), b.t(1.4, T + .4)], [1.5, 1.6, 1.0], coat, base=.66)
+    c.tube([b.t(-3.7, 1.0), b.t(3.7, 1.2)], [2.0, 2.0], gold); c.tube([b.t(-3.7, 2.4), b.t(3.6, 2.6)], [.6, .6], coat); strand(c, b.t(2.4, .4), w['cloth'] * .3 - w['front'], 5, 2.1, 1.9, 1.2, coat, 8, w['ph'] + 2)
+    face(c, b, skin, rgb('#2a0f14'), brow=rgb('#5a1a18')); back = 0 if b.face > -.15 else 60
+    for f, u, a, n, r in ((-2.8, 9.4, 112, 8, 4.0), (.6, 10.6, 136, 7, 3.7)): strand(c, b.h(f, u), a - back, n, 2.0, r, .3, hair, 13, w['ph'] * 1.4 + f, 34); strand(c, b.h(f, u + .4), a - back, n - 1, 1.9, r * .45, .2, hot, 13, w['ph'] * 1.4 + f, 34, True)
+    c.tube([b.h(-4.6, 7.6), b.h(0, 8.3), b.h(4.9, 7.9)], [1.0, 1.0, .9], gold); gaunt('R'); c.poly([b.J['armR'] + b.tf * -4 + b.tup * 1.2, b.J['armR'] + b.tup * 3.6, b.J['armR'] + b.tf * 3.8 + b.tup * .8, b.J['armR'] + b.tf * 2.6 - b.tup * 2.2, b.J['armR'] - b.tf * 3 - b.tup * 2.4], coat, curve=True, base=.66)
 
 
 def maren(c, b, w):
-    """Water: a tide-dancer. Long open coat, pearl at the brow, a braid that swings like a rope of water."""
-    skin, coat, dark, foam, aqua = auto('#8d5a3c'), auto('#2f6796'), auto('#23345c'), auto('#c9dcdc'), auto('#4aa6b8'); hair = ramp('#141830', '#1f2b52', '#2f4a80', '#4f7cb4'); glow = ramp('#8df0ff', '#c8fbff', '#ffffff')
-    strand(c, b.t(-2.6, 3), w['cloth'] + 6, 8, 2.2, 3.4, 2.0, coat, 10, w['ph']); arm(c, b, 'L', skin, coat, aqua); leg(c, b, 'L', dark, auto('#9db4b8'))
-    e = strand(c, b.h(-3.6, 5.4), 34 + w['hair'] * .9, 9, 2.0, 2.2, 1.2, hair, 13, w['ph'], -12); c.ball(e, 1.6, 1.6, glow, True)
-    leg(c, b, 'R', dark, foam, band=aqua); T = trunk(c, b, coat, (6.0, 4.2)); c.poly([b.t(.6, T), b.t(3, T), b.t(-1.6, 2), b.t(-3, 2)], dark); c.limb(b.t(-2.6, T - .4), b.t(2.8, T - .4), 1.3, 1.3, foam)
-    c.limb(b.t(-2.6, 1), b.t(2.8, 1), 1.3, 1.3, aqua); strand(c, b.t(1.4, 0), w['cloth'] * .3 - w['front'], 6, 2.0, 1.6, .9, aqua, 9, w['ph'] + 2); strand(c, b.t(-2.2, 2), w['cloth'] * .7, 7, 2.1, 2.8, 1.7, coat, 9, w['ph'] + 1)
-    head(c, b, skin, rgb('#0e1024')); c.ball(b.h(-1.4, 7.4), 5.0, 4.0, hair); c.limb(b.h(-3.4, 3.6), b.h(-3, 7), 2.0, 2.4, hair); c.limb(b.h(1.6, 8.8), b.h(3.8, 7.2), 1.2, .8, hair)
-    c.limb(b.h(-4.4, 7.6), b.h(4.6, 7.5), .7, .7, foam); c.ball(b.h(4.2, 7.6), 1.2, 1.3, glow, True); strand(c, b.h(-2, 9.6), 118 + w['hair'] * .2, 3, 1.8, 1.1, .5, aqua)
-    arm(c, b, 'R', skin, coat, aqua); c.ball(b.J['armR'], 2.8, 2.4, foam)
+    """Water: tall and very still, a tide-singer. A long gown that moves like a slow wave, wide sleeves, hair to her waist."""
+    skin, gown, deep, foam, aqua = auto('#7c4c34'), ramp('#173a62', '#1f5688', '#2f7cae', '#58a8cc', '#9ad6e2'), ramp('#0e1838', '#16264e', '#213a6c', '#335488'), ramp('#7ea6b4', '#b4d2d8', '#e0f0ee', '#ffffff'), ramp('#1f7488', '#3fa6b4', '#7cd8d6', '#c8fbf2'); hair = ramp('#0e1230', '#182046', '#26356a', '#3c5594'); glow = ramp('#8df0ff', '#d4fcff', '#ffffff')
+    fl = lambda k, a=1.: math.sin(w['ph'] * 1.0 + k) * a; blow = w['cloth'] * .11; T = b.s['torso'] * b.k + 1.4; hip, kR, kL, fR, fL = b.J['hips'], b.J['shinR'], b.J['shinL'], b.J['footR'], b.J['footL']
+    def sleeve(s, top):
+        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); c.tube([h - u * 1.6, h + u * 1.4], [1.35, 1.2], skin); c.tube([a, e, h - u * 1.4], [2.1, 1.8, 2.1], top); q = h - u * 1.2; d = math.radians(w['cloth'] * .7 + fl(2, 5)); v = np.array([-math.sin(d), math.cos(d)])
+        c.poly([e + u * 1.6, q + u * .6, q + v * 5 + u * .5, q + v * 10.5 - u * 2.4, q + v * 7 - u * 4.6, e + v * 1.8], top, curve=True, base=.5); c.tube([q + u * .5, q + v * 5 + u * .3, q + v * 9.6 - u * 2.2], [.6, .6, .4], foam)
+    e = strand(c, b.h(-3.0, 6.4), 20 + w['hair'] * .9, 12, 2.1, 3.0, 1.0, hair, 11, w['ph'], -8); sleeve('L', deep)
+    def skirt(knee, foot, ram, wd, ln, k): # from the waist over a knee to the hem, pulled back by the wind
+        back = min(kR[0], kL[0], hip[0]) - 1.5; lo = max(fR[1], fL[1], hip[1] + 14) + .6; c.poly([b.t(2.8, 1.6), (max(knee[0], hip[0]) + 2.6, knee[1] - 1), (foot[0] + wd * .62 - blow * .3 + fl(k, .6), lo - ln), (foot[0] - wd * .2, lo - ln * .4), (min(foot[0], back) - wd * .7 - blow, lo - ln * .2 + fl(k + 1, .7)), (min(foot[0], back) - wd - blow * 1.7 + fl(k + 2, .8), lo - ln - blow * .5), (back - 1.4 - blow * .5, (hip[1] + lo) / 2), b.t(-3.0, 2)], ram, curve=True, tilt=(-.2, -.36))
+        for x in (.15, .5, .82): q = np.array([(foot[0] + wd * .5) * x + (min(foot[0], back) - wd - blow) * (1 - x), lo - ln * .8]); c.tube([b.t(2 * x - 1, 0), (np.array(b.t(2 * x - 1, 0)) + q) / 2 + (1.5 - blow * .3, 0), q], [.25, .5, .9], np.array([ram[0] * .5 + ram[1] * .5] * 2))
+        return lo
+    shoe(c, b, 'L', deep, 1.5, 3.4); skirt(kL, fL, deep, 5, .4, 3); c.tube([b.J['legR'], kR, fR], [2.6, 2.2, 1.5], skin); shoe(c, b, 'R', foam, 1.5, 3.6); back = min(kR[0], hip[0])
+    lo = max(fR[1], fL[1], hip[1] + 14); K = [b.t(2.4, 2), (hip[0] + (kR[0] - hip[0]) * .75 + 1.4, kR[1] - 3), (back + 1.0 + (fR[0] - back) * .3 - blow * .4, lo - 5), (back - 2.2 - blow + fl(1, .7), lo - .6), (back - 7.6 - blow * 1.8 + fl(2, .9), lo - 2.4 - blow * .5), (back - 4 - blow * .7, (hip[1] + lo) / 2), b.t(-3.2, 2)]; c.poly(K, gown, curve=True, tilt=(-.22, -.34)); c.tube([K[1], K[2], K[3], K[4]], [.35, .55, .6, .5], foam)
+    for x, y in ((.3, 1), (.62, 2)): q = (np.array(K[3]) * (1 - x) + np.array(K[4]) * x) - (0, 1.5); c.tube([b.t(-y * .8, 0), (np.array(b.t(-y, 0)) + q) / 2 + (1, 0), q], [.25, .5, .8], np.array([gown[1]] * 2))
+    c.poly([b.t(-4.0, T - .6), b.t(-1.4, T + .8), b.t(2.6, T + .5), b.t(4.2, T - 1.6), b.t(4.6, T * .66), b.t(2.2, T * .32), b.t(2.8, 0), b.t(-3.2, 0), b.t(-2.6, T * .34), b.t(-4.2, T * .7)], gown, curve=True); c.poly([b.t(.8, T + .4), b.t(3.2, T - .2), b.t(3.4, T * .7), b.t(1.4, T * .5)], skin, curve=True); c.tube([b.t(.2, T + .4), b.t(1.2, T * .52), b.t(3.9, T * .68)], [.7, .6, .6], foam)
+    c.tube([b.t(-2.9, 1.8), b.t(2.7, 2.2)], [1.1, 1.1], aqua); c.ball(b.t(2.2, 2.1), 1.1, 1.1, glow, True); strand(c, b.t(2.0, 1), w['cloth'] * .3 - w['front'] * .8, 8, 2.1, 1.1, .7, aqua, 8, w['ph'] + 2); c.tube([b.t(-3.4, T + .4), b.t(-.6, T + 1.8)], [1.5, 1.2], foam)
+    face(c, b, skin, rgb('#0c1030'), brow=hair[1], lash=True); c.poly([b.h(-6, 4), b.h(-5.6, 9.6), b.h(-1.4, 12), b.h(3, 11), b.h(5.0, 8.4), b.h(1.6, 8.6), b.h(-.8, 6.4), b.h(-1.8, 1.4), b.h(-4.8, .8)], hair, curve=True, base=.6); c.tube([b.h(1.4, 9.6), b.h(4.2, 8.2), b.h(4.2, 5.8)], [1.0, .8, .25], hair)
+    c.tube([b.h(-5.2, 8.6), b.h(0, 9.4), b.h(5.0, 8.2)], [.55, .6, .55], foam); c.ball(b.h(4.4, 8.6), 1.1, 1.3, glow, True); [c.tube([b.h(f, 10.4), b.h(f - 1.2, 10.4 + L)], [.8, .2], aqua) for f, L in ((-3.4, 4.4), (-1, 5.8), (1.4, 4.2))]; c.ball(e, 1.4, 1.7, glow, True); sleeve('R', gown)
 
 
 def linden(c, b, w):
-    """Grass: a seed-keeper in a wide leaf hat and bark shoulders, with a staff that is still alive."""
-    skin, coat, bark, straw, leaf = auto('#cfa27c'), auto('#4f5f34'), auto('#4e382a'), auto('#a88a4e'), ramp('#1c2a1e', '#34452a', '#566634', '#7f8a44', '#aeb268'); glow = ramp('#c9e88a', '#ecffb8', '#ffffff')
-    strand(c, b.t(-2.6, 3), w['cloth'] * .8 + 4, 7, 2.2, 3.4, 2.4, coat, 7, w['ph']); arm(c, b, 'L', skin, coat, straw); leg(c, b, 'L', bark, auto('#6a5636'))
-    strand(c, b.h(-3, 4.4), 14 + w['hair'] * .7, 6, 2.0, 2.4, 1.2, straw, 9, w['ph']); leg(c, b, 'R', bark, straw)
-    T = trunk(c, b, coat, (6.8, 5.0)); c.limb(b.t(-3.4, T - 1), b.t(3, 2), .8, .8, straw); c.limb(b.t(-3, 1), b.t(3, 1), 1.3, 1.3, straw); c.ball(b.t(-2.4, .4), 1.9, 2.3, bark)
-    strand(c, b.t(.8, 0), w['cloth'] * .3 - w['front'], 5, 2.2, 2.6, 1.8, coat, 6, w['ph'] + 1); head(c, b, skin, rgb('#241a18')); c.limb(b.h(-3, 3), b.h(-3, 6.4), 1.8, 2.0, straw)
-    c.poly([b.h(-9.4, 6.4), b.h(9, 6.8), b.h(6, 9), b.h(-6, 9)], leaf, base=.5); c.poly([b.h(-5.6, 8.4), b.h(5.4, 8.6), b.h(2.4, 12.4), b.h(-2, 13.6), b.h(-4, 12)], leaf, base=.62); c.limb(b.h(-5, 8.8), b.h(5, 9), .8, .8, straw)
-    strand(c, b.h(-1.4, 12.6), 140, 3, 1.6, .9, .6, bark); c.dot(*b.h(5.6, 9), rgb('#d98ea6')); c.dot(*b.h(4.8, 9.6), rgb('#f0c0cc'))
-    h = b.J['handR']; f = b.pose.get('armR', (0, 0, 0))[0] + b.pose.get('foreR', (0, 0, 0))[0]; g = math.radians(w.get('staff', 8) + max(0, -f - 70) * .5); d = np.array([math.sin(g), -math.cos(g)])
-    c.limb(h - d * 15, h + d * 19, 1.1, 1.0, bark); n = np.array([-d[1], d[0]])
-    for q in (-1, 1): c.limb(h + d * 18, h + d * 23 + n * q * 3, .9, .7, bark); c.ball(h + d * 21 + n * q * 4.4, 2.0, 1.1, leaf, rot=g + q)
-    c.ball(h + d * 22.4, 2.1, 2.5, glow, True); arm(c, b, 'R', skin, coat, straw); c.ball(b.J['armR'], 3.8, 2.8, bark); c.dot(*(b.J['armR'] + (-1, -2.4)), leaf[4]); c.dot(*(b.J['armR'] + (1, -2.6)), leaf[3])
+    """Grass: a small, round, very old root-keeper. Mostly hat and beard, with a sapling growing out of the pot on his back."""
+    skin, robe, bark, moss, clay = auto('#b9835a'), ramp('#2a2e20', '#414a2a', '#5f6a38', '#83894e'), ramp('#241a18', '#3e2c24', '#604636', '#8a6a4e'), ramp('#4c5a3a', '#7c8a5a', '#b0b88a', '#e0e2c0', '#f6f4de'), ramp('#5a2a20', '#8c4630', '#ba6a44', '#dc9468'); leaf, glow = ramp('#24361e', '#3c5628', '#5f7c34', '#8ca244', '#c0c868'), ramp('#c9e88a', '#ecffb8', '#ffffff')
+    T = b.s['torso'] * b.k + 1.6; sw = w['cloth'] * .10; fl = lambda k, a=1.: math.sin(w['ph'] + k) * a
+    def leaf_(p, ang, L, r, ram=leaf): g = math.radians(ang); d = np.array([math.sin(g), -math.cos(g)]); n = np.array([-d[1], d[0]]); p = np.array(p, float); c.poly([p, p + d * L * .3 + n * r, p + d * L * .7 + n * r * .8, p + d * L, p + d * L * .7 - n * r * .8, p + d * L * .3 - n * r], ram, curve=True, base=.6); c.tube([p, p + d * L * .85], [.25, .2], np.array([ram[1]] * 2))
+    def armb(s): a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); c.tube([a, e, e + u * 2.4], [2.9, 2.9, 3.4], robe); c.tube([e + u * 2.2, h], [1.8, 1.9], skin); c.ball(h + u * .4, 2.2, 2.1, skin)
+    def legb(s): a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, k, f], [3.0, 2.8, 2.4], bark); shoe(c, b, s, bark, 2.4, 4.8); c.tube([f - b.unit(f - k) * 1.5 - (1.8, 0), f - b.unit(f - k) * 1.5 + (1.8, 0)], [.7, .7], moss)
+    P = b.t(-8.2, T * .62); c.tube([P + b.tup * 2, P + b.tup * 7 - b.tf * 1.0, P + b.tup * 12 - b.tf * (1.5 + sw * .5)], [.9, .8, .5], bark); [leaf_(P + b.tup * y - b.tf * x, a + fl(i, 5) - sw * 3, L, r) for i, (x, y, a, L, r) in enumerate(((1, 7.4, -72, 6.4, 1.9), (1, 9, 52, 5.6, 1.7), (1.4, 11, -44, 6.6, 2.0), (1.5, 12, 14, 6.4, 1.9)))]
+    c.poly([P - b.tf * 3.6 + b.tup * 2.4, P + b.tf * 3.6 + b.tup * 2.4, P + b.tf * 2.6 - b.tup * 4.6, P - b.tf * 2.4 - b.tup * 4.6], clay, tilt=(-.3, -.2)); c.tube([P - b.tf * 3.8 + b.tup * 2.4, P + b.tf * 3.8 + b.tup * 2.4], [1.2, 1.2], clay, base=.62)
+    armb('L'); legb('L'); legb('R'); c.poly([b.t(-5, T), b.t(0, T + 1.6), b.t(4.6, T), b.t(6.6, T * .55), b.t(6.6, T * .12), b.t(5.4, -3.6), b.t(1 - sw, -4.6 + fl(1, .4)), b.t(-5.4 - sw, -4 + fl(2, .5)), b.t(-6.2, T * .2), b.t(-6.0, T * .7)], robe, curve=True)
+    c.tube([b.t(-6, T * .2), b.t(0, T * .1), b.t(6.4, T * .2)], [1.0, 1.0, 1.0], bark); c.tube([b.t(-4.6, T * .9), b.t(1, T * .5), b.t(5, T * .2)], [.7, .7, .7], clay); c.ball(b.t(-3, T * .02), 2.0, 2.3, clay)
+    face(c, b, skin, rgb('#241a18'), brow=moss[3]); c.ball(b.h(5.4, 4.4), 1.5, 1.3, skin, base=.66)
+    c.poly([b.h(-4.4, 4.6), b.h(-1, 3.4), b.h(4.6, 3.2), b.h(5.8, .4), b.h(5.0 - sw * .5, -5), b.h(2.2 - sw + fl(0, .6), -10.6), b.h(-1 - sw, -6), b.h(-4.4, -1)], moss, curve=True, base=.66); [c.tube([b.h(x, 1.6), b.h(x + .3 - sw * .5, -3), b.h(1.8 + x * .2 - sw + fl(0, .5), -8)], [.2, .5, .2], np.array([moss[1]] * 2)) for x in (-1.6, 1.0, 3.4)]; c.tube([b.h(.6, 3.2), b.h(4, 3.6), b.h(6.4, 2.2)], [.6, 1.2, .4], moss, base=.76); c.tube([b.h(1, 6.8), b.h(4.8, 6.4)], [.9, .7], moss, base=.76)
+    # the hat: one enormous leaf, folded over him
+    c.poly([b.h(-14.6 - sw, 4.4 + fl(1, .5)), b.h(-9, 7.6), b.h(-2, 9.6), b.h(6, 8.6), b.h(13.6, 5.0), b.h(16, 6.4), b.h(10, 11), b.h(3, 13.2), b.h(-5, 13.4), b.h(-11, 10)], leaf, curve=True, base=.58, tilt=(-.12, -.5)); c.poly([b.h(-6, 10.4), b.h(6.2, 10.2), b.h(4.4, 14.2), b.h(0, 16.2), b.h(-6, 16.4), b.h(-12.4 - sw * .8, 14.2 + fl(2, .7)), b.h(-7, 13.6)], leaf, curve=True, base=.66)
+    [c.tube([b.h(0, 11.6), b.h(x * .5, 11.6 - abs(x) * .06), b.h(x, 10.2 - abs(x) * .25)], [.4, .35, .2], np.array([leaf[1]] * 2)) for x in (-11, 11)]; c.tube([b.h(-5.8, 10.8), b.h(0, 11.4), b.h(6, 10.6)], [.9, 1.0, .9], clay); [c.ball(b.h(4.6 + x, 11.8 + y), 1.0, 1.0, ramp('#c86a88', '#f0a8bc', '#ffe0e4')) for x, y in ((0, 0), (1.4, .8), (.4, 1.6))]
+    h = b.J['handR']; f = b.pose.get('armR', (0, 0, 0))[0] + b.pose.get('foreR', (0, 0, 0))[0]; g = math.radians(w.get('staff', 8) + max(0, -f - 70) * .5); d = np.array([math.sin(g), -math.cos(g)]); n = np.array([-d[1], d[0]])
+    c.tube([h - d * 14, h - d * 5 + n * .7, h + d * 7 - n * .6, h + d * 16 + n * .8, h + d * 21 + n * 3.6, h + d * 25 + n * 2.4, h + d * 25.4 - n * 1.4], [1.0, 1.3, 1.2, 1.4, 1.2, .9, .4], bark); q = h + d * 20.6 - n * .4; c.tube([h + d * 25 - n * .8, q + d * 2], [.25, .25], bark); c.ball(q, 2.2, 2.6, glow, True); leaf_(h + d * 17 + n * .8, math.degrees(g) + 70, 5, 1.5); leaf_(h + d * 13, math.degrees(g) - 60, 4.4, 1.3); armb('R')
 
 
 # ---------------------------------------------------------------- what they become
 def shard(c, a, ang, L, r, ram, glow=False):
     g = math.radians(ang); d = np.array([math.sin(g), -math.cos(g)]); n = np.array([-d[1], d[0]]); a = np.array(a, float)
-    c.poly([a - n * r, a + d * L * .3 - n * r * 1.1, a + d * L, a + d * L * .25 + n * r * .2], ram, glow, base=.75); c.poly([a + n * r, a + d * L * .3 + n * r, a + d * L, a + d * L * .25 + n * r * .1], ram, glow, base=.4)
+    c.poly([a - n * r, a + d * L * .3 - n * r * 1.1, a + d * L, a + d * L * .25 + n * r * .2], ram, glow, base=.8, tilt=(0, 0)); c.poly([a + n * r, a + d * L * .3 + n * r, a + d * L, a + d * L * .25 + n * r * .1], ram, glow, base=.4, tilt=(0, 0))
 
 
-def giant(c, b, w, main, limb_, glow, back, crown, legs=True):
-    """The frame the three giants share: tall and lean, wide at the shoulder, narrow at the waist, long hands."""
-    k = b.k / 26
-    back()
-    def A(s):
-        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); n = u[::-1] * (1, -1); c.limb(a, e, 2.7 * k, 1.9 * k, main); c.limb(e, h, 2.1 * k, 2.3 * k, limb_); c.limb(e + (h - e) * .2, e + (h - e) * .7, .5 * k, .4 * k, glow, True)
-        for q in (-1.3, -.1, 1.1): c.limb(h + n * q * k, h + n * q * k * 1.3 + u * 4.2 * k, .9 * k, .4 * k, limb_)
-    A('L')
-    if legs:
-        for s in 'LR': leg(c, b, s, main, limb_, (3.1 * k, 2.2 * k, 1.7 * k)); q = b.J['shin' + s]; c.limb(q, q + (b.J['foot' + s] - q) * .6, .5 * k, .3 * k, glow, True)
-    T = b.s['torso'] * b.k + 1.6 * k; c.poly([b.t(-5.4 * k, T), b.t(5 * k, T + .6 * k), b.t(5.6 * k, T * .72), b.t(2.6 * k, T * .3), b.t(3 * k, -1 * k), b.t(-3.2 * k, -1 * k), b.t(-2.8 * k, T * .3), b.t(-6 * k, T * .74)], main)
-    for y in (.38, .5, .62): c.limb(b.t(.4 * k, T * y), b.t(3 * k, T * (y + .04)), .35 * k, .3 * k, limb_)  # ribs
-    return T, A
+def claws(c, h, u, k, r, L, ram, n=3, spread=1.5):
+    v = np.array([u[1], -u[0]]); [c.tube([h + v * q * r * .6, h + v * q * r * spread * .7 + u * L * .5, h + v * q * r * .5 + u * L], [r * .42, r * .36, .2], ram) for q in np.linspace(-1, 1, n)]
 
 
 def titan_cold(c, b, w):
-    """Coldfire. Everything warm holds a little fire; she calls all of it home, and what is left is this."""
-    k = b.k / 26; main, ice, glow = ramp('#142244', '#223f74', '#3464a4', '#5a97cc', '#a4d8f0'), ramp('#2f5f9c', '#5fa3d4', '#a0dcf4', '#d8f6ff', '#ffffff'), ramp('#c8f6ff', '#eaffff', '#ffffff')
-    def back():
-        for a, L, f in ((-74, 15, -4), (-50, 20, -3), (-26, 17, -1)): shard(c, b.t(f * k, b.s['torso'] * b.k * .9), a, L * k, 2 * k, ice)
-    T, A = giant(c, b, w, main, ice, glow, back, None); c.poly([b.t(.6 * k, T * .86), b.t(3.6 * k, T * .74), b.t(1.8 * k, T * .44)], glow, True); C = b.h(0, 5 * k); c.ball(C, 3.7 * k, 4.6 * k, main)
-    c.poly([b.h(0, 2 * k), b.h(6 * k, 2.4 * k), b.h(6 * k, 7 * k), b.h(0, 7 * k)], ice); c.limb(b.h(2.4 * k, 5.4 * k), b.h(5 * k, 5 * k), .9 * k, .7 * k, glow, True)
-    for f, a, L in ((-4, -46, 11), (-2, -22, 14), (0.4, -4, 17), (3, 14, 12)): shard(c, b.h(f * k, 8.6 * k), a + math.sin(w['ph'] + f) * 5, L * k, 2 * k, ice if f != .4 else glow, f == .4)
-    A('R'); shard(c, b.J['armR'] + (0, -1 * k), -28, 9 * k, 2.4 * k, ice); shard(c, b.J['armR'] + (0, 0), -62, 7 * k, 1.8 * k, ice)
+    """Coldfire. Ashka's mane frozen where it blew, her gauntlets grown to claws, and one ember left in the chest."""
+    k = b.k / 26; main, ice, glow = ramp('#10203e', '#1c3a66', '#2e5c94', '#4a86bc'), ramp('#2c6494', '#58a0c8', '#9cd6ea', '#e2faff'), ramp('#9cecff', '#d8fbff', '#ffffff')
+    def armc(s):
+        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); n = np.array([u[1], -u[0]]); c.tube([a, a + (e - a) * .4, e], [2.9 * k, 2.6 * k, 1.6 * k], main); c.poly([e - u * 1.2 * k + n * 1.8 * k, e + u * 4 * k + n * 4.4 * k, h + n * 3 * k, h + u * 1.5 * k, h - n * 3 * k, e + u * 4 * k - n * 3.4 * k, e - u * 1.2 * k - n * 1.8 * k], ice, tilt=(-.3, -.4)); claws(c, h, u, k, 3 * k, 6.5 * k, ice); c.tube([e + u * 2 * k, h - u * 1.5 * k], [.7 * k, .5 * k], glow, True)
+    for f, u, a, L, r in ((-3, 8, -96, 24, 3.0), (-3.4, 5, -118, 20, 2.8), (-2.4, 10, -74, 27, 3.0), (-1, 12, -52, 25, 2.8)): shard(c, b.h(f * k, u * k), a + math.sin(w['ph'] + f) * 3, L * k, r * k, ice)
+    armc('L')
+    for s in 'LR': a, q, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; u = b.unit(f - q); n = np.array([u[1], -u[0]]); c.tube([a, a + (q - a) * .4, q], [3.0 * k, 3.1 * k, 1.7 * k], main); shoe(c, b, s, ice, 1.5 * k, 5 * k); c.poly([q - u * 3 * k + n * .6 * k, q + n * 2.6 * k, f + n * 1.2 * k, f - n * 1.4 * k, q - n * 2.2 * k], ice, tilt=(-.3, -.4))
+    T = b.s['torso'] * b.k + 1.6 * k; c.poly([b.t(-5.6 * k, T - .6 * k), b.t(-1 * k, T + 1.6 * k), b.t(5.6 * k, T), b.t(6.4 * k, T * .74), b.t(3 * k, T * .4), b.t(2.2 * k, T * .2), b.t(3.2 * k, -1.4 * k), b.t(-3.2 * k, -1.4 * k), b.t(-2.4 * k, T * .28), b.t(-6 * k, T * .72)], main, curve=True); c.poly([b.t(1.4 * k, T * .92), b.t(4.6 * k, T * .74), b.t(2.6 * k, T * .46), b.t(1 * k, T * .66)], glow, True)
+    strand(c, b.t(-2 * k, 1 * k), w['cloth'] * .5 + 10, 7, 3 * k, 2.4 * k, .4 * k, ice, 7, w['ph']); strand(c, b.t(2 * k, 1 * k), w['cloth'] * .2 - w['front'] * .5, 6, 3 * k, 2 * k, .4 * k, ice, 6, w['ph'])
+    c.tube([b.J['neck'] - b.up * 2 * k, b.h(0, 3 * k)], [1.8 * k, 1.8 * k], main); c.poly([b.h(-4.4 * k, 4 * k), b.h(-1 * k, .4 * k), b.h(3.8 * k, -.4 * k), b.h(5.4 * k, 5 * k), b.h(4.2 * k, 10 * k), b.h(-2 * k, 11 * k), b.h(-5 * k, 8 * k)], main, curve=True, base=.66); c.poly([b.h(1.6 * k, 8 * k), b.h(5.8 * k, 7.4 * k), b.h(5.6 * k, 5.2 * k), b.h(2.4 * k, 5.4 * k)], glow, True)
+    for f, a, L in ((-2.6, -62, 18), (-.4, -40, 20), (2, -18, 17), (4, 6, 11)): shard(c, b.h(f * k, 9.4 * k), a + math.sin(w['ph'] + f) * 3, L * k, 2.4 * k, ice)
+    armc('R'); shard(c, b.J['armR'] + (-1 * k, 0), -58, 11 * k, 3.4 * k, ice); shard(c, b.J['armR'] + (1 * k, -.6 * k), -26, 8 * k, 2.8 * k, ice)
 
 
 def titan_storm(c, b, w):
-    """Storm. The cloud is water that learned to fly; she remembered how."""
-    k = b.k / 26; main, lit, glow = ramp('#161630', '#272a52', '#404680', '#626cae', '#9aa2d8'), ramp('#23244a', '#3c4176', '#5e68a6', '#8d98d0', '#c8d0f4'), ramp('#d8c4ff', '#f2e8ff', '#ffffff')
-    puff = lambda P, r, n, s: [c.ball(P + np.array([math.cos(i * 2.4 + s) * r, math.sin(i * 1.7 + s) * r * .5 + math.sin(w['ph'] + i) * .8 * k]), (2.5 + (i % 3) * .5) * k, (2 + (i % 2) * .5) * k, lit if i % 2 else main) for i in range(n)]
-    def back():
-        for i in range(8): t = i / 7; c.ball(b.t(-t * 5 * k + math.sin(w['ph'] + t * 5) * 3 * k * t, -1 * k - t * 26 * k), (5.4 - t * 4.4) * k, (3.6 - t * 2.4) * k, main if i % 2 else lit)
-        puff(b.t(-3.4 * k, b.s['torso'] * b.k), 4.4 * k, 6, 1)
-    T, A = giant(c, b, w, main, lit, glow, back, None, False); puff(b.t(-1 * k, T + .6 * k), 4.6 * k, 5, 3)
-    for p in (((1.6, .92), (.4, .66), (2.8, .6), (1, .3)), ((-1.8, .5), (-.6, .34), (-2, .2))): [c.limb(b.t(p[i][0] * k, p[i][1] * T), b.t(p[i + 1][0] * k, p[i + 1][1] * T), .9 * k, .7 * k, glow, True) for i in range(len(p) - 1)]
-    c.ball(b.h(0, 5 * k), 3.6 * k, 4.6 * k, main); puff(b.h(-1.6 * k, 9 * k), 2.4 * k, 4, 5); c.limb(b.h(2 * k, 5.6 * k), b.h(5.2 * k, 5 * k), 1.0 * k, .7 * k, glow, True)
-    for a in (-52, 34): q = b.h(-1 * k, 10 * k); g = math.radians(a); d = np.array([math.sin(g), -math.cos(g)]); m = q + d * 6 * k + (2 * k, 0); c.limb(q, m, 1.1 * k, .8 * k, glow, True); c.limb(m, q + d * 13 * k, .8 * k, .5 * k, glow, True)
-    A('R')
+    """Storm. Maren's gown gone up into the sky: a thunderhead for a skirt, a funnel where her feet were, lightning for a crown."""
+    k = b.k / 26; main, lit, pale, glow = ramp('#14163a', '#222656', '#353c7c', '#4e58a0'), ramp('#2a2e62', '#424a8c', '#6a76b8', '#a2aede'), ramp('#6a76b8', '#a8b4e4', '#e4ebff'), ramp('#c8b8ff', '#eee6ff', '#ffffff'); H = np.array(b.J['hips']); T = b.s['torso'] * b.k + 1.4 * k; pull = w['cloth'] * .16; ph = w['ph']; r = np.random.default_rng(4); low = H[1] + 25 * k
+    zig = lambda p, r0=.8: c.tube([np.array(q, float) for q in p], [r0 * k] * (len(p) - 1) + [.3 * k], glow, True)
+    def sleeve(s):
+        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); m = main if s == 'L' else lit; c.tube([a, e, h], [2.4 * k, 1.9 * k, 1.5 * k], m); claws(c, h, u, k, 1.9 * k, 5 * k, m); c.cloud([(e[0] + (h[0] - e[0]) * t - pull * .3 * t, e[1] + (h[1] - e[1]) * t + (2 + 6 * (1 - abs(t - .55) * 1.6)) * k * f, (2.9 - abs(t - .7) * 2) * k) for t in (.45, .7, .92) for f in (.1, .6)], pale if s == 'R' else lit)
+    strand(c, b.h(-3 * k, 7 * k), 24 + w['hair'] * .6, 9, 2.8 * k, 3 * k, .4 * k, lit, 18, ph, 10); sleeve('L')
+    F = [(H + (-(i / 9) ** 1.4 * 9 * k - pull * i / 9 + math.sin(ph + i * .8) * 2.2 * k * i / 9, (i / 9) * (low - H[1])), (7.6 * (1 - i / 9) ** .7 + .6) * k) for i in range(10)]; c.tube([p for p, _ in F], [q for _, q in F], main)
+    for i in (2, 4, 6, 7): p, q = F[i]; c.tube([p + (-q * .9, -.6 * k), p + (0, 1.2 * k), p + (q * .9, -.8 * k)], [.4 * k, .9 * k, .4 * k], lit)
+    c.cloud([(H[0] + (x + math.sin(ph + x) * .5) * k - pull * .2, H[1] + y * k, q * k) for x, y, q in ((-7.6, 5, 3.8), (-3.4, 7.4, 4.2), (1.6, 7.6, 4.2), (6, 5.2, 3.6), (-4, 2, 4), (1, 2, 4.4), (4.6, 1.6, 3.4))], lit); zig([H + (-2 * k, 9 * k), H + (1 * k, 14 * k), H + (-2.6 * k, 15 * k), H + (.6 * k, 23 * k)])
+    c.poly([b.t(-5 * k, T - .4 * k), b.t(-1 * k, T + 1.4 * k), b.t(5 * k, T), b.t(5.8 * k, T * .72), b.t(2.8 * k, T * .36), b.t(3 * k, 0), b.t(-3 * k, 0), b.t(-2.8 * k, T * .36), b.t(-5.4 * k, T * .7)], main, curve=True, base=.62); zig([b.t(2 * k, T * .9), b.t(.4 * k, T * .66), b.t(3.4 * k, T * .6), b.t(1.4 * k, T * .3)], .9)
+    c.cloud([b.t(x * k, T + y * k).tolist() + [q * k] for x, y, q in ((-7, 0, 3.6), (-3.4, 2, 3.8), (1, 1.6, 3.2), (4.8, .4, 3.0), (-5, -2.4, 3.2))], lit); c.tube([b.J['neck'], b.h(0, 3 * k)], [1.7 * k, 1.7 * k], main)
+    c.poly([b.h(-4.6 * k, 4 * k), b.h(-1 * k, .6 * k), b.h(3.6 * k, -.2 * k), b.h(5 * k, 5 * k), b.h(4 * k, 10 * k), b.h(-2 * k, 11 * k), b.h(-5 * k, 8 * k)], main, curve=True, base=.7); c.poly([b.h(1.8 * k, 7.8 * k), b.h(5.4 * k, 7.2 * k), b.h(5.2 * k, 5.6 * k), b.h(2.4 * k, 5.6 * k)], glow, True)
+    c.cloud([b.h(x * k, y * k).tolist() + [q * k] for x, y, q in ((-4.6, 8, 3.2), (-2, 11, 3.4), (1.8, 11.4, 2.8), (-5, 4.6, 2.8))], main, .62)
+    for x, m, y in ((-3, -6, -9.6), (0, 2, 1.4), (3, 5, 9)): zig([b.h(x * k, 12 * k), b.h(m * k, 16.4 * k), b.h((m + 2.6) * k, 17 * k), b.h(y * k, 24 * k)], .9)
+    sleeve('R')
 
 
 def titan_diamond(c, b, w):
-    """Diamond. Coal is a forest that waited; pressed long enough it still answers to him."""
-    k = b.k / 26; coal, gem, glow = ramp('#0e0c14', '#1b1922', '#2b2934', '#464452', '#6c6a7c'), ramp('#5c86a8', '#92bcd2', '#c8e6f0', '#eefaff', '#ffffff'), ramp('#e6fbff', '#ffffff', '#ffffff')
-    def back():
-        for a, L, f in ((-82, 13, -4), (-58, 20, -4), (-34, 24, -2), (-14, 16, 0)): shard(c, b.t(f * k, b.s['torso'] * b.k * .88), a, L * k, 2.3 * k, gem)
-    T, A = giant(c, b, w, coal, gem, glow, back, None); c.poly([b.t(.6 * k, T * .78), b.t(2.4 * k, T * .9), b.t(4 * k, T * .7), b.t(2 * k, T * .48)], glow, True); c.limb(b.t(-2.4 * k, T * .3), b.t(-.6 * k, T * .55), .5 * k, .5 * k, gem)
-    c.poly([b.h(-3.6 * k, 1 * k), b.h(2.6 * k, -.4 * k), b.h(4.8 * k, 5 * k), b.h(3 * k, 10 * k), b.h(-3 * k, 10 * k), b.h(-4.6 * k, 6 * k)], coal); c.limb(b.h(1 * k, 5.6 * k), b.h(4.2 * k, 5.2 * k), .6 * k, .5 * k, glow, True)
-    for f, a, L in ((-3.4, -30, 9), (-.6, -8, 13), (2.4, 12, 9)): shard(c, b.h(f * k, 9 * k), a, L * k, 2.2 * k, gem)
-    A('R'); shard(c, b.J['armR'] + (-.6 * k, 0), -40, 10 * k, 2.3 * k, gem); shard(c, b.J['armR'] + (.8 * k, -.6 * k), -8, 7 * k, 1.8 * k, gem)
+    """Diamond. Linden as the hill he was always going to be: black stone, fists of crystal, the buried forest standing on his back."""
+    k = b.k / 26; coal, gem, glow = ramp('#14131c', '#262530', '#3c3b48', '#5c5b68'), ramp('#3f6f94', '#7cb4cc', '#bce4ee', '#ffffff'), ramp('#aaf0ff', '#e4fdff', '#ffffff'); T = b.s['torso'] * b.k + 1.6 * k
+    def armd(s):
+        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); n = np.array([u[1], -u[0]]); c.tube([a, a + (e - a) * .5, e], [5.4 * k, 5.2 * k, 3.6 * k], coal); c.tube([e, e + (h - e) * .5, h], [3.8 * k, 4.8 * k, 4.2 * k], coal); q = h + u * 1.4 * k
+        c.poly([q - u * 5 * k + n * 4.2 * k, q + n * 6 * k, q + u * 4.6 * k + n * 3.4 * k, q + u * 5.2 * k - n * 2 * k, q + u * 1 * k - n * 5.8 * k, q - u * 4.6 * k - n * 4.4 * k], gem, base=.42, tilt=(-.3, -.4)); c.poly([q - u * 5 * k + n * 4.2 * k, q + n * 6 * k, q + u * .6 * k + n * .6 * k, q - u * 4 * k], gem, base=.86, tilt=(0, 0)); shard(c, e + (0, 0), math.degrees(math.atan2(-u[0], u[1])) + (28 if s == 'R' else -20), 9 * k, 2.4 * k, gem)
+    for x, y, a, L, r in ((-9, .5, -86, 13, 2.6), (-9.6, .72, -64, 20, 3.2), (-7.6, .92, -44, 26, 3.6), (-4, 1.02, -26, 22, 3.2), (-.6, 1.06, -8, 15, 2.6)): shard(c, b.t(x * k, T * y), a, L * k, r * k, gem)
+    armd('L')
+    for s in 'LR': a, q, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, q, f], [5 * k, 4.4 * k, 4.2 * k], coal); shoe(c, b, s, coal, 3 * k, 5.4 * k); shard(c, q, -10, 6 * k, 2.2 * k, gem)
+    c.poly([b.t(-12 * k, T * .8), b.t(-7 * k, T * 1.1), b.t(0, T * 1.16), b.t(8 * k, T * .98), b.t(9.6 * k, T * .66), b.t(6.4 * k, T * .2), b.t(6 * k, -3 * k), b.t(-6.4 * k, -3 * k), b.t(-8 * k, T * .24), b.t(-12 * k, T * .5)], coal, curve=True, base=.6)
+    for p in (((-6, .9), (-3, .66), (-5, .44), (-3, .2)), ((5.6, .5), (3.4, .34), (4.4, .1)), ((-3, .66), (.4, .56), (1.6, .3))): c.tube([b.t(x * k, T * y) for x, y in p], [.9 * k] * (len(p) - 1) + [.4 * k], glow, True)
+    c.poly([b.h(-4.6 * k, 2 * k), b.h(3 * k, 0), b.h(6.4 * k, 4 * k), b.h(5.4 * k, 9.4 * k), b.h(-1 * k, 11 * k), b.h(-5.4 * k, 7 * k)], coal, base=.74); c.poly([b.h(1.6 * k, 7.6 * k), b.h(6.2 * k, 7 * k), b.h(6 * k, 5.2 * k), b.h(2.2 * k, 5.6 * k)], glow, True); [shard(c, b.h(x * k, 3.4 * k), a - w['front'] * .3, L * k, 2 * k, gem) for x, a, L in ((-1, 196, 12), (4.4, 160, 10), (1.8, 178, 16))]  # his beard, still
+    [shard(c, b.h(x * k, 9.6 * k), a, L * k, 2.2 * k, gem) for x, a, L in ((-4, -66, 13), (-1.6, -34, 11), (1.6, -8, 10), (4.6, 24, 9))]; armd('R'); shard(c, b.J['armR'] + (-2 * k, -2 * k), -46, 13 * k, 3.4 * k, gem); shard(c, b.J['armR'] + (1.4 * k, -3 * k), -12, 9 * k, 2.8 * k, gem)
 
 
-# ---------------------------------------------------------------- foes, one of each per element
-EL = dict(fire=(ramp('#2c1016', '#5a1c1a', '#96301c', '#cf5a24', '#f49a3c'), ramp('#ffcf5a', '#fff0a8', '#ffffff')), water=(ramp('#0e1a34', '#173458', '#25597e', '#3f8ba6', '#86ccd0'), ramp('#7ff0f0', '#c8ffff', '#ffffff')), grass=(ramp('#161c16', '#29331f', '#465029', '#6c7436', '#a0a256'), ramp('#d8f088', '#f4ffc4', '#ffffff')))
+# ---------------------------------------------------------------- foes: each kind has one shape, and each element grows its own things on it
+EL = dict(fire=(ramp('#3a1218', '#74201c', '#b83c1e', '#e8742c'), ramp('#ffb648', '#ffe08a', '#fff6cc')), water=(ramp('#10284a', '#1c4a72', '#2f7c9c', '#66b8c4'), ramp('#7ff0f0', '#c8ffff', '#ffffff')), grass=(ramp('#1e2a1a', '#38491f', '#5f702c', '#94a048'), ramp('#d8f088', '#f4ffc4', '#ffffff')))
 def imp(c, b, w, el):
-    m, g = EL[el]; bone = auto('#c8bca0'); arm_ = lambda s: (c.limb(b.J['arm' + s], b.J['fore' + s], 2, 1.8, m), c.limb(b.J['fore' + s], b.J['hand' + s], 2.2, 2.6, m), [c.limb(b.J['hand' + s], b.J['hand' + s] + b.unit(b.J['hand' + s] - b.J['fore' + s]) * 3.4 + (q, 0), .8, .4, bone) for q in (-1.6, .4, 2)])
-    arm_('L'); leg(c, b, 'L', m, m, (2.4, 2, 1.7)); strand(c, b.t(-3, 1), 74 + w['cloth'] * .3, 7, 1.9, 1.8, .5, m, 26, w['ph'] * 1.3, 60); leg(c, b, 'R', m, m, (2.6, 2.2, 1.8)); T = trunk(c, b, m, (7, 5))
-    for i in range(3): shard(c, b.t(-3.4, T * (.3 + i * .32)), -72 + i * 10, 5, 1.3, bone)
-    C = b.h(1, 4.4); c.ball(C, 6.4, 5.2, m); c.poly([b.h(1, .6), b.h(8.6, 1.6), b.h(7.4, 4.6), b.h(1, 5)], m); c.limb(b.h(3, 2.2), b.h(8, 2.4), .7, .6, ramp('#1a0c14')); [c.dot(*b.h(f, 2.9), rgb('#f0e6cc')) for f in (4.4, 6.2, 7.8)]
-    c.ball(b.h(3.6, 5.8), 1.5, 1.1, g, True); 
-    for f, a in ((-1.6, -42), (1.4, -12)): strand(c, b.h(f, 8.4), 180 + a * -1, 4, 2.0, 1.6, .5, bone, 0, 0, -50)
-    arm_('R')
+    """A hunched, long-armed thief of a thing with one great horned head."""
+    m, g = EL[el]; bone = ramp('#6a5e50', '#a89a80', '#e0d4b4'); dark = m[:3] * .72; T = b.s['torso'] * b.k + 1.6
+    def armi(s, r_): a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); c.tube([a, e, h], [1.8, 1.5, 2.1], r_); claws(c, h, u, 1, 2.2, 5, bone)
+    def legi(s, r_): a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, k, f], [2.8, 1.9, 1.4], r_); shoe(c, b, s, r_, 1.3, 4.2)
+    armi('L', dark); legi('L', dark); e = strand(c, b.t(-3, 1), 74 + w['cloth'] * .3, 7, 2.3, 2.2, .6, m, 26, w['ph'] * 1.3, 60)
+    if el == 'fire': [shard(c, e, a + 10 * math.sin(w['ph']), L, 1.9, g, True) for a, L in ((-70, 6), (-20, 7.5))]
+    elif el == 'water': c.poly([e, e + (-5, -5), e + (-2.6, 0), e + (-4, 4.6)], g, True)
+    else: c.poly([e, e + (-2.4, -3.4), e + (-7, -2.4), e + (-3, 1.6)], m, curve=True, base=.8)
+    legi('R', m); c.poly([b.t(-5.4, T * .9), b.t(-1, T + 1.6), b.t(4, T), b.t(4, T * .4), b.t(3, -1), b.t(-3.2, -1), b.t(-4.6, T * .4)], m, curve=True)
+    for i in range(3):
+        p = b.t(-4.4, T * (.34 + i * .34)); shard(c, p, -66 + i * 14, 6.4, 1.8, g if el == 'fire' else m, el == 'fire') if el != 'grass' else c.poly([p, p + (-4, -4.6), p + (-6.4, -1), p + (-3, 1.4)], m, curve=True, base=.86)
+    if el == 'water': c.poly([b.h(-4, 1), b.h(-10, 2), b.h(-8, 6), b.h(-10.4, 10), b.h(-4, 9)], m, base=.8)
+    c.poly([b.h(-5.4, 3), b.h(-3, .2), b.h(4, -.8), b.h(9.8, 1.4), b.h(9.4, 4.2), b.h(6, 8), b.h(0, 10.4), b.h(-5, 8)], m, curve=True, base=.62); c.poly([b.h(3, 1.8), b.h(9.6, 2.6), b.h(8, .4), b.h(4, -.2)], ramp('#1a0c14')); [c.poly([b.h(f, 2.8), b.h(f + 1.5, 2.9), b.h(f + .7, .9)], bone, base=.9) for f in (4.2, 6.2, 8)]; c.tube([b.h(2, 6.6), b.h(8, 5.2)], [.8, .6], dark)
+    for f, a in ((-3.4, 26), (.8, 4)): strand(c, b.h(f, 8.8), 180 - a, 5, 2.1, 2.0, .3, bone, 0, 0, -70)
+    armi('R', m)
 
 
 def spitter(c, b, w, el):
-    m, g = EL[el]; arm_ = lambda s: (c.limb(b.J['arm' + s], b.J['fore' + s], 1.4, 1.2, m), c.limb(b.J['fore' + s], b.J['hand' + s], 1.4, 1.0, m)); leg(c, b, 'L', m, m, (1.9, 1.6, 1.4)); arm_('L'); leg(c, b, 'R', m, m, (2, 1.7, 1.5))
-    T = b.s['torso'] * b.k; sw = 1 + w.get('swell', 0); C = b.t(0, T * .7); 
-    for i in range(6): strand(c, C + (-2, -5), 196 - i * 26 + math.sin(w['ph'] + i) * 6, 5, 2.2, 2.2, .5, m, 6, i, 24)
-    c.ball(C, 9.4 * sw, 8.8 * sw, m); [c.ball(C + (x * sw, y * sw), r, r, g, True) for x, y, r in ((-4, -3, 1.2), (-5.6, 1.6, .9), (-1.6, 3.6, 1.1))]
-    c.ball(C + (8 * sw, .4), 3.4, 4.0, m, base=.35); c.ball(C + (9.4 * sw, .4), 1.9, 2.5, g, True); c.ball(C + (3.6, -4.4), 1.7, 1.7, ramp('#f0f0dc')); c.dot(C[0] + 4.4, C[1] - 4.4, rgb('#1a1020')); c.dot(C[0] + 4.4, C[1] - 5.4, rgb('#1a1020')); arm_('R')
+    """A walking pot of its element, all belly and spout."""
+    m, g = EL[el]; dark = m[:3] * .72; T = b.s['torso'] * b.k; q = 1 + w.get('swell', 0); C = b.t(0, T * .7)
+    for s, r_ in (('L', dark), ('R', m)): a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, k, f], [2.2, 1.8, 1.4], r_); shoe(c, b, s, r_, 1.4, 4)
+    if el == 'fire': [strand(c, C + (x, -7 * q), 180 + a + 8 * math.sin(w['ph'] + x), 5, 2.2, r, .3, g, 10, w['ph'] + x, 0, True) for x, a, r in ((-3, 22, 2.4), (0, 2, 3.0), (3, -16, 2.2))]
+    elif el == 'water': c.poly([C + (-3, -7), C + (-9, -14), C + (-12, -5), C + (-15, 1), C + (-8, 4)], m, base=.84); c.poly([C + (-7, 0), C + (-17, -5), C + (-14, 1), C + (-17, 7)], dark)
+    else: [strand(c, C + (-1, -6), 180 + a, 5, 2.6, 2.6, .5, m, 6, w['ph'], b_, base=.7) for a, b_ in ((50, 90), (20, 60), (-14, -60))]
+    c.ball(C, 9.6 * q, 9.0 * q, m); c.tube([C + (-6 * q, 4.6), C + (0, 7 * q), C + (6 * q, 4.6)], [.5, .8, .5], dark); [c.ball(C + (x * q, y * q), r, r, g, True) for x, y, r in ((-4.4, -2.6, 1.7), (-5, 2.4, 1.2), (-.6, 3.4, 1.4))]
+    c.tube([C + (5 * q, .4), C + (10.4 * q, .2)], [4.4, 3.6], m, base=.66); c.ball(C + (11.4 * q, .2), 2.0, 2.8, g, True)
 
 
 def brute(c, b, w, el):
-    m, g = EL[el]; st = ramp('#17161f', '#2b2a35', '#454552', '#686872', '#97968f'); moss = m
-    def A(s):
-        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; c.limb(a, e, 3.2, 2.6, st); c.limb(e, h, 3.2, 4.8, st); c.ball(h, 5.2, 4.8, st); q = e + (h - e) * .3; n = b.unit(h - e)[::-1] * (1, -1); c.limb(q - n * 3.4, q + n * 3.4, 1.2, 1.2, moss)
-    A('L'); leg(c, b, 'L', st, st, (3.2, 3, 2.8)); leg(c, b, 'R', st, st, (3.4, 3.2, 2.9)); T = b.s['torso'] * b.k + 3; c.poly([b.t(-9, T - 2), b.t(-3, T + 3), b.t(6, T + 1), b.t(7.4, T * .62), b.t(3.6, 0), b.t(-3.8, 0), b.t(-9.4, T * .6)], st)
-    for x0, y0, x1, y1 in ((-7, .8, -2, .55), (-2, .55, -4, .3), (5, .5, 2, .2)): c.limb(b.t(x0, T * y0), b.t(x1, T * y1), .5, .5, st[:2])
-    c.poly([b.t(1, T * .72), b.t(5, T * .8), b.t(7, T * .58), b.t(3.4, T * .42)], g, True)
-    for i in range(7): c.ball(b.t(-10 + i * 2.6, T + 1 + math.sin(i * 2) * 1.4 + (2 if 1 < i < 5 else 0)), 2.8, 2.0, moss)
-    c.ball(b.h(2, 2), 5.2, 5.0, st); c.limb(b.h(3.4, 3), b.h(6.4, 2.6), .9, .8, g, True); c.limb(b.h(-2, 6), b.h(6.6, 5.6), 1.6, 1.3, st); shard(c, b.J['armL'] + (0, -4), -14, 10, 2.8, moss); A('R'); shard(c, b.J['armR'] + (-2, -4), -30, 12, 3.2, moss)
+    """A boulder that got up. One arm is far too big."""
+    m, g = EL[el]; st = ramp('#1c1b25', '#34333f', '#54535e', '#807f86'); T = b.s['torso'] * b.k + 3; tuft = lambda p, L: (shard(c, p, -30, L, 2.2, g, True), shard(c, p + (2.6, 0), 8, L * .8, 2.0, g, True)) if el == 'fire' else ([c.tube([p + (x, 1), p + (x * 1.6, -L * .6), p + (x * 1.2 + 1, -L)], [1.5, 1.3, 1.0], m, base=.7) for x in (-2.6, 0, 2.6)]) if el == 'water' else c.cloud([(p[0] + x, p[1] - y, r) for x, y, r in ((-3.6, 1, 3), (0, 3, 3.6), (3.4, 1, 2.8))], m, .62)
+    def A(s, z): a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); n = np.array([u[1], -u[0]]); c.tube([a, e], [4.0 * z, 3.0 * z], st); c.tube([e, h], [3.2 * z, 4.2 * z], st); q = h + u * 1.5; c.poly([q - u * 5 * z + n * 3.6 * z, q + n * 5.6 * z, q + u * 4.6 * z + n * 3 * z, q + u * 4.4 * z - n * 3 * z, q - n * 5.6 * z, q - u * 5 * z - n * 3.4 * z], st, base=.6); c.tube([q - u * 2 * z + n * 2 * z, q + u * 1.4 * z, q - n * 3 * z], [.8, .9, .5], g, True)
+    A('L', .8)
+    for s in 'LR': a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, k, f], [4.2, 3.8, 3.8], st); shoe(c, b, s, st, 2.8, 4.6)
+    c.poly([b.t(-11, T * .72), b.t(-7, T + 2), b.t(1, T + 3.6), b.t(8, T * .94), b.t(9, T * .56), b.t(5.4, -2), b.t(-5.4, -2), b.t(-9.4, T * .3)], st, curve=True, base=.6); c.tube([b.t(-5, T * .84), b.t(-1.6, T * .6), b.t(-3.4, T * .36), b.t(0, T * .1)], [.9, 1.0, .9, .4], g, True); c.tube([b.t(-1.6, T * .6), b.t(3, T * .5), b.t(5.4, T * .28)], [.9, .8, .4], g, True); tuft(b.t(-7, T * .98), 11)
+    c.poly([b.h(-3.4, 0), b.h(4, -2), b.h(8.4, 1), b.h(7.6, 6), b.h(1, 8), b.h(-4, 5)], st, base=.72); c.tube([b.h(2, 3.6), b.h(8, 3)], [.9, .8], st[:2]); A('R', 1.15); tuft(b.J['armR'] + (-1, -3.4), 9)
 
 
 def warden(c, b, w, el):
-    """The boss: it kept the elements in balance, until it began to wear them."""
-    m, g = EL[el]; k = b.k / 26; st, gold = ramp('#1a1722', '#322c3c', '#544c5c', '#81777e', '#b8ab9c'), auto('#b98a3c'); T = b.s['torso'] * b.k + 4 * k; cl = b.t(-3 * k, T)
-    for i, a in enumerate((-96, -72, -48, -24, 0, 24)):
-        q = math.radians(a); d = np.array([math.sin(q), -math.cos(q)]); c.limb(cl + d * 6 * k, cl + d * (23 + (i % 2) * 6) * k, 1.1 * k, .4 * k, m); c.ball(cl + d * (18 + (i % 2) * 4) * k, 1.2 * k, 1.2 * k, g, True)
-    def A(s):
-        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; c.limb(a, e, 2.6 * k, 2 * k, st); c.limb(e, h, 2.3 * k, 2.8 * k, st); u = b.unit(h - e); n = u[::-1] * (1, -1); [c.limb(h + n * q * k, h + n * q * k * 1.3 + u * 5 * k, 1.1 * k, .4 * k, st) for q in (-1.8, -.5, .8, 2)]
-        for t in (.12, .72): p = e + (h - e) * t; c.limb(p - n * 2.7 * k, p + n * 2.7 * k, .8 * k, .8 * k, gold)
-        c.limb(e + (h - e) * .3, e + (h - e) * .58, .7 * k, .7 * k, g, True); c.ball(a - (0, .8 * k), 4.3 * k, 3 * k, m); c.limb(a + (-3.8 * k, 1.6 * k), a + (3.8 * k, 1.6 * k), .7 * k, .7 * k, gold); shard(c, a - (0, 1.6 * k), -30 if s == 'R' else -10, 8 * k, 1.6 * k, gold)
-    A('L'); fl = lambda x: w['cloth'] * .32 * k + math.sin(w['ph'] + x) * 1.6 * k; q = b.J['hips'] + (0, (b.s['thigh'] + b.s['shin']) * b.k * .94); c.poly([b.t(1 * k, T), b.t(-5.4 * k, T), (q[0] - 13 * k - fl(0), q[1] - 2 * k), (q[0] - 10 * k - fl(1), q[1] + 1 * k), (q[0] - 7 * k - fl(2), q[1] - 2 * k), (q[0] - 3 * k - fl(3), q[1] + 1 * k), b.t(1 * k, 0)], m, tilt=(.3, -.35)); [c.limb(b.t((-4 + i * 1.6) * k, T * .8), (q[0] - (10 - i * 3) * k - fl(i), q[1] - 4 * k), .5 * k, .8 * k, m[:2]) for i in range(3)]; leg(c, b, 'L', st, st, (2.8 * k, 2.2 * k, 1.9 * k), gold); leg(c, b, 'R', st, st, (3 * k, 2.4 * k, 2 * k), gold)
-    c.poly([b.t(-5.6 * k, T), b.t(5 * k, T), b.t(5.4 * k, T * .7), b.t(2.8 * k, T * .24), b.t(3.2 * k, 0), b.t(-3.4 * k, 0), b.t(-3 * k, T * .26), b.t(-6.2 * k, T * .72)], st); c.limb(b.t(-3.2 * k, 1 * k), b.t(3.2 * k, 1 * k), 1.1 * k, 1.1 * k, gold); [strand(c, b.t(x * k, 0), -w['front'] * .6 + a, 7, 3 * k, 2 * k, 1.1 * k, m, 5, w['ph'] + x) for x, a in ((1.8, -6), (-1.4, 8))]
-    c.ball(b.t(1.6 * k, T * .66), 2.9 * k, 2.9 * k, gold); c.ball(b.t(1.8 * k, T * .66), 1.9 * k, 1.9 * k, g, True); C = b.h(0, 4 * k); c.ball(C, 3.6 * k, 4.6 * k, st)
-    c.poly([b.h(.8 * k, -.8 * k), b.h(3 * k, -.8 * k), b.h(4.8 * k, 4 * k), b.h(4.2 * k, 9 * k), b.h(.4 * k, 9 * k)], gold); c.limb(b.h(2 * k, 5.4 * k), b.h(4 * k, 5 * k), .7 * k, .6 * k, g, True)
-    for f, a in ((-3.4, -34), (-1.2, -14), (1.2, 4), (3.6, 22)): shard(c, b.h(f * k, 8.4 * k), a, 8 * k, 1.5 * k, g, True)
-    A('R')
+    """The boss: it kept the elements in balance, until it began to wear them. A robed judge with a broken halo."""
+    m, g = EL[el]; k = b.k / 26; st, gold, robe = ramp('#1a1826', '#332f42', '#565064', '#8a828e'), ramp('#5a3c1c', '#96682a', '#cf9c40', '#f4d684'), ramp('#120e1c', '#221a30', '#382c48', '#544262'); T = b.s['torso'] * b.k + 4 * k; ph = w['ph']; H = np.array(b.J['hips']); lo = max(b.J['footR'][1], b.J['footL'][1]) + 1 * k; pull = w['cloth'] * .3 * k; cl = b.h(-1 * k, 6 * k)
+    A_ = [math.radians(a) for a in range(-150, 91, 20)]; c.tube([cl + np.array([math.sin(a), -math.cos(a)]) * 17 * k for a in A_], [.9 * k] * len(A_), gold)
+    for i, a in enumerate((-132, -96, -60, -24, 12, 48)): d = np.array([math.sin(math.radians(a)), -math.cos(math.radians(a))]); shard(c, cl + d * 16 * k, a, (12 if i % 2 else 8) * k, 1.8 * k, gold); c.ball(cl + d * 17 * k, 1.7 * k, 1.7 * k, g, True)
+    def armw(s):
+        a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); n = np.array([u[1], -u[0]]); c.tube([a, e, e + (h - e) * .5], [2.9 * k, 2.4 * k, 1.8 * k], st); v = np.array([-.3 - pull * .05, 1.]); c.poly([a + (e - a) * .55 + n * 2.4 * k, e + n * 2.6 * k, h - u * 2.5 * k + n * 2.4 * k, h - u * 3 * k + v * 9 * k, e + v * 6 * k], m, curve=True, base=.6); c.tube([h - u * 3.4 * k + n * 2 * k, h - u * 3.4 * k + v * 7.4 * k], [.8 * k, .5 * k], gold); c.tube([h - u * 3 * k, h], [1.7 * k, 2 * k], st); claws(c, h, u, k, 2.4 * k, 6 * k, st, 4)
+        c.poly([a + (-5.6 * k, 2.4 * k), a + (-4.6 * k, -2.4 * k), a + (0, -4.6 * k), a + (4.8 * k, -2 * k), a + (5.4 * k, 2.6 * k)], gold, curve=True, base=.6); shard(c, a + (-2.6 * k, -2 * k), -34, 10 * k, 2 * k, gold)
+    armw('L')
+    for s in 'LR': shoe(c, b, s, st, 1.9 * k, 5 * k)
+    f = lambda x, a_=1: math.sin(ph + x) * a_ * k; fr, bk = max(b.J['shinR'][0], b.J['shinL'][0], H[0] + 2 * k), min(b.J['shinR'][0], b.J['shinL'][0], H[0] - 2 * k)
+    c.poly([b.t(3.4 * k, 1 * k), (fr + 3.4 * k, (H[1] + lo) / 2), (fr + 4.4 * k + f(0), lo - 2 * k), (fr - 2 * k, lo), ((fr + bk) / 2, lo - 2.4 * k), (bk - 5 * k - pull * .6, lo + f(1, .5)), (bk - 11 * k - pull + f(2), lo - 2 * k), (bk - 5 * k - pull * .5, (H[1] + lo) / 2), b.t(-3.6 * k, 1 * k)], robe, curve=True)
+    c.poly([b.t(-.4 * k, 1 * k), b.t(3 * k, 1 * k), (fr + 2.4 * k + f(0), lo - 7 * k), (fr - .6 * k + f(1), lo - 4 * k), (fr - 3 * k + f(0), lo - 7.4 * k)], m, base=.56); c.tube([b.t(1.4 * k, 0), (fr - .5 * k + f(1), lo - 5 * k)], [.7 * k, .7 * k], gold)
+    c.poly([b.t(-6 * k, T - .6 * k), b.t(-1 * k, T + 1.4 * k), b.t(5.6 * k, T), b.t(6.4 * k, T * .72), b.t(3.2 * k, T * .3), b.t(3.4 * k, 0), b.t(-3.6 * k, 0), b.t(-3.4 * k, T * .3), b.t(-6.4 * k, T * .7)], st, curve=True, base=.6); c.tube([b.t(-3.6 * k, 1 * k), b.t(3.6 * k, 1.4 * k)], [1.5 * k, 1.5 * k], gold); c.ball(b.t(2 * k, T * .66), 3.2 * k, 3.2 * k, gold); c.ball(b.t(2.2 * k, T * .66), 2.0 * k, 2.0 * k, g, True)
+    c.poly([b.t(-6.4 * k, T * .9), b.t(-3 * k, T + 3 * k), b.t(3 * k, T + 2.4 * k), b.t(6 * k, T * .92), b.t(0, T * .84)], m, curve=True, base=.7); c.tube([b.J['neck'], b.h(0, 3 * k)], [1.7 * k, 1.7 * k], st)
+    c.poly([b.h(-5 * k, 1 * k), b.h(-1 * k, -1 * k), b.h(3 * k, 0), b.h(4 * k, 10 * k), b.h(0, 13 * k), b.h(-5.4 * k, 9.6 * k)], robe, curve=True, base=.72); c.poly([b.h(.4 * k, -.6 * k), b.h(3.4 * k, -2.4 * k), b.h(5.6 * k, 2.6 * k), b.h(5.2 * k, 9.6 * k), b.h(1 * k, 10.4 * k)], gold, base=.6); c.poly([b.h(2 * k, 6.4 * k), b.h(5.2 * k, 6 * k), b.h(5.2 * k, 4.4 * k), b.h(2.4 * k, 4.6 * k)], g, True); armw('R')
 
 
 # ---------------------------------------------------------------- filming
-H = dict(px=27, torso=.46, sh=.15, upper=.29, fore=.3, hip=.07, thigh=.45, shin=.46, foot=.05, head=.16, hs=.74, thin=(.66, .72, .92), line=0)  # small head, long legs, narrow waist, no outline
-T_ = dict(px=52, torso=.5, sh=.23, upper=.38, fore=.4, hip=.09, thigh=.45, shin=.45, foot=.06, head=.17, view=34, grain=.26, neck=.06, hs=.82, line=0)
-GEAR = dict(attack=22, cast=18)
+HA = dict(px=31, torso=.44, sh=.2, upper=.27, fore=.29, hip=.1, thigh=.39, shin=.4, foot=.06, head=.16, hs=.86, lift=.85)   # compact, broad
+HM = dict(px=32.5, torso=.5, sh=.11, upper=.31, fore=.32, hip=.06, thigh=.5, shin=.52, foot=.05, head=.16, hs=.84, lift=1.1)    # tall, narrow
+HL = dict(px=28, torso=.5, sh=.2, upper=.24, fore=.26, hip=.12, thigh=.25, shin=.25, foot=.09, head=.2, hs=.98, lift=.55, neck=.03)  # small, round
+TC = dict(px=54, torso=.5, sh=.2, upper=.4, fore=.44, hip=.08, thigh=.48, shin=.5, foot=.06, head=.17, view=34, neck=.07, hs=.8)              # Coldfire: a thin, sharp tower
+TS = dict(px=52, torso=.54, sh=.3, upper=.42, fore=.44, hip=.08, thigh=.4, shin=.42, foot=.06, head=.17, view=34, neck=.05, hs=.86, bulk=1.25)    # Storm: all chest and thunderhead, no legs
+TD = dict(px=50, torso=.56, sh=.36, upper=.42, fore=.5, hip=.15, thigh=.32, shin=.32, foot=.1, head=.17, view=34, neck=-.02, hs=.86, bulk=1.75, lift=.7)  # Diamond: a walking hillside, knuckles near the ground
 HERO_MOVES = lambda own: {'idle': 12, 'run': 16, 'sprint': 12, 'air': 11, 'roll': 12, 'skid': 6, 'land': 6, 'dash': 6, 'hurt': 5, 'fall': 10, 'victory': 12, 'transform': 18, **own}
 CAST = dict(
-    ashka=(ashka, H, 'ashka', (112, 96), HERO_MOVES(dict(punch1=11, punch2=11, kick=15, blast=15, comet=13))), maren=(maren, H, 'maren', (112, 96), HERO_MOVES(dict(whip1=12, whip2=12, spin=16, raise_=16))),
-    linden=(linden, H, 'linden', (112, 96), HERO_MOVES(dict(cast1=11, plant=16))),
-    titan_cold=(titan_cold, T_, 'titan', (220, 170), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)), titan_storm=(titan_storm, T_, 'titan', (220, 170), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)),
-    titan_diamond=(titan_diamond, T_, 'titan', (220, 170), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)))
+    ashka=(ashka, HA, 'ashka', (130, 108), HERO_MOVES(dict(punch1=11, punch2=11, kick=15, blast=15, comet=13))), maren=(maren, HM, 'maren', (150, 116), HERO_MOVES(dict(whip1=12, whip2=12, spin=16, raise_=16))),
+    linden=(linden, HL, 'linden', (130, 100), HERO_MOVES(dict(cast1=11, plant=16))),
+    titan_cold=(titan_cold, TC, 'titan', (230, 180), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)), titan_storm=(titan_storm, TS, 'titan', (230, 180), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)),
+    titan_diamond=(titan_diamond, TD, 'titan', (230, 180), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)))
 IMP = dict(px=22, torso=.38, sh=.17, upper=.26, fore=.3, hip=.1, thigh=.24, shin=.24, foot=.07, head=.2); SPIT = dict(px=22, torso=.5, sh=.3, upper=.2, fore=.22, hip=.16, thigh=.22, shin=.24, foot=.06, head=.1)
-BRUTE = dict(px=30, torso=.6, sh=.3, upper=.44, fore=.46, hip=.13, thigh=.38, shin=.38, foot=.12, head=.3, view=38, grain=.4, neck=.12); WARD = dict(px=62, torso=.5, sh=.24, upper=.4, fore=.42, hip=.09, thigh=.44, shin=.44, foot=.06, head=.18, view=34, grain=.26, neck=.06, hs=.84, line=0)
+BRUTE = dict(px=30, torso=.6, sh=.3, upper=.44, fore=.46, hip=.13, thigh=.38, shin=.38, foot=.12, head=.3, view=38, neck=.12); WARD = dict(px=62, torso=.5, sh=.24, upper=.4, fore=.42, hip=.09, thigh=.44, shin=.44, foot=.06, head=.18, view=34, neck=.06, hs=.84, line=0)
 for e in EL:
     f = lambda fn, e=e: (lambda c, b, w: fn(c, b, w, e))
     CAST['imp_' + e] = (f(imp), IMP, 'imp', (84, 64), dict(idle=8, run=12, windup=9, claw=9, hurt=3, stunned=6, fall=6)); CAST['spitter_' + e] = (f(spitter), SPIT, 'imp', (84, 68), dict(idle=8, run=12, spit=14, hurt=3, stunned=6, fall=6))
-    CAST['brute_' + e] = (f(brute), BRUTE, 'titan', (150, 120), dict(idle=8, run=12, smash=18, hurt=3, stunned=6, fall=7)); CAST['warden_' + e] = (f(warden), WARD, 'titan', (260, 210), dict(idle=8, run=10, smash=14, swipeR=11, swipeL=11, roar=11, stunned=6, fall=9))
+    CAST['brute_' + e] = (f(brute), BRUTE, 'titan', (150, 120), dict(idle=8, run=12, smash=18, hurt=3, stunned=6, fall=7)); CAST['warden_' + e] = (f(warden), WARD, 'titan', (270, 220), dict(idle=8, run=10, smash=14, swipeR=11, swipeL=11, roar=11, stunned=6, fall=9))
 
 
 def lerp(a, b, k): return tuple(p + (q - p) * k for p, q in zip(a, b))
@@ -293,15 +333,30 @@ def pose(stance, move, i, n, floaty):
     return p, dict(ph=t * 6, cloth=(70 if air else 34 if move not in ('fall', 'stunned', 'windup') else 4) * (v * .7 + .3), hair=(60 if air else 22) * v, front=14 * v, swell=(.16 * min(1, t / .6) if t < .66 else -.1) if move == 'spit' else 0, staff=8)
 
 
+def paint(who, p, wind, w, h, foot=6, x=.44):
+    """One picture of someone, as (lit, shining)."""
+    draw, size, *_ = CAST[who]; c = Canvas(w, h); c.thin, c.wide, c.reach = size.get('thin', (1, 1, 1)); draw(c, Body(size, p, w * x, h - foot), wind); c.finish(); return c.image(), c.glow_image()
+
+
+def pack(ims, ax, ay):
+    """Frames cut to what is in them and laid in rows: one sheet, and for each frame its x, y, w, h and where it sits from the feet."""
+    cut = [(im.getbbox() or (0, 0, 1, 1)) for im in ims]; order = sorted(range(len(ims)), key=lambda i: cut[i][1] - cut[i][3]); x = y = row = 0; at = {}; W = 2048
+    for i in order:
+        w, h = cut[i][2] - cut[i][0], cut[i][3] - cut[i][1]
+        if x + w + 2 > W: x = 0; y += row; row = 0
+        at[i] = (x + 1, y + 1); x += w + 2; row = max(row, h + 2)
+    S = Image.new('RGBA', (W, y + row)); fr = []
+    for i, im in enumerate(ims): b = cut[i]; S.paste(im.crop(b), at[i]); fr.append([*at[i], b[2] - b[0], b[3] - b[1], b[0] - ax, b[1] - ay])
+    b = S.getbbox() or (0, 0, 1, 1); return S.crop((0, 0, b[2] + 1, b[3] + 1)), fr
+
+
 def film(who):
-    draw, size, stance, (w, h), moves = CAST[who]; n = sum(moves.values()); cols = max(1, 2048 // w); rows = -(-n // cols); A = Image.new('RGBA', (cols * w, rows * h)); B = A.copy(); info = {}; k = 0
+    _, size, stance, (w, h), moves = CAST[who]; A, B, info = [], [], {}
     for mv, cnt in moves.items():
-        info[mv.rstrip('_')] = [k, cnt]
-        for i in range(cnt):
-            p, wind = pose(stance, mv, i, cnt, who == 'titan_storm'); c = Canvas(w, h); c.grain = size.get('grain', 0); c.thin, c.wide, c.reach = size.get('thin', (1, 1, 1)); draw(c, Body(size, p, w * .44, h - 6), wind)
-            if size.get('line', 1): c.outline(k=.3)
-            at = ((k % cols) * w, (k // cols) * h); A.paste(c.image(), at); B.paste(c.glow_image(), at); k += 1
-    A.save(f'{OUT}/{who}.png', optimize=True); B.save(f'{OUT}/{who}_glow.png', optimize=True); return dict(w=w, h=h, cols=cols, rows=rows, ox=round(w * .44), oy=h - 6, moves=info)
+        info[mv.rstrip('_')] = [len(A), cnt]
+        for i in range(cnt): a, b = paint(who, *pose(stance, mv, i, cnt, who == 'titan_storm'), w, h); A.append(a); B.append(b)
+    ax, ay = round(w * .44 * ART), (h - 6) * ART; a, fa = pack(A, ax, ay); b, fb = pack(B, ax, ay)
+    a.save(f'{OUT}/{who}.png', optimize=True); b.save(f'{OUT}/{who}_glow.png', optimize=True); return dict(moves=info, art=ART, lit=fa, shine=fb)
 
 
 if __name__ == '__main__':

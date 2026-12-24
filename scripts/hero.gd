@@ -46,7 +46,7 @@ func _kit() -> Dictionary: return Kit.HEROES[team[now].id]
 var elem: String: get = _elem
 func _elem() -> String: return Elements.EVOLVED[kit.elem] if form > 0 else kit.elem
 var mid: Vector2: get = _mid
-func _mid() -> Vector2: return position + Vector2(0, -44 if form > 0 else -26)
+func _mid() -> Vector2: return position + Vector2(0, -44 if form > 0 else -kit.tall * 0.5)
 
 func setup(g: Game, who: String) -> void:
 	game = g; add_child(spr); join(who); spr.setup(id)
@@ -132,7 +132,9 @@ func tick(dt: float) -> void:
 
 ## The picture: which pose, how it sits on the ground, and what carries it.
 func _show(dt: float, speed: float) -> void:
-	var fast := sprint and state in ["free", "dash"] and form <= 0; ride.step(position, fast and (state == "free" or act_t > 0.4), dt); game.sfx.rush(kit.elem if fast else "")
+	var fast := sprint and state in ["free", "dash"] and form <= 0
+	if fast and ride.elem != elem: ride.start(elem, spr.face)
+	ride.step(position, fast and (state == "free" or act_t > 0.4), dt); game.sfx.rush(kit.elem if fast else "")
 	melt = move_toward(melt, 1.0 if state == "dash" else 0.0, dt * (14.0 if state == "dash" else 5.0)); spr.tint = Color(Elements.color(elem, 2), melt * 0.92)
 	tumble -= dt; sink = lerpf(sink, 0.0, 1.0 - exp(-20.0 * dt)); spr.position.y = roundf(sink * 4) / 4 - ride.lift()
 	if state == "free":
@@ -229,8 +231,8 @@ func _land() -> void:
 	if act.has("rush"): _rush(dmg); return
 	if act.has("seeds"):
 		game.sfx.hit("leaf")
-		for i in act.seeds: game.shoot({"p": position + Vector2(f * 20, -32), "v": Vector2(f * 330, 0).rotated((i - (act.seeds - 1) / 2.0) * 0.16), "elem": e, "dmg": dmg, "mine": true, "r": 7, "push": act.push, "life": 0.9 * (1 + game.mods.reach)})
-		g.jet(position + Vector2(f * 20, -34), Vector2(f, 0), e, 6, 90); return
+		for i in act.seeds: game.shoot({"p": position + Vector2(f * 20, -25), "v": Vector2(f * 330, 0).rotated((i - (act.seeds - 1) / 2.0) * 0.16), "elem": e, "dmg": dmg, "mine": true, "r": 7, "push": act.push, "life": 0.9 * (1 + game.mods.reach)})
+		g.jet(position + Vector2(f * 20, -26), Vector2(f, 0), e, 6, 90); return
 	var big := form > 0; var r: float = act.reach * (1 + game.mods.reach); var c := position + Vector2(f * r * 0.12, -44 if big else -27)
 	game.sfx.hit({"fire": "fire", "water": "splash", "cold": "freeze", "storm": "thunder", "diamond": "crystal"}.get(e, "leaf"), -6 if not act.get("heavy", false) else -2)
 	match act.move:

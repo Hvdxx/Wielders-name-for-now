@@ -51,3 +51,10 @@ for each land; Steam, App Store, Play Store.
 - **It joins the rest of the game.** The ground it passes is marked for 1.8 s (burning, wet, rooted), so it sets up reactions. Attacking out of a sprint is a heavy opener of its own (`rush_hit` in `scripts/kit.gd`).
 - **Nothing stops the flow.** Steps up to 52 px are hopped by themselves. Dash cancels any attack, jump cancels one that has landed. 0.1 s of grace after an edge, a little float at the top of a jump, a skid on hard turns.
 - **Smooth picture.** The game is drawn at the screen's own resolution so motion can be finer than one art pixel. A device that stays under about 42 frames a second falls back to the small picture (Options, Motion).
+
+## How things are drawn
+- **Real pixels, readable shapes.** Art is worked out five times finer, then each pixel takes the single part that fills most of it: hard edges, three or four flat tones, no speckle. A dark seam is drawn wherever one part passes in front of another (`Canvas.finish` in `tools/pixels.py`).
+- **A hero must be known by shadow alone.** Ashka: compact, huge iron gauntlets, a mane of flame. Maren: tall, long gown and wide sleeves, a coral crown. Linden: small and round, a leaf hat wider than he is, a sapling on his back.
+- **No eyes** on people or small enemies. Giants and the Warden keep one glowing slit.
+- **A giant is its hero grown.** The mane freezes, the gown becomes a thunderhead, the old gardener becomes a hill with crystal trees.
+- **Enemies** have one shape per kind, and each element grows its own things on it.

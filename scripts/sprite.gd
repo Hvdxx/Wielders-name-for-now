@@ -27,9 +27,9 @@ func setup(name: String) -> void:
 		var sh := Shader.new(); sh.code = SHADER
 		for s in [body, shine]: s.region_enabled = true; s.centered = false; add_child(s)
 		body.material = ShaderMaterial.new(); body.material.shader = sh
+		body.self_modulate = Color(1.32, 1.3, 1.26) # stands out a little from the dark it walks through
 		var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; shine.material = m
 	body.texture = load("res://assets/sprites/%s.png" % name); shine.texture = load("res://assets/sprites/%s_glow.png" % name)
-	for s in [body, shine]: s.offset = Vector2(-info.ox, -info.oy)
 	move = ""; play("idle", 0.9, true)
 
 func play(m: String, secs: float, loop := false, restart := true) -> void:
@@ -52,5 +52,5 @@ func tick(dt: float) -> void:
 
 func _show() -> void:
 	var a = info.moves[move]; frame = mini(int(t * a[1]), int(a[1]) - 1)
-	var k := int(a[0]) + frame; var r := Rect2((k % int(info.cols)) * info.w, int(k / int(info.cols)) * info.h, info.w, info.h)
-	body.region_rect = r; shine.region_rect = r
+	var k := int(a[0]) + frame
+	for q in [[body, info.lit[k]], [shine, info.shine[k]]]: var f: Array = q[1]; q[0].region_rect = Rect2(f[0], f[1], f[2], f[3]); q[0].offset = Vector2(f[4], f[5]) # each frame is cut to what is in it

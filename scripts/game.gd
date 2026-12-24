@@ -182,7 +182,7 @@ func _sky(land: String) -> void:
 	var L := []
 	for l in [["sky", 0.03, 0, 1.2], ["far", 0.16, -14, 0.0], ["mid", 0.36, -8, 0.0], ["near", 0.62, -4, 0.0], ["fore", 1.4, 296, 0.0]]:
 		var s := Sprite2D.new(); s.texture = load("res://assets/scenery/%s_%s.png" % [land, l[0]]); s.centered = false; s.region_enabled = true; s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; s.region_rect = Rect2(0, 0, 640, s.texture.get_height()); s.position.y = l[2]; (front if l[0] == "fore" else back).add_child(s)
-		if l[0] == "near": var r := ColorRect.new(); r.color = Color(0.03, 0.035, 0.05); r.position = Vector2(0, 328); r.size = Vector2(640, 200); r.show_behind_parent = true; s.add_child(r)
+		if l[0] == "near": var r := ColorRect.new(); r.color = {"gloam": Color("1a2526"), "hollow": Color("0f2036"), "cinder": Color("3a1c1c"), "spire": Color("1c1530")}[land]; r.position = Vector2(0, 328); r.size = Vector2(640, 200); r.show_behind_parent = true; s.add_child(r)
 		L.append([s, l[1], l[2], l[3]])
 	skies[land] = L
 
@@ -380,7 +380,7 @@ func _shots(dt: float) -> void:
 		var gone: bool = s.life <= 0 or s.p.y > world.ground(s.p.x) + 2
 		if s.mine:
 			for f in foes: if not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - s.p.x) < f.cfg.h * 0.26 + s.r and s.p.y > f.position.y - f.cfg.h and s.p.y < f.position.y + 6: strike(Rect2(s.p.x - 12, s.p.y - 10, 24, 20), s.dmg, s.elem, s.push, false, s.p.x - s.v.x); gone = true; break
-		elif Rect2(hero.position.x - 9, hero.position.y - 48, 18, 48).has_point(s.p): hero.hurt(s.dmg, s.p.x - s.v.x, s.elem); gone = hero.state != "dash"
+		elif Rect2(hero.position.x - 9, hero.position.y - hero.kit.tall, 18, hero.kit.tall).has_point(s.p): hero.hurt(s.dmg, s.p.x - s.v.x, s.elem); gone = hero.state != "dash"
 		if gone: shots.erase(s); glow.burst(s.p, s.elem, 10, 110, 20, 3, 0.35)
 
 func patch(p: Vector2, kind: String, r: float) -> void:

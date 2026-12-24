@@ -125,7 +125,7 @@ func _strike(_dt: float) -> void:
 	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12); _go("move")
 
 func _bite(box: Rect2, dmg: float) -> void:
-	if box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - 48, 18, 48)): game.hero.hurt(dmg, position.x, elem)
+	if box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - game.hero.kit.tall, 18, game.hero.kit.tall)): game.hero.hurt(dmg, position.x, elem)
 
 func hold(secs: float) -> void:
 	if cfg.has("boss"): secs *= 0.3

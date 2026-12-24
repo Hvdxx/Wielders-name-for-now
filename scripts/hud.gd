@@ -171,8 +171,8 @@ func _play_troupe(dt: float) -> void:
 	for i in 3:
 		var s: PixelSprite = troupe[i]; var n: Node2D = s.get_parent(); n.visible = game.clock > since
 		if s.done and not s.looped: s.play("idle", 1.1, true)
-		if page == "title": var x: float = [-64, 44, 82][i]; n.scale = Vector2.ONE; s.position = (Vector2(x, game.world.ground(x)) + game.stage.position).round(); s.face = 1 if i == 0 else -1; s.modulate = Color(0.86, 0.8, 0.78)
-		else: n.scale = Vector2(2, 2); n.position = Vector2(134 + i * 186, 204); s.position = Vector2.ZERO; s.face = 1; s.modulate = Color.WHITE if i == chosen else Color(0.42, 0.42, 0.5)
+		if page == "title": var x: float = [-64, 46, 100][i]; n.scale = Vector2.ONE; s.position = (Vector2(x, game.world.ground(x)) + game.stage.position).round(); s.face = 1 if i == 0 else -1; s.modulate = Color(0.86, 0.8, 0.78)
+		else: n.scale = Vector2(1.5, 1.5); n.position = Vector2(134 + i * 186, 204); s.position = Vector2.ZERO; s.face = 1; s.modulate = Color.WHITE if i == chosen else Color(0.42, 0.42, 0.5)
 		if page == "choose" and i == chosen and s.move == "idle" and fmod(game.clock, 2.6) < dt: var c: Array = Kit.HEROES[s.who].combo; s.play(c[randi() % 3].move, 0.5)
 		if page == "title": n.position = Vector2.ZERO
 		s.tick(dt)
