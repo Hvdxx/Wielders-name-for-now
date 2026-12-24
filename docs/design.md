@@ -25,8 +25,22 @@ way. Each element leaves a mark; a different element on a marked foe reacts and 
 
 Skills leave ground burning, wet or rooted, and the ground reacts too. All numbers: `scripts/kit.gd`.
 
-**A run.** Gloamwood > Drowned Hollow > Cinder Waste > Heartspire, an upgrade between each. The
-Warden changes element at two thirds and one third health, so no one hero can win it alone.
+**The world** (`scripts/world.gd`). One long land, walkable both ways from the first campfire.
+West: Gloamwood (level 1), then the Drowned Hollow (4) and the shrine. East: Gloamwood, the Cinder
+Waste (7), the Heartspire (12) and the Warden. Foes get stronger the further you go. Enter a land
+too early and it warns you, then drains your health. Campfires heal and are where you wake if you
+fall; nothing earned is lost. Pools, brambles and embers mark foes, so a lone hero can still make
+reactions.
 
-**Next.** Crafting; more heroes and elements; two more bosses; forms you train for during a run
-instead of having from the start; a map to choose your road; saves; Steam, App Store, Play Store.
+**One, then three.** You choose a hero and walk alone. At level 5 the shrine offers its trial: a
+wave of each element. Winning gives the Braided Stone, which brings the other two heroes and lets
+you trade places at any time.
+
+**Levels and trees** (`scripts/trees.gd`). Up to level 20. Each level gives health, strength and a
+point in every element's tree: ten things to learn in three branches (blows, skill, form). The
+giant form has to be learned, at level 6.
+
+**The boss.** The Warden changes element at two thirds and one third health.
+
+**Next.** Lore items and the story of the three peoples; crafting; the other seven heroes; a boss
+for each land; Steam, App Store, Play Store.

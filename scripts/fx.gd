@@ -7,7 +7,7 @@ var bits := []    ## sparks: [x, y, vx, vy, life, max, size, elem or Color, grav
 var shapes := []  ## everything else: {kind, t, len, ...}
 static var font: Font = _crisp()
 static func _crisp() -> Font: # hard pixels, no smoothing
-	var f: FontFile = load("res://assets/fonts/PixelifySans.ttf"); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
+	var f: FontFile = load("res://assets/fonts/Jersey15.ttf"); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
 var game: Game
 
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
@@ -21,12 +21,16 @@ func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, 
 
 func slash(p: Vector2, r: float, a0: float, a1: float, elem: String, wide := 13.0, secs := 0.24) -> void: shapes.append({"kind": "slash", "p": p, "r": r, "a0": a0, "a1": a1, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randf() * 99})
 func ring(p: Vector2, r: float, elem, secs := 0.4, flat := 1.0) -> void: shapes.append({"kind": "ring", "p": p, "r": r, "elem": elem, "t": 0.0, "len": secs, "flat": flat})
+## The sizes at which this font lands exactly on the pixels.
+static func fit(s: int) -> int: return 16 if s <= 15 else 20 if s <= 19 else 30 if s <= 26 else 40 if s <= 34 else 50 if s <= 44 else 70
+
 ## A number or word that floats up. It looks for a clear spot, and never repeats a word already there.
 func number(p: Vector2, text: String, c: Color, size := 12) -> void:
+	size = fit(size)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p.x += randf_range(-8, 8)
 	for s in shapes: if s.kind == "text" and s.t < 0.5 and s.text == text and text.length() > 5: return
-	for i in 4: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
-	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.8 if size < 14 else 1.2})
+	for i in 2: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
+	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.7 if size < 18 else 1.1})
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
 func bolt(a: Vector2, b: Vector2, elem := "storm", secs := 0.26) -> void:
@@ -41,7 +45,7 @@ func tick(dt: float) -> void:
 		b[4] -= dt
 		if b[4] <= 0: continue
 		b[3] += b[8] * dt; var k := exp(-b[9] * dt); b[2] *= k; b[3] *= k; b[0] += b[2] * dt; b[1] += b[3] * dt
-		if b[1] > Game.FLOOR and b[3] > 0: b[1] = Game.FLOOR; b[3] *= -0.35; b[2] *= 0.6
+		if b[3] > 0 and b[8] > 0 and b[1] > game.world.ground(b[0]): b[1] = game.world.ground(b[0]); b[3] *= -0.35; b[2] *= 0.6
 		keep.append(b)
 	bits = keep
 	for s in shapes: s.t += dt / s.len

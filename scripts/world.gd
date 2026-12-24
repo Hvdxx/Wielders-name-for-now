@@ -1,0 +1,101 @@
+class_name World
+extends Node2D
+## The land itself: one long world you can walk either way. Rolling ground, ledges, campfires,
+## and regions that want a certain level of you. Only the part near the camera exists at a time.
+##   world.ground(x) -> height of the ground    world.region(x) -> where x is
+
+const COL := 16                ## one step of ground
+const X0 := -5200              ## the western rock
+const X1 := 6900               ## the eastern wall
+## lv: the level the place asks of you. foes: the level of what lives there, from its near side to its far side.
+const REGIONS := [
+	{"from": -5200, "to": -1500, "land": "hollow", "name": "THE DROWNED HOLLOW", "elem": "water", "lv": 4, "foes": [4, 7], "tint": Color(0.62, 0.72, 0.9), "why": "The water here has teeth."},
+	{"from": -1500, "to": 2200, "land": "gloam", "name": "THE GLOAMWOOD", "elem": "grass", "lv": 1, "foes": [1, 4], "tint": Color(0.7, 0.75, 0.78), "why": ""},
+	{"from": 2200, "to": 5000, "land": "cinder", "name": "THE CINDER WASTE", "elem": "fire", "lv": 7, "foes": [7, 11], "tint": Color(0.82, 0.72, 0.7), "why": "The air alone would cook you."},
+	{"from": 5000, "to": 6900, "land": "spire", "name": "THE HEARTSPIRE", "elem": "", "lv": 12, "foes": [12, 14], "tint": Color(0.7, 0.64, 0.84), "why": "It knows you are not ready."},
+]
+const CAMPS := [0, -1330, -3000, 2040, 3600, 5120]  ## campfires: rest, wake here if you fall
+const SHRINE := -4560          ## where the Braided Stone is earned
+const THRONE := 6420           ## the Warden
+var heights := PackedInt32Array()
+var ledges := []               ## [x, y, width, land]
+var wild := []                 ## natural patches: {p, kind, r}
+var chunks := {}
+var tex := {}
+var clock := 0.0
+
+func build() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 20; var n := int((X1 - X0) / float(COL)); heights.resize(n + 1); var h := 300; var i := 0
+	while i <= n:
+		var run := r.randi_range(5, 13); var x := X0 + i * COL; var step := 0
+		if not _flat(x) and not _flat(x + run * COL): step = [-8, 8, -8, 8, -16, 16, -16, 16, -24, 24, -40, 40][r.randi_range(0, 11 if h > 230 and h < 370 else 7)]
+		if h + step < 220 or h + step > 380: step = -step
+		if _flat(x) or _flat(x + run * COL): h += clampi(300 - h, -16, 16); run = 2 # ease down to level ground
+		else: h += step
+		for k in run: if i + k <= n: heights[i + k] = h
+		i += run
+	var x := X0 + 300
+	while x < X1 - 300:
+		if not _flat(x) and not _flat(x + 130):
+			var top := 999; for k in range(0, 132, 16): top = mini(top, ground(x + k))
+			var y := top - r.randi_range(58, 70); ledges.append([x, y, 128.0, region(x + 64).land]); if r.randf() < 0.55: ledges.append([x + r.randi_range(104, 150), y - r.randi_range(54, 66), 128.0, region(x + 200).land])
+		x += r.randi_range(330, 560)
+	x = X0 + 420
+	while x < X1 - 500: # the land helps a lone hero: pools, brambles and embers mark whoever stands in them
+		var g := region(x); if g.elem != "" and not _flat(x) and absi(ground(x - 30) - ground(x + 30)) < 9: wild.append({"p": Vector2(x, ground(x)), "kind": {"water": "wet", "grass": "rooted", "fire": "burning"}[g.elem if r.randf() < 0.55 else Elements.BASE[r.randi_range(0, 2)]], "r": 34.0, "wild": true, "t": 9.0, "tick": 0.0})
+		x += r.randi_range(260, 460)
+	for g in REGIONS: for p in ["ground", "slab"]: tex[g.land + p] = load("res://assets/scenery/%s_%s.png" % [g.land, p])
+
+func _flat(x: float) -> bool:
+	for c in CAMPS: if absf(x - c) < 210: return true
+	return absf(x - SHRINE) < 420 or x > THRONE - 480
+
+func ground(x: float) -> int: return heights[clampi(int((x - X0) / COL), 0, heights.size() - 1)]
+func region(x: float) -> Dictionary:
+	for g in REGIONS: if x < g.to: return g
+	return REGIONS[-1]
+## How strong foes are at x: stronger the further from home.
+func foe_level(x: float) -> int:
+	var g := region(x); var k := inverse_lerp(g.from, g.to, x); if g.to <= 0: k = 1 - k
+	if g.land == "gloam": k = absf(x) / 2000.0
+	return roundi(lerpf(g.foes[0], g.foes[1], clampf(k, 0, 1)))
+
+func near_camp(x: float, r := 46.0) -> int:
+	for c in CAMPS: if absf(x - c) < r: return c
+	return 99999
+
+const WIDE := 512
+## Keep only the stretch round the camera built.
+func show_near(cx: float) -> void:
+	var a := floori((cx - 200) / WIDE); var b := floori((cx + 840) / WIDE)
+	for k in chunks.keys(): if k < a or k > b: chunks[k].queue_free(); chunks.erase(k)
+	for k in range(a, b + 1): if not chunks.has(k): var c := Chunk.new(); c.world = self; c.k = k; add_child(c); chunks[k] = c; return # one a frame at most
+func forget() -> void:
+	for k in chunks: chunks[k].queue_free()
+	chunks = {}
+
+class Chunk extends Node2D:
+	var world: World
+	var k := 0
+	func _draw() -> void: # drawn once, then kept
+		var x0 := k * WIDE; var x := x0
+		while x < x0 + WIDE:
+			if x < X0 - 700 or x > X1 + 700: x += COL; continue
+			var g := world.region(x); var h := world.ground(x) if x >= X0 and x < X1 else 40; var t: Texture2D = world.tex[g.land + "ground"]; var u := posmod(x, 1280); var L := {"gloam": Color("0a090f"), "hollow": Color("060814"), "cinder": Color("0d080d"), "spire": Color("08060f")}
+			draw_rect(Rect2(x, h + 120, COL, 560), L[g.land]); draw_texture_rect_region(t, Rect2(x, h - 26, COL, 150), Rect2(u, 0, COL, 150))
+			for s in [-1, 1]: # the shaded face of a step
+				if x + s * COL >= X0 and x + s * COL < X1 and world.ground(x + s * COL) > h + 7: draw_rect(Rect2(x if s < 0 else x + COL - 2, h, 2, world.ground(x + s * COL) - h), Color(0, 0, 0, 0.45))
+			x += COL
+		for l in world.ledges: if l[0] >= x0 and l[0] < x0 + WIDE: draw_texture(world.tex[l[3] + "slab"], Vector2(l[0] - 2, l[1] - 17))
+		for g in REGIONS: if g.from >= x0 and g.from < x0 + WIDE and g.from > X0: _post(Vector2(g.from, world.ground(g.from)))
+		for c in CAMPS: if c >= x0 and c < x0 + WIDE: _camp(Vector2(c, world.ground(c)))
+		if SHRINE >= x0 and SHRINE < x0 + WIDE: _shrine(Vector2(SHRINE, world.ground(SHRINE)))
+	func _r(p: Vector2, x: int, y: int, w: int, h: int, c: String) -> void: draw_rect(Rect2(p + Vector2(x, y), Vector2(w, h)), Color(c))
+	func _post(p: Vector2) -> void: _r(p, -2, -44, 4, 46, "3a2a22"); _r(p, -2, -44, 1, 46, "6a4e38"); _r(p, -17, -42, 34, 13, "4a3528"); _r(p, -17, -42, 34, 1, "8a6a4a"); _r(p, -17, -30, 34, 1, "2a1c18"); _r(p, -4, -39, 8, 6, "d8c8a0"); _r(p, -2, -37, 1, 2, "2a1c18"); _r(p, 1, -37, 1, 2, "2a1c18"); _r(p, -1, -34, 2, 1, "2a1c18")
+	func _camp(p: Vector2) -> void:
+		for s in [[-13, -3, 7, 5], [-8, -5, 6, 6], [7, -4, 7, 5], [2, -5, 6, 5]]: _r(p, s[0], s[1], s[2], s[3], "4a4650"); _r(p, s[0], s[1], s[2], 1, "7a7580")
+		_r(p, -8, -5, 16, 3, "4a3022"); _r(p, -5, -7, 11, 3, "5e3e2a"); _r(p, -40, -7, 20, 7, "3e2c22"); _r(p, -40, -7, 20, 1, "6e5238"); _r(p, 24, -6, 18, 6, "3e2c22"); _r(p, 24, -6, 18, 1, "6e5238")
+	func _shrine(p: Vector2) -> void:
+		for s in [[-46, -6, 92, 8, "2c3e58"], [-36, -13, 72, 8, "38506c"], [-26, -20, 52, 8, "466482"]]: _r(p, s[0], s[1], s[2], s[3], s[4]); _r(p, s[0], s[1], s[2], 1, "86aabc")
+		for s in [-40, 32]: _r(p, s, -92, 9, 87, "34496a"); _r(p, s, -92, 2, 87, "6c90ac"); _r(p, s - 3, -97, 15, 6, "4a6888")
+		_r(p, -46, -104, 92, 8, "3c5474"); _r(p, -46, -104, 92, 1, "86aabc"); _r(p, -5, -46, 10, 27, "4e6e8e"); _r(p, -5, -46, 2, 27, "86aabc")

@@ -17,7 +17,7 @@ func hit(name: String, vol := 0.0, pitch := 1.0) -> void:
 	last[name] = Time.get_ticks_msec()
 	for p in pool:
 		if p.playing: continue
-		p.stream = load("res://assets/audio/%s.wav" % name); p.volume_db = vol - 5; p.pitch_scale = pitch * randf_range(0.94, 1.06); p.play(); return
+		p.stream = load("res://assets/audio/%s.wav" % name); p.volume_db = vol - 5 + linear_to_db(maxf(0.001, Save.options.sound)); p.pitch_scale = pitch * randf_range(0.94, 1.06); p.play(); return
 
 func music(name: String) -> void:
 	if name == now: return
@@ -26,5 +26,5 @@ func music(name: String) -> void:
 
 func _process(dt: float) -> void:
 	for n in tracks:
-		var p: AudioStreamPlayer = tracks[n]; p.volume_db = move_toward(p.volume_db, -15.0 if n == now else -60.0, dt * (60 if n == now else 34))
+		var p: AudioStreamPlayer = tracks[n]; p.volume_db = move_toward(p.volume_db, -12.0 + linear_to_db(maxf(0.001, Save.options.music)) if n == now else -60.0, dt * (60 if n == now else 34))
 		if p.playing and n != now and p.volume_db <= -59: p.stop()

@@ -24,6 +24,7 @@ var drop := 0.0
 var queued := ""
 var queue_t := 0.0
 var step_t := 0.0
+var last_safe := Vector2.ZERO
 
 var id: String: get = _id
 func _id() -> String: return team[now].id
@@ -34,10 +35,11 @@ func _elem() -> String: return Elements.EVOLVED[kit.elem] if form > 0 else kit.e
 var mid: Vector2: get = _mid
 func _mid() -> Vector2: return position + Vector2(0, -44 if form > 0 else -26)
 
-func setup(g: Game) -> void:
-	game = g; add_child(spr)
-	for h in Kit.ORDER: team.append({"id": h, "hp": Kit.HEROES[h].hp, "max": Kit.HEROES[h].hp, "cd": 0.0, "down": false})
-	spr.setup(id)
+func setup(g: Game, who: String) -> void:
+	game = g; add_child(spr); join(who); spr.setup(id)
+
+## Someone joins: at first you are alone, and the Braided Stone brings the other two.
+func join(who: String) -> void: team.append({"id": who, "hp": 1.0, "max": 1.0, "cd": 0.0, "down": false})
 
 func want(what: String) -> void: queued = what; queue_t = 0.22 # pressed a little early still counts
 
@@ -49,7 +51,7 @@ func tick(dt: float) -> void:
 	for k in ["jump", "attack", "skill", "dash", "form"]:
 		if inp.get(k, false): want(k)
 	if state != "down" and state != "change":
-		for i in 3:
+		for i in team.size():
 			if inp.get("hero%d" % (i + 1), false): swap(i)
 		if inp.get("next", false): swap(_near(1))
 		if inp.get("prev", false): swap(_near(-1))
@@ -88,10 +90,10 @@ func tick(dt: float) -> void:
 	spr.tick(dt); spr.modulate.a = 0.55 if safe > 0 and state in ["free", "attack"] and form <= 0 and fmod(safe, 0.12) < 0.06 else 1.0
 
 func _travel(dt: float) -> void:
-	var y0 := position.y; position.x = clampf(position.x + vel.x * dt, game.left + 14, game.right - 14); position.y += vel.y * dt
+	var y0 := position.y; position.x = clampf(game.slide(position, vel.x * dt, 7), game.left + 14, game.right - 14); position.y += vel.y * dt
 	var was := ground; ground = false; var f := game.floor_at(position.x, y0, drop > 0)
-	if vel.y >= 0 and position.y >= f:
-		position.y = f; ground = true; jumps = 0
+	if vel.y >= 0 and (position.y >= f or was and f - y0 < 18 and drop <= 0): # walks down small steps too
+		position.y = f; ground = true; jumps = 0; last_safe = position
 		if not was and vel.y > 220: spr.squash = 0.16; game.lit.burst(position, Color("8a8878"), 6, 50, 10, 2, 0.3)
 		if not was and form > 0 and vel.y > 200: game.shake(4); game.sfx.hit("slam", -8)
 		vel.y = 0
@@ -104,7 +106,7 @@ func _begin(what: String) -> void:
 	queue_t = 0
 	match what:
 		"jump":
-			if game.input.get("down", false) and ground and position.y < Game.FLOOR - 4: drop = 0.22; return
+			if game.input.get("down", false) and ground and position.y < game.world.ground(position.x) - 4: drop = 0.22; return
 			if ground or jumps < 1:
 				if not ground: jumps += 1; game.glow.ring(position, 16, elem, 0.25, 0.4)
 				vel.y = -372; ground = false; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
@@ -120,24 +122,27 @@ func _begin(what: String) -> void:
 			if form <= 0: spr.play("dash", 0.2)
 			game.glow.burst(mid, elem, 8, 60, 10, 3, 0.35, 0)
 		"form":
-			if surge < 100 or form > 0: return
+			if form > 0 or surge < 100: return
+			if game.mods.can_form <= 0: hint_form(); return
 			state = "change"; act_t = 0; safe = 2.4; surge = 0; spr.play("transform", 1.15); game.begin_change(self)
+
+func hint_form() -> void: game.title_text("LEARN " + kit.form + " FIRST", Elements.EVOLVED[kit.elem])
 
 func _do(a: Dictionary, s: String) -> void:
 	act = a; state = s; act_t = 0; landed = false; spr.play(a.move, a.len); vel.x = spr.face * a.get("step", 0) * (2.2 if ground else 1.4); game.sfx.hit("whoosh", -7, 0.8 if form > 0 else 1.0)
 
 ## The moment a move connects.
 func _land() -> void:
-	var f := spr.face; var e := elem; var dmg: float = act.dmg * (1 + game.mods.dmg); var g := game.glow
+	var f := spr.face; var e := elem; var dmg: float = act.dmg * (1 + game.mods.dmg) * game.might(); var g := game.glow; if act.get("skill", false): dmg *= 1 + game.mods.power
 	if act.get("skill", false):
 		if form > 0: _titan_skill(dmg)
 		else: _skill(dmg)
 		return
 	if act.has("seeds"):
 		game.sfx.hit("leaf")
-		for i in act.seeds: game.shoot({"p": position + Vector2(f * 20, -32), "v": Vector2(f * 330, 0).rotated((i - (act.seeds - 1) / 2.0) * 0.16), "elem": e, "dmg": dmg, "mine": true, "r": 7, "push": act.push, "life": 0.9})
+		for i in act.seeds: game.shoot({"p": position + Vector2(f * 20, -32), "v": Vector2(f * 330, 0).rotated((i - (act.seeds - 1) / 2.0) * 0.16), "elem": e, "dmg": dmg, "mine": true, "r": 7, "push": act.push, "life": 0.9 * (1 + game.mods.reach)})
 		g.jet(position + Vector2(f * 20, -34), Vector2(f, 0), e, 6, 90); return
-	var big := form > 0; var r: float = act.reach; var c := position + Vector2(f * r * 0.12, -44 if big else -27)
+	var big := form > 0; var r: float = act.reach * (1 + game.mods.reach); var c := position + Vector2(f * r * 0.12, -44 if big else -27)
 	game.sfx.hit({"fire": "fire", "water": "splash", "cold": "freeze", "storm": "thunder", "diamond": "crystal"}.get(e, "leaf"), -6 if not act.get("heavy", false) else -2)
 	match act.move:
 		"punch1", "punch2": g.slash(c, r * 0.72, -0.9 * f if act.move == "punch1" else 0.8 * f, 0.7 * f if act.move == "punch1" else -0.8 * f, e, 15) if f > 0 else g.slash(c, r * 0.72, PI + (0.9 if act.move == "punch1" else -0.8), PI + (-0.7 if act.move == "punch1" else 0.8), e, 15); g.jet(c + Vector2(f * r * 0.5, 0), Vector2(f, -0.1), e, 9, 150)
@@ -146,7 +151,7 @@ func _land() -> void:
 		"whip2": g.slash(c, r * 0.86, _a(1.1), _a(-1.7), e, 12, 0.3); g.jet(c + Vector2(f * r * 0.7, -14), Vector2(f, -0.8), e, 10, 120, 0.8, 300)
 		"spin": g.slash(c, r * 0.9, _a(-2.6), _a(3.2), e, 17, 0.38); g.burst(c, e, 22, 170, 30, 3, 0.5)
 		"smash":
-			game.shake(9); game.sfx.hit("slam"); g.ring(Vector2(position.x + f * 40, Game.FLOOR if ground else position.y), r, e, 0.45, 0.25)
+			game.shake(9); game.sfx.hit("slam"); g.ring(position + Vector2(f * 40, 0), r, e, 0.45, 0.25)
 			for i in range(-3, 4): g.spikes(Vector2(position.x + f * 40 + i * 28, position.y), e, 52 - absi(i) * 9, 0.7, 10)
 		_: g.slash(c, r * 0.8, _a(-1.7), _a(1.0), e, 30, 0.32) if act.move == "swipeR" else g.slash(c, r * 0.8, _a(1.2), _a(-1.6), e, 30, 0.32); g.jet(c + Vector2(f * r * 0.6, 0), Vector2(f, -0.2), e, 16, 220, 0.7)
 	var box := Rect2(position.x - (r if act.get("both", false) else 14.0) if f > 0 else position.x - r, position.y - (112 if big else 66), r + (r if act.get("both", false) else 14.0), 124 if big else 82)
@@ -189,21 +194,21 @@ func _titan_skill(dmg: float) -> void:
 				for s in [-1, 1]: var x: float = position.x + s * (24 + i * 27); g.spikes(Vector2(x, game.floor_at(x, position.y - 6)), "diamond", 46 + 34 * randf(), 1.1, 11); g.burst(Vector2(x, position.y), "diamond", 5, 120, 80); game.strike(Rect2(x - 15, position.y - 96, 30, 104), dmg * 0.8, "diamond", 80, true, position.x))
 
 func _grow() -> void:
-	form = Kit.TITAN.time + game.mods.form; state = "free"; spr.setup(kit.titan); spr.squash = -0.3; safe = 1.0; chain = 0; team[now].cd = 0; team[now].hp = minf(team[now].max, team[now].hp + team[now].max * 0.25); game.end_change(self)
+	form = Kit.TITAN.time + game.mods.form; game.tips.form = true; state = "free"; spr.setup(kit.titan); spr.squash = -0.3; safe = 1.0; chain = 0; team[now].cd = 0; team[now].hp = minf(team[now].max, team[now].hp + team[now].max * 0.25); game.end_change(self)
 
 func _shrink() -> void:
 	form = 0; var f := spr.face; spr.setup(id); spr.face = f; state = "free"; safe = 1.2; game.glow.burst(mid, Elements.EVOLVED[kit.elem], 40, 190, 30, 4, 0.7); game.sfx.hit("swap", 0, 0.7)
 
 func _near(d: int) -> int:
-	for i in range(1, 3): var k := posmod(now + d * i, 3); if not team[k].down: return k
+	for i in range(1, team.size()): var k := posmod(now + d * i, team.size()); if not team[k].down: return k
 	return now
 
 ## Trade places. The one who arrives lands a blow of their element, so a swap is a combo.
 func swap(i: int, forced := false) -> void:
-	if i == now or team[i].down or form > 0 or (swap_cd > 0 and not forced): return
-	game.glow.ghost(spr, elem); var f := spr.face; now = i; spr.setup(id); spr.face = f; spr.squash = -0.2; state = "free"; swap_cd = 0.7; chain = 0; safe = maxf(safe, 0.25)
+	if i == now or i >= team.size() or team[i].down or form > 0 or (swap_cd > 0 and not forced): return
+	game.glow.ghost(spr, elem); var f := spr.face; now = i; game.refresh(); spr.setup(id); spr.face = f; spr.squash = -0.2; state = "free"; swap_cd = 0.7; chain = 0; safe = maxf(safe, 0.25)
 	game.sfx.hit("swap", -2); game.glow.ring(mid, 44, elem, 0.35); game.glow.burst(mid, elem, 24, 170, 20, 3, 0.5); game.tip("swap")
-	if not forced: game.strike(Rect2(position.x - 48, position.y - 62, 96, 72), 8.0 * (1 + game.mods.dmg) * (1 + game.mods.swap), elem, 90, false, position.x)
+	if not forced: game.strike(Rect2(position.x - 48, position.y - 62, 96, 72), 8.0 * (1 + game.mods.dmg) * game.might(), elem, 90, false, position.x)
 
 func hurt(dmg: float, from_x: float, e: String) -> void:
 	if safe > 0 or state in ["down", "change", "dash"] or game.god: return

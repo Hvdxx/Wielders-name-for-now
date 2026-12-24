@@ -18,7 +18,7 @@ Y0 = lambda a, n, m: (np.arange(n) + a) % m
 
 
 class Canvas:
-    def __init__(self, w, h): self.w, self.h = w, h; self.c = np.zeros((h, w, 3)); self.a = np.zeros((h, w), bool); self.id = np.zeros((h, w), int); self.glow = np.zeros((h, w), bool); self.n = 0; self.grain = 0
+    def __init__(self, w, h): self.w, self.h = w, h; self.c = np.zeros((h, w, 3)); self.a = np.zeros((h, w), bool); self.id = np.zeros((h, w), int); self.glow = np.zeros((h, w), bool); self.n = 0; self.grain = 0; self.thin = self.wide = self.reach = 1
     def paint(self, mask, tone, ram, y0, x0, glow=False):
         """tone: 0..1 light per pixel, stepped into the ramp's colours."""
         self.n += 1; h, w = mask.shape; ys, xs = np.nonzero(mask); Y = ys + y0; X = xs + x0

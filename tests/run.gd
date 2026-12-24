@@ -31,8 +31,25 @@ func _more() -> void:
 		for c in Kit.TITAN.combo + [Kit.TITAN.skill]: ok(info[k.titan].moves.has(c.move), k.titan + " can " + c.move)
 		ok(k.lore.size() == 2, "has its lore: " + h)
 	for f in Kit.FOES: for e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
-	for l in Kit.LANDS:
-		for p in ["sky", "far", "mid", "near", "ground", "slab", "fore"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.id, p]), l.id + " has " + p)
-		for fight in l.fights: for wave in fight: for s in wave: ok(Kit.FOES.has(s.split(":")[0]) and s.split(":")[1] in ["e", "o"], "real foe: " + s)
-	var g := {"dmg": 0.0, "react": 0.0, "wide": 0.0, "surge": 0.0, "form": 0.0, "dash": 0.0, "skill": 0.0, "swap": 0.0, "leech": 0.0, "burn": 0.0, "hold": 0.0, "hp": 0.0}
-	for u in Kit.UPGRADES: ok(g.has(u.k) and u.v > 0, "upgrade does something: " + u.id)
+	for l in World.REGIONS:
+		for p in ["sky", "far", "mid", "near", "ground", "slab", "fore"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
+		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name)
+	# the skill trees
+	for e in Elements.BASE: for id in Trees.SHAPE: ok(Trees.WORDS[e].has(id), "%s names %s" % [e, id])
+	var L := []; var lv := 1; var steps := 0
+	while L.size() < Trees.SHAPE.size() and steps < 99:
+		steps += 1; var any := false
+		for id in Trees.SHAPE: if Trees.can(id, L, lv): L.append(id); any = true
+		if not any: lv += 1
+	ok(L.size() == Trees.SHAPE.size() and lv <= Trees.TOP, "a whole tree can be learned, by level %d" % lv)
+	ok(not Trees.can("form", [], 20) and not Trees.can("root", ["root"], 20) and not Trees.can("hit1", ["root"], 1), "order, no repeats, points must be earned")
+	ok(Trees.sum(L).can_form > 0 and Trees.sum([]).can_form == 0, "the giant form has to be learned")
+	for n in range(1, Trees.TOP): ok(Trees.need(n + 1) > Trees.need(n), "levels cost more each time")
+	# the world: joined up, walkable, and gentle round the fires
+	var w := World.new(); w.build(); ok(World.REGIONS[0].from == World.X0 and World.REGIONS[-1].to == World.X1, "regions cover the world")
+	for i in World.REGIONS.size() - 1: ok(World.REGIONS[i].to == World.REGIONS[i + 1].from, "regions meet")
+	ok(w.region(0).lv == 1 and w.foe_level(100) == 1 and w.foe_level(1900) > 2 and w.foe_level(-1400) > 2, "home is safe, and further is harder both ways")
+	var worst := 0; for x in range(World.X0 + 16, World.X1 - 32, 16): worst = maxi(worst, absi(w.ground(x + 16) - w.ground(x)))
+	ok(worst <= 48, "no step a jump cannot clear: %d" % worst)
+	for c in World.CAMPS: ok(absi(w.ground(c - 40) - w.ground(c + 40)) == 0, "level ground at the fire at %d" % c)
+	w.free()

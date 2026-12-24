@@ -27,15 +27,20 @@ var goal_t := 0.0
 var phase := 0
 var dead_t := 0.0
 var bar := 0.0
+var level := 1
+var trial := false      ## belongs to the shrine's trial
+var nap := false        ## far from the camera: waits, unseen, costing nothing
 var burn_t := 0.0
 var mid: Vector2: get = _mid
 func _mid() -> Vector2: return position + Vector2(0, -cfg.h * 0.5)
 
-func setup(g: Game, k: String, e: String, x: float) -> void:
-	game = g; kind = k; elem = e; cfg = Kit.FOES[k]; top = cfg.hp * (1 + game.land * 0.22) if k != "warden" else cfg.hp; hp = top; position = Vector2(x, Game.FLOOR); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
+func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
+	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
 	spr.modulate.a = 0; game.glow.burst(mid, e, 22, 120, 30, 3, 0.6); game.glow.ring(mid, 30, e, 0.4)
 
 func tick(dt: float) -> void:
+	nap = absf(position.x - game.hero.position.x) > 620 and state == "move" and not cfg.has("boss"); visible = not nap
+	if nap: return
 	t += dt; rest -= dt; calm -= dt; goal_t -= dt; bar -= dt; var h := game.hero; var d := h.position.x - position.x
 	if mark != "":
 		mark_t -= dt
@@ -67,8 +72,10 @@ func tick(dt: float) -> void:
 func _go(s: String) -> void: state = s; t = 0
 
 func _fall(dt: float) -> void:
-	vel.y += 980 * dt; var y0 := position.y; position += vel * dt; position.x = clampf(position.x, game.left + 12, game.right - 12); ground = false; var f := game.floor_at(position.x, y0, goal_t < -9)
-	if vel.y >= 0 and position.y >= f: position.y = f; vel.y = 0; ground = true
+	vel.y += 980 * dt; var y0 := position.y; var x1 := position.x + vel.x * dt; position.x = clampf(game.slide(position, vel.x * dt, 8), game.left + 12, game.right - 12); position.y += vel.y * dt; var was := ground; ground = false
+	if absf(position.x - x1) > 0.01 and was and state == "move": vel.y = -330 # a step too high to walk: hop
+	var f := game.floor_at(position.x, y0, false)
+	if vel.y >= 0 and (position.y >= f or was and f - y0 < 18): position.y = f; vel.y = 0; ground = true
 
 func _move(dt: float, d: float) -> void:
 	var a := absf(d); var h := game.hero; spr.face = 1 if d > 0 else -1; var near: float = cfg.reach * 0.8
@@ -96,7 +103,7 @@ func _attack(a: float) -> void:
 
 ## Attacks land on the picture: `at` is how far through the move the blow comes.
 func _strike(_dt: float) -> void:
-	var f := spr.face; var g := game.glow; var h := game.hero; var k := spr.t; var dmg: float = cfg.dmg * (1 + game.land * 0.12)
+	var f := spr.face; var g := game.glow; var h := game.hero; var k := spr.t; var dmg: float = cfg.dmg * (1 + (level - 1) * 0.085)
 	if kind == "imp": vel.x = move_toward(vel.x, 0, 8)
 	elif act != "leap" or ground and k > 0.5: vel.x = move_toward(vel.x, 0, 14)
 	var at: float = {"spit": 0.7, "smash": 0.6, "swipeR": 0.42, "orbs": 0.42, "rain": 0.42, "leap": 0.6}.get(act, 0.25) if kind != "imp" else 0.25
