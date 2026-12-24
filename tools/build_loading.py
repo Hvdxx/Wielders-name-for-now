@@ -8,6 +8,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 import clips
 from pixels import Canvas, auto, ramp, rgb
+from build_props import flame
 from build_sprites import CAST, Body, paint
 O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'scenery')
 scene = lambda n, x: Image.open(f'{O}/{n}.png').convert('RGBA').crop((x, 0, x + 640, Image.open(f'{O}/{n}.png').height))
@@ -25,13 +26,6 @@ def shade(im, light, amb, col):
     k = np.floor(k * 12) / 12; a[..., :3] = np.clip(a[..., :3] * (np.array(amb) + k[..., None] * np.array(col)), 0, 255); return Image.fromarray(a.astype('u1'), 'RGBA')
 
 
-def fire(c, x, y, f, z=1.0):
-    r = ramp('#8a2a1c', '#d1481f', '#f59a36', '#ffe9a0')
-    for i, (dx, h, w) in enumerate(((-7, 15, 4), (6, 17, 4), (0, 27, 6), (-3, 20, 4), (3, 13, 3))):
-        s = math.sin(f * math.pi / 2 + i * 1.7); H = (h + s * 4) * z; 
-        for q, col in ((1, r[1]), (.66, r[2]), (.34, r[3])): c.poly([(x + (dx - w * q) * z, y), (x + (dx + s * 2) * z, y - H * q), (x + (dx + w * q) * z, y)], np.array([col] * 3))
-
-
 def friends(f):
     im = Image.new('RGBA', (640, 360))
     for n, x in (('gloam_sky', 0), ('gloam_far', 300), ('gloam_mid', 120), ('gloam_near', 520)): im.alpha_composite(scene(n, x))
@@ -39,7 +33,7 @@ def friends(f):
     im.alpha_composite(person('ashka', {**SIT, 'armR': (-78, 0, -6), 'foreR': (-20 + b * 4, 0, 0), 'head': (-12, 0, 0)}, w(0)), (186, 158)); im.alpha_composite(person('maren', {**SIT, 'torso': (20 + b, 0, 0)}, w(1), True), (318, 158)); im.alpha_composite(person('linden', {**SIT, 'torso': (4, 0, 0), 'armR': (-30, 0, -10), 'foreR': (-64, 0, 0)}, w(2), True), (384, 158))
     im = shade(im, [(318, 288, 250 + 10 * b)], (.2, .24, .36), (1.25, .92, .62)); c = Canvas(640, 360)
     for x, rad in ((302, 5), (312, 4), (326, 5), (336, 4)): c.ball((x, 298), rad, rad * .7, auto('#5a4a48'))
-    c.limb((304, 297), (334, 292), 2, 2, auto('#6a4630')); c.limb((306, 292), (332, 298), 2, 2, auto('#5a3a2a')); fire(c, 319, 296, f, 1.25); r = np.random.default_rng(2)
+    c.limb((304, 297), (334, 292), 2, 2, auto('#6a4630')); c.limb((306, 292), (332, 298), 2, 2, auto('#5a3a2a')); flame(c, 319, 298, f, 4, .92); r = np.random.default_rng(2)
     for i in range(26): t = (r.random() + f / 4) % 1; c.dot(319 + r.normal() * 26 * (.3 + t) + math.sin(t * 9 + i) * 5, 280 - t * 210, rgb('#ffd27a') if t < .5 else rgb('#d1481f'))
     c.finish(rim=0, under=0, fold=0); im.alpha_composite(c.image()); return im
 

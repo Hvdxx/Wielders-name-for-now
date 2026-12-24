@@ -44,6 +44,7 @@ func build() -> void:
 	while x < X1 - 500: # the land helps a lone hero: pools, brambles and embers mark whoever stands in them
 		var g := region(x); if g.elem != "" and not _flat(x) and absi(ground(x - 30) - ground(x + 30)) < 9: wild.append({"p": Vector2(x, ground(x)), "kind": {"water": "wet", "grass": "rooted", "fire": "burning"}[g.elem if r.randf() < 0.55 else Elements.BASE[r.randi_range(0, 2)]], "r": 34.0, "wild": true, "t": 9.0, "tick": 0.0})
 		x += r.randi_range(260, 460)
+	for prop in ["camp", "flame"]: tex[prop] = load("res://assets/scenery/%s.png" % prop)
 	for g in REGIONS: for p in ["ground", "slab"]: tex[g.land + p] = load("res://assets/scenery/%s_%s.png" % [g.land, p])
 
 func _flat(x: float) -> bool:
@@ -74,9 +75,16 @@ func forget() -> void:
 	for k in chunks: chunks[k].queue_free()
 	chunks = {}
 
+class Flame extends Sprite2D:
+	var t := randf()
+	func _ready() -> void: hframes = 12; offset = Vector2(0, -28); var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
+	func _process(dt: float) -> void: t += dt * 15; frame = int(t) % 12
+
 class Chunk extends Node2D:
 	var world: World
 	var k := 0
+	func _ready() -> void: # the flames stand behind the kettle
+		for c in CAMPS: if c >= k * WIDE and c < k * WIDE + WIDE: var f := Flame.new(); f.position = Vector2(c, world.ground(c) - 2); f.texture = world.tex.flame; f.show_behind_parent = true; add_child(f)
 	func _draw() -> void: # drawn once, then kept
 		var x0 := k * WIDE; var x := x0
 		while x < x0 + WIDE:
@@ -88,13 +96,10 @@ class Chunk extends Node2D:
 			x += COL
 		for l in world.ledges: if l[0] >= x0 and l[0] < x0 + WIDE: draw_texture(world.tex[l[3] + "slab"], Vector2(l[0] - 2, l[1] - 17))
 		for g in REGIONS: if g.from >= x0 and g.from < x0 + WIDE and g.from > X0: _post(Vector2(g.from, world.ground(g.from)))
-		for c in CAMPS: if c >= x0 and c < x0 + WIDE: _camp(Vector2(c, world.ground(c)))
+		for c in CAMPS: if c >= x0 and c < x0 + WIDE: draw_texture(world.tex.camp, Vector2(c - 64, world.ground(c) - 53))
 		if SHRINE >= x0 and SHRINE < x0 + WIDE: _shrine(Vector2(SHRINE, world.ground(SHRINE)))
 	func _r(p: Vector2, x: int, y: int, w: int, h: int, c: String) -> void: draw_rect(Rect2(p + Vector2(x, y), Vector2(w, h)), Color(c))
 	func _post(p: Vector2) -> void: _r(p, -2, -44, 4, 46, "3a2a22"); _r(p, -2, -44, 1, 46, "6a4e38"); _r(p, -17, -42, 34, 13, "4a3528"); _r(p, -17, -42, 34, 1, "8a6a4a"); _r(p, -17, -30, 34, 1, "2a1c18"); _r(p, -4, -39, 8, 6, "d8c8a0"); _r(p, -2, -37, 1, 2, "2a1c18"); _r(p, 1, -37, 1, 2, "2a1c18"); _r(p, -1, -34, 2, 1, "2a1c18")
-	func _camp(p: Vector2) -> void:
-		for s in [[-13, -3, 7, 5], [-8, -5, 6, 6], [7, -4, 7, 5], [2, -5, 6, 5]]: _r(p, s[0], s[1], s[2], s[3], "4a4650"); _r(p, s[0], s[1], s[2], 1, "7a7580")
-		_r(p, -8, -5, 16, 3, "4a3022"); _r(p, -5, -7, 11, 3, "5e3e2a"); _r(p, -40, -7, 20, 7, "3e2c22"); _r(p, -40, -7, 20, 1, "6e5238"); _r(p, 24, -6, 18, 6, "3e2c22"); _r(p, 24, -6, 18, 1, "6e5238")
 	func _shrine(p: Vector2) -> void:
 		for s in [[-46, -6, 92, 8, "2c3e58"], [-36, -13, 72, 8, "38506c"], [-26, -20, 52, 8, "466482"]]: _r(p, s[0], s[1], s[2], s[3], s[4]); _r(p, s[0], s[1], s[2], 1, "86aabc")
 		for s in [-40, 32]: _r(p, s, -92, 9, 87, "34496a"); _r(p, s, -92, 2, 87, "6c90ac"); _r(p, s - 3, -97, 15, 6, "4a6888")

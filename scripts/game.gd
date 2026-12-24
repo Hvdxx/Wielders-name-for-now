@@ -6,11 +6,14 @@ extends Node2D
 
 var hero: Hero
 var foes: Array[Foe] = []
-var world := World.new()
+var world = World.new()
 var lit := Fx.new()
 var glow := Fx.new()
 var sfx = Sfx.new()
 var ride := Ride.new()
+var lens := Lens.new()
+var halo := Halo.new()
+var heat := []           ## hot air that lingers: [place, seconds]
 var hud: Hud
 var touch := Touch.new()
 var input := {"x": 0.0}
@@ -71,7 +74,8 @@ func _ready() -> void:
 	for q in [ride, foam]: q.game = self; q.material = m; stage.add_child(q); q.visible = false
 	foam.z_index = 4
 	stage.add_child(lit); stage.add_child(glow); lit.z_index = 5; glow.z_index = 6; add_child(front); front.z_index = 20
-	var c := CanvasLayer.new(); add_child(c); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
+	halo.game = self; stage.add_child(halo); halo.z_index = 7; lens.game = self; add_child(lens)
+	var c := CanvasLayer.new(); c.layer = 2; add_child(c); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
 	_hero("ashka"); to_title()
 	if opts.has("hero"): start(opts.hero, int(opts.get("level", "1")))
 	if opts.has("screen"): mode = opts.screen; hud.enter(mode)
@@ -217,7 +221,14 @@ func _process(real: float) -> void:
 	if mode == "play": _roam(dt)
 	_done()
 
+## Hot air over fires and burning ground, then the finished picture is bent and lit.
+func _shine(dt: float) -> void:
+	for c in World.CAMPS: if absf(c - cam.x - 320) < 340: lens.warp(Vector2(c, world.ground(c) - 58), Vector2(22, 34), 1.3, "heat")
+	for q in heat: q[1] -= dt; lens.warp(q[0], Vector2(34, 40), 1.5, "heat")
+	heat = heat.filter(func(q): return q[1] > 0); lens.tick(dt); halo.queue_redraw()
+
 func _done() -> void:
+	_shine(get_process_delta_time())
 	if opts.has("perf"): _perf()
 	if opts.has("glide") and mode == "play" and hero.sprint: _glide()
 	else: glide_at = Vector2.INF
@@ -236,9 +247,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _lights(dt: float) -> void:
 	lamp.position = hero.mid + Vector2(0, -10); lamp.energy = 0.5 + 0.04 * sin(clock * 5) if hero.visible else 0.0; form_light.position = hero.mid; form_light.color = Elements.color(hero.elem, 2); form_light.texture_scale = 3.6
-	form_light.energy = move_toward(form_light.energy, 1.0 if hero.form > 0 or hero.state == "dash" else 0.75 if hero.sprint else 0.5 if hero.state == "attack" else 0.0, dt * 5)
+	form_light.energy = move_toward(form_light.energy, 0.4 if hero.form > 0 else 1.0 if hero.state == "dash" else 0.75 if hero.sprint else 0.5 if hero.state == "attack" else 0.0, dt * 5)
 	for l in fires: l.enabled = absf(l.position.x - cam.x - 320) < 560; l.energy = 0.85 + 0.1 * sin(clock * 9 + l.position.x) + 0.06 * sin(clock * 23)
-	for c in World.CAMPS: if absf(c - cam.x - 320) < 380 and randf() < dt * 34: glow.jet(Vector2(c + randf_range(-5, 5), world.ground(c) - 6), Vector2(0, -1), "fire", 1, 60, 0.35, -50)
+	for c in World.CAMPS: if absf(c - cam.x - 320) < 380 and randf() < dt * 7: glow.bits.append([c + randf_range(-8, 8), world.ground(c) - 34.0, randf_range(-14, 14), randf_range(-60, -30), 1.6, 1.6, 2.0, "fire", -14.0, 0.5])
 
 ## What hangs in the air of each land: fireflies, bubbles, embers, ash.
 func _drift(dt: float) -> void:
@@ -259,7 +270,7 @@ func tip(k: String) -> void: tips[k] = true
 
 # ------------------------------------------------------------------ roaming
 func _roam(dt: float) -> void:
-	var x := hero.position.x; var g := world.region(x); var lv: int = Save.run.level
+	var x := hero.position.x; var g = world.region(x); var lv: int = Save.run.level
 	if g != here: here = g; hud.banner(g.name, "Level %d and up" % g.lv if g.lv > lv else "", g.elem)
 	# a place you are not ready for: first a warning, then it starts to kill you
 	if g.lv > lv and not god:
@@ -267,7 +278,7 @@ func _roam(dt: float) -> void:
 		if danger > 3.0 and hero.state != "down" and fmod(danger, 0.5) < dt: var me: Dictionary = hero.team[hero.now]; me.hp -= me.max * 0.035 * minf(3, danger / 4.0); lit.number(hero.mid, "%d" % ceil(me.max * 0.035), Color("ff8a78"), 12); sfx.hit("hurt", -8); if me.hp <= 0: hero.safe = 0; hero.state = "free"; hero.hurt(1, x, g.elem if g.elem != "" else "fire")
 	else: danger = maxf(0, danger - dt * 3); if danger <= 0: hud.warn = {}
 	# fires: rest, and this is where you will wake
-	var c := world.near_camp(x)
+	var c = world.near_camp(x)
 	if c != 99999 and trial < 0 and boss == null:
 		if Save.run.camp != c: Save.run.camp = c; Save.write(); hud.note("You will wake at this fire"); sfx.hit("ready", -4)
 		for m in hero.team: m.down = false; m.hp = minf(m.max, m.hp + m.max * dt * 0.3)
@@ -286,7 +297,7 @@ func _roam(dt: float) -> void:
 	for f in foes.duplicate(): if absf(f.position.x - x) > 900: foes.erase(f); f.queue_free()
 	spawn_t -= dt
 	if spawn_t > 0 or opts.has("calm"): return
-	spawn_t = 0.8; var level := world.foe_level(x); var many := 3 + (1 if level > 3 else 0) + (1 if level > 8 else 0) + (1 if cos(day * TAU) > 0.4 else 0)
+	spawn_t = 0.8; var level = world.foe_level(x); var many := 3 + (1 if level > 3 else 0) + (1 if level > 8 else 0) + (1 if cos(day * TAU) > 0.4 else 0)
 	if foes.filter(func(f): return f.state != "dead").size() >= many: return
 	var side := 1.0 if randf() < (0.75 if hero.spr.face > 0 else 0.25) else -1.0; var at := x + side * randf_range(390, 560)
 	if at < World.X0 + 60 or at > World.THRONE - 500 or world.near_camp(at, 260) != 99999 or absf(at - World.SHRINE) < 460: return
@@ -342,7 +353,8 @@ func _fill(v: float) -> void: if hero.form <= 0 and mods.can_form > 0: var was :
 
 ## Two elements meet at p. `on` is the foe it happened to, if any.
 func react(r: String, p: Vector2, dmg: float, on: Foe = null) -> void:
-	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide); var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit({"chain": "thunder", "harvest": "crystal"}.get(r, r), 1); shake(7); stop(0.09)
+	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide); var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit({"chain": "thunder", "harvest": "crystal"}.get(r, r), 1); lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire"]: heat.append([p + Vector2(0, -20), 1.4])
+	shake(7); stop(0.09)
 	glow.number(p + Vector2(0, -34), R.title, R.color, 16); glow.ring(p, rad, R.color, 0.5); _fill(6); tip("react")
 	if R.has("heal"): var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + R.heal); glow.number(hero.mid + Vector2(0, -20), "+%d" % int(R.heal), Color("b9e08a"), 12)
 	match r:
@@ -402,7 +414,7 @@ func _touch(p: Dictionary, e: String) -> void:
 
 func _patches(dt: float) -> void:
 	for p in world.wild: if p.t <= 0: p.t += dt; if p.t > 0: p.t = 9.0
-	var near := world.wild.filter(func(p): return p.t > 0 and absf(p.p.x - hero.position.x) < 420)
+	var near = world.wild.filter(func(p): return p.t > 0 and absf(p.p.x - hero.position.x) < 420)
 	for p in patches + near:
 		if not p.has("wild"): p.t -= dt; if p.t <= 0: patches.erase(p); continue
 		p.tick -= dt
@@ -420,20 +432,20 @@ func wave(p: Vector2, e: String, dmg: float) -> void: for s in [-1, 1]: rollers.
 func _rollers(dt: float) -> void:
 	for w in warns.duplicate():
 		w.t -= dt; if w.t > 0: continue
-		var y := world.ground(w.x); warns.erase(w); glow.pillar(Vector2(w.x, y), w.elem, 0.45, w.r); glow.burst(Vector2(w.x, y), w.elem, 16, 160, 60); shake(3); sfx.hit("fire" if w.elem == "fire" else "splash" if w.elem == "water" else "roots", -4)
+		var y = world.ground(w.x); warns.erase(w); glow.pillar(Vector2(w.x, y), w.elem, 0.45, w.r); glow.burst(Vector2(w.x, y), w.elem, 16, 160, 60); shake(3); sfx.hit("fire" if w.elem == "fire" else "splash" if w.elem == "water" else "roots", -4)
 		if absf(hero.position.x - w.x) < w.r: hero.hurt(w.dmg, w.x, w.elem)
 	for w in rollers.duplicate():
 		w.t -= dt; w.x += w.v * dt; w.n -= dt; if w.t <= 0 or w.x < left or w.x > right: rollers.erase(w); continue
-		var y := world.ground(w.x); if w.n <= 0: w.n = 0.05; glow.spikes(Vector2(w.x, y), w.elem, 28, 0.35, 8); glow.jet(Vector2(w.x, y), Vector2(0, -1), w.elem, 3, 90)
+		var y = world.ground(w.x); if w.n <= 0: w.n = 0.05; glow.spikes(Vector2(w.x, y), w.elem, 28, 0.35, 8); glow.jet(Vector2(w.x, y), Vector2(0, -1), w.elem, 3, 90)
 		if not w.hit and absf(hero.position.x - w.x) < 14 and hero.position.y > y - 22: w.hit = true; hero.hurt(w.dmg, w.x, w.elem)
 
 # ------------------------------------------------------------------ becoming the element
 func begin_change(h: Hero) -> void:
-	slow = 0.35; sfx.hit("transform", 2); if not tips.has("form"): hud.lore(h.kit)
+	slow = 0.35; sfx.hit("transform", 2); lens.wave(h.mid, 190, -7, 0.55); later(0.3, func(): lens.wave(h.mid, 150, -6, 0.4)); if not tips.has("form"): hud.lore(h.kit)
 	var e: String = Elements.EVOLVED[h.kit.elem]
 	for i in 26: later(i * 0.028, func(): var a := randf() * TAU; var d := randf_range(60, 130); var p := h.mid + Vector2(cos(a), sin(a) * 0.7) * d; glow.bits.append([p.x, p.y, -cos(a) * d * 2.4, -sin(a) * d * 1.7, 0.42, 0.42, 3.0, h.kit.elem if i < 14 else e, 0.0, 0.0]))
 func end_change(h: Hero) -> void:
-	flash(0.85, Elements.color(h.elem, 3)); shake(16); glow.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); hud.shout(h.kit.form, h.elem)
+	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); glow.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); hud.shout(h.kit.form, h.elem)
 
 # ------------------------------------------------------------------ testing
 var perf := []
@@ -455,6 +467,16 @@ func _shot() -> void:
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%03d.png" % [opts.shots, shot_n]); shot_n += 1
 	if shot_n >= int(opts.get("max", "20")): get_tree().quit()
 
+## Stands a while, then every ability in turn, and then as the giant.
+func _recital() -> void:
+	input.hold_jump = false; input.hold_dash = false; input.x = 0.0
+	if mode != "play": return
+	if tour_t == 0: for id in Trees.SHAPE: if not id in Save.run.learned[hero.kit.elem]: Save.run.learned[hero.kit.elem].append(id)
+	if tour_t == 0: refresh(); for i in 3: spawn("brute", Elements.BASE[i], hero.position.x + 100 + i * 40, 6)
+	var t0 := tour_t; tour_t += get_process_delta_time(); var t := tour_t; var at := func(x: float) -> bool: return t0 < x and t >= x
+	input.skill = at.call(2.6) or at.call(7.4); input.attack = at.call(3.9) or at.call(4.3) or at.call(4.7) or at.call(8.6) or at.call(9.1) or at.call(9.6)
+	if at.call(5.2): hero.surge = 100; input.form = true
+
 ## Runs through the moves in order: sprint, leap, somersault, hard turn, blow out of a sprint.
 var tour_t := 0.0
 func _tour() -> void:
@@ -470,6 +492,7 @@ func _bot(dt: float) -> void:
 	for k in PRESSES: input[k] = false
 	input.x = 0.0; input.hold_jump = true; input.hold_dash = opts.has("rush") or absf(hero.vel.x) > 100 and fmod(clock, 7.0) < 5.0; bot_t -= dt
 	if opts.has("show"): _tour(); return
+	if opts.has("cast"): _recital(); return
 	if mode == "paused" and hud.page == "gift": input.ok = hud.gift.t > 0.5; return
 	if mode != "play" or hero.state in ["down", "change"]: return
 	var lv: int = Save.run.level; var e: String = hero.kit.elem

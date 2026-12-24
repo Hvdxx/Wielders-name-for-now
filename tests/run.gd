@@ -54,3 +54,5 @@ func _more() -> void:
 	ok(worst <= 48, "no step a jump cannot clear: %d" % worst)
 	for c in World.CAMPS: ok(absi(w.ground(c - 40) - w.ground(c + 40)) == 0, "level ground at the fire at %d" % c)
 	w.free()
+	ok(Lens.usable(true, 0) and not Lens.usable(false, 0) and not Lens.usable(true, 2.4), "lens effects switch off by choice or on a slow device")
+	for n in ["camp", "flame"]: ok(ResourceLoader.exists("res://assets/scenery/%s.png" % n), "campfire has its " + n)

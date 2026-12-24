@@ -24,6 +24,7 @@ var tree_elem := "fire"
 var node_ := "root"
 var from := "title"        ## where options and help go back to
 var orbs := []             ## the three signs on the title: {e, lit}
+var airs := []             ## and what gathers round them
 var troupe := []           ## the heroes on the title and the choosing screen
 var art := {}
 var scene := 0
@@ -32,7 +33,7 @@ var chosen := 0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for e in Elements.BASE: orbs.append({"e": e, "lit": -9.0})
-	for i in 3: var n := Node2D.new(); var s := PixelSprite.new(); n.add_child(s); add_child(n); s.setup(Kit.ORDER[i]); troupe.append(s)
+	for i in 3: var n := Node2D.new(); var s := PixelSprite.new(); n.add_child(s); airs.append(Aura.pair(n, s)); add_child(n); s.setup(Kit.ORDER[i]); troupe.append(s)
 	for i in 2: art[i] = load("res://assets/scenery/load_%d.png" % i)
 	scene = randi() % 2
 
@@ -100,6 +101,7 @@ func press(id: String) -> void:
 		"options":
 			if id == "numbers": Save.options.numbers = not Save.options.numbers
 			if id == "smooth": Save.options.smooth = not Save.options.smooth; game.lag = 0
+			if id == "lens": Save.options.lens = not Save.options.lens
 			elif id == "full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			elif id == "back": Save.write(); game.mode = from; enter(from)
 		"help": if id == "back": game.mode = from; enter(from)
@@ -176,6 +178,7 @@ func _play_troupe(dt: float) -> void:
 		if page == "choose" and i == chosen and s.move == "idle" and fmod(game.clock, 2.6) < dt: var c: Array = Kit.HEROES[s.who].combo; s.play(c[randi() % 3].move, 0.5)
 		if page == "title": n.position = Vector2.ZERO
 		s.tick(dt)
+		for a in airs[i]: a.position = s.position; a.modulate = s.modulate; a.tick(dt, Kit.HEROES[s.who].elem, page == "title" or i == chosen, page == "title" or i == chosen, 1.0, Kit.HEROES[s.who].tall)
 func _orb(i: int) -> Vector2: return Vector2(472 + [0, 52, 26][i], 118 + [0, 0, 44][i]) + Vector2(sin(game.clock * 1.3 + i * 2), cos(game.clock * 1.1 + i * 2)) * 3 - game.lean * 14
 ## The title's three signs answer when touched, and two of them together do what they do in the world.
 func _touch_orb(i: int) -> void:
@@ -214,9 +217,9 @@ func root_bar(k: float) -> void:
 	for i in 3: var x = 190 + [0.2, 0.55, 0.92][i] * 260; var on: bool = k >= [0.2, 0.55, 0.92][i]; sign_(Vector2(roundf(x) - 7, 312), Elements.BASE[i], Elements.color(Elements.BASE[i], 2) if on else Color("2c2834"), 2.0)
 
 func _options() -> void:
-	panel(Rect2(170, 70, 300, 250)); text(Vector2(320, 100), "OPTIONS", 24, Color("f5d27a"), 1, 5); var y := 118
+	panel(Rect2(170, 70, 300, 272)); text(Vector2(320, 100), "OPTIONS", 24, Color("f5d27a"), 1, 5); var y := 118
 	for o in [["music", "Music"], ["sound", "Sounds"], ["shake", "Screen shake"]]: _button(o[0], Rect2(190, y, 260, 24), o[1], 14); bar(Rect2(320, y + 9, 120, 6), Save.options[o[0]], Color("b98a3c")); y += 28
-	_button("numbers", Rect2(190, y, 260, 24), "Damage numbers: " + ("on" if Save.options.numbers else "off"), 14); _button("smooth", Rect2(190, y + 28, 260, 24), "Motion: " + ("smooth" if Save.options.smooth else "light, for slow devices"), 14); _button("full", Rect2(190, y + 56, 260, 24), "Full screen", 14); _button("back", Rect2(190, y + 86, 260, 24), "Back", 14)
+	_button("numbers", Rect2(190, y, 260, 24), "Damage numbers: " + ("on" if Save.options.numbers else "off"), 14); _button("smooth", Rect2(190, y + 28, 260, 24), "Motion: " + ("smooth" if Save.options.smooth else "light, for slow devices"), 14); _button("lens", Rect2(190, y + 56, 260, 24), "Light and heat effects: " + ("on" if Save.options.lens else "off"), 14); _button("full", Rect2(190, y + 84, 260, 24), "Full screen", 14); _button("back", Rect2(190, y + 114, 260, 24), "Back", 14)
 
 func _help() -> void:
 	panel(Rect2(90, 40, 460, 282)); text(Vector2(320, 70), "HOW TO PLAY", 24, Color("f5d27a"), 1, 5)

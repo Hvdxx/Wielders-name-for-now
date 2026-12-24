@@ -29,6 +29,8 @@ func number(p: Vector2, text: String, c: Color, size := 12) -> void:
 	size = fit(size)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p.x += randf_range(-8, 8)
 	for s in shapes: if s.kind == "text" and s.t < 0.5 and s.text == text and text.length() > 5: return
+	var near := shapes.filter(func(s): return s.kind == "text" and absf(s.p.x - p.x) < 44 and absf(s.p.y - p.y) < 90) # never a tower: the oldest makes way
+	for i in near.size() - 3: shapes.erase(near[i])
 	for i in 2: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
 	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.7 if size < 18 else 1.1})
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
@@ -72,7 +74,7 @@ func _draw() -> void:
 			"pillar":
 				var w: float = s.w * (1.0 - pow(s.t, 2)) * minf(1, s.t * 8)
 				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:
-					for y in range(0, 330, 5): var ww: float = w * l[0] * (0.8 + 0.3 * sin(y * 0.13 + s.t * 30)); draw_rect(Rect2(roundf(s.p.x - ww), s.p.y - y - 5, roundf(ww * 2), 5), Color(Elements.color(s.elem, l[1]), l[2]))
+					for y in range(0, 330, 5): var ww: float = w * l[0] * (0.86 + 0.1 * sin(y * 0.045 - s.t * 26) + 0.08 * sin(y * 0.19 + s.t * 41) + y * 0.0006); draw_rect(Rect2(roundf(s.p.x - ww), s.p.y - y - 5, roundf(ww * 2), 5), Color(Elements.color(s.elem, l[1]), l[2]))
 			"text":
 				var p: Vector2 = s.p + Vector2(0, -22 * (1 - pow(1 - s.t, 3))); var a := minf(1, (1 - s.t) * 3); var w := font.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size).x; p = (p - Vector2(w / 2, 0)).round()
 				draw_string_outline(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, 4, Color(0.05, 0.03, 0.08, a)); draw_string(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, Color(s.c, a))

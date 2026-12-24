@@ -58,3 +58,10 @@ for each land; Steam, App Store, Play Store.
 - **No eyes** on people or small enemies. Giants and the Warden keep one glowing slit.
 - **A giant is its hero grown.** The mane freezes, the gown becomes a thunderhead, the old gardener becomes a hill with crystal trees.
 - **Enemies** have one shape per kind, and each element grows its own things on it.
+
+## Light and lens
+Our own versions of effects film editors use (the kind OpenFX plugins provide), kept to whole pixels so the art stays crisp. Options has a switch, and a slow device turns them off by itself.
+- **Lens** (`scripts/lens.gd`): shockwaves, hot air, moving water, colours that split on the biggest hits. No cost while nothing happens.
+- **Halo** (`scripts/halo.gd`): soft glow on every blow, shot and fire, a flare when a giant arrives, beams of light in each land.
+- **Aura** (`scripts/aura.gd`): what gathers round someone standing still. Fire at Ashka's feet and embers winding up; a ribbon of water circling Maren; flowers and leaves for Linden; frost, sparks and floating crystal for the giants.
+- **Campfires** (`tools/build_props.py`): a painted fire of 12 frames behind a hanging kettle, with felled trunks to sit on.

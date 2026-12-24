@@ -27,9 +27,9 @@ func setup(name: String) -> void:
 		var sh := Shader.new(); sh.code = SHADER
 		for s in [body, shine]: s.region_enabled = true; s.centered = false; add_child(s)
 		body.material = ShaderMaterial.new(); body.material.shader = sh
-		body.self_modulate = Color(1.32, 1.3, 1.26) # stands out a little from the dark it walks through
 		var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; shine.material = m
 	body.texture = load("res://assets/sprites/%s.png" % name); shine.texture = load("res://assets/sprites/%s_glow.png" % name)
+	body.self_modulate = Color(0.92, 0.92, 0.95) if name.begins_with("titan") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; giants bring their own light
 	move = ""; play("idle", 0.9, true)
 
 func play(m: String, secs: float, loop := false, restart := true) -> void:
