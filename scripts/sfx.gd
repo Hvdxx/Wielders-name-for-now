@@ -1,0 +1,30 @@
+class_name Sfx
+extends Node
+## Every sound by name: sfx.hit("fire"). Music crosses over by itself: sfx.music("boss").
+var pool: Array[AudioStreamPlayer] = []
+var tracks := {}
+var now := ""
+var last := {}
+
+func _ready() -> void:
+	for i in 16: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
+	for n in ["field", "boss"]:
+		var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://assets/audio/music_%s.wav" % n).duplicate()
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); p.stream = s; p.volume_db = -60; add_child(p); tracks[n] = p
+
+func hit(name: String, vol := 0.0, pitch := 1.0) -> void:
+	if Time.get_ticks_msec() - last.get(name, -999) < 35: return # the same sound twice at once is only louder
+	last[name] = Time.get_ticks_msec()
+	for p in pool:
+		if p.playing: continue
+		p.stream = load("res://assets/audio/%s.wav" % name); p.volume_db = vol - 5; p.pitch_scale = pitch * randf_range(0.94, 1.06); p.play(); return
+
+func music(name: String) -> void:
+	if name == now: return
+	now = name
+	if name != "": tracks[name].play()
+
+func _process(dt: float) -> void:
+	for n in tracks:
+		var p: AudioStreamPlayer = tracks[n]; p.volume_db = move_toward(p.volume_db, -15.0 if n == now else -60.0, dt * (60 if n == now else 34))
+		if p.playing and n != now and p.volume_db <= -59: p.stop()

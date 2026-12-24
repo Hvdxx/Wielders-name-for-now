@@ -1,0 +1,95 @@
+class_name Fx
+extends Node2D
+## Every effect, drawn straight onto the pixel grid: sparks, slashes, rings, bolts, spikes,
+## numbers, shots and patches of ground. Two instances: one lit by the room, one that shines.
+
+var bits := []    ## sparks: [x, y, vx, vy, life, max, size, elem or Color, gravity, drag]
+var shapes := []  ## everything else: {kind, t, len, ...}
+static var font: Font = _crisp()
+static func _crisp() -> Font: # hard pixels, no smoothing
+	var f: FontFile = load("res://assets/fonts/PixelifySans.ttf"); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
+var game: Game
+
+func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
+	for i in n:
+		var a := randf() * TAU; var v := speed * randf_range(0.25, 1.0); var L := life * randf_range(0.5, 1.2)
+		bits.append([p.x + randf_range(-3, 3), p.y + randf_range(-3, 3), cos(a) * v, sin(a) * v - up, L, L, randf_range(1, size), elem, grav, 1.6])
+	if bits.size() > 900: bits = bits.slice(bits.size() - 900)
+
+func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, grav := 60.0) -> void:
+	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
+
+func slash(p: Vector2, r: float, a0: float, a1: float, elem: String, wide := 13.0, secs := 0.24) -> void: shapes.append({"kind": "slash", "p": p, "r": r, "a0": a0, "a1": a1, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randf() * 99})
+func ring(p: Vector2, r: float, elem, secs := 0.4, flat := 1.0) -> void: shapes.append({"kind": "ring", "p": p, "r": r, "elem": elem, "t": 0.0, "len": secs, "flat": flat})
+## A number or word that floats up. It looks for a clear spot, and never repeats a word already there.
+func number(p: Vector2, text: String, c: Color, size := 12) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p.x += randf_range(-8, 8)
+	for s in shapes: if s.kind == "text" and s.t < 0.5 and s.text == text and text.length() > 5: return
+	for i in 4: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
+	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.8 if size < 14 else 1.2})
+func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
+func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
+func bolt(a: Vector2, b: Vector2, elem := "storm", secs := 0.26) -> void:
+	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
+	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
+	pts.append(b); shapes.append({"kind": "bolt", "pts": pts, "elem": elem, "t": 0.0, "len": secs})
+func ghost(s: PixelSprite, elem: String) -> void: shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": s.global_position, "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})
+
+func tick(dt: float) -> void:
+	var keep := []
+	for b in bits:
+		b[4] -= dt
+		if b[4] <= 0: continue
+		b[3] += b[8] * dt; var k := exp(-b[9] * dt); b[2] *= k; b[3] *= k; b[0] += b[2] * dt; b[1] += b[3] * dt
+		if b[1] > Game.FLOOR and b[3] > 0: b[1] = Game.FLOOR; b[3] *= -0.35; b[2] *= 0.6
+		keep.append(b)
+	bits = keep
+	for s in shapes: s.t += dt / s.len
+	shapes = shapes.filter(func(s): return s.t < 1.0); queue_redraw()
+
+func hue(e, k: float) -> Color: # k: 1 = just born, 0 = gone
+	if e is Color: return Color(e, minf(1, k * 2))
+	return Elements.color(e, 3 if k > 0.78 else 2 if k > 0.5 else 1 if k > 0.22 else 0)
+
+func _draw() -> void:
+	for s in shapes:
+		match s.kind:
+			"slash": _slash(s)
+			"ring":
+				var r: float = s.r * (1.0 - pow(1.0 - s.t, 3)); var n := maxi(16, int(r * 0.6)); var w: float = maxf(1, 5.0 * (1 - s.t))
+				for i in n: var a := TAU * i / n; draw_rect(Rect2((s.p + Vector2(cos(a), sin(a) * s.flat) * r).round() - Vector2(w, w) / 2, Vector2(w + 1, w)), hue(s.elem, 1 - s.t))
+			"bolt":
+				var c := hue(s.elem, 1.0 - s.t * 0.7)
+				if fmod(s.t * 5, 1.0) < 0.75:
+					for w in [[5.0, Color(Elements.color(s.elem, 1), 0.5)], [3.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
+			"spike":
+				var k: float = minf(1, s.t * 9) * (1.0 if s.t < 0.75 else (1 - s.t) * 4); var h: float = s.h * k; var tip: Vector2 = s.p + Vector2(s.s * h, -h); var w: float = s.w
+				if h > 1: _tri(s.p + Vector2(-w, 3), tip, s.p + Vector2(0, 3), Elements.color(s.elem, 2)); _tri(s.p + Vector2(0, 3), tip, s.p + Vector2(w, 3), Elements.color(s.elem, 1)); draw_line(s.p + Vector2(-w * 0.4, 2), tip, Elements.color(s.elem, 3), 1)
+			"pillar":
+				var w: float = s.w * (1.0 - pow(s.t, 2)) * minf(1, s.t * 8)
+				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:
+					for y in range(0, 330, 5): var ww: float = w * l[0] * (0.8 + 0.3 * sin(y * 0.13 + s.t * 30)); draw_rect(Rect2(roundf(s.p.x - ww), s.p.y - y - 5, roundf(ww * 2), 5), Color(Elements.color(s.elem, l[1]), l[2]))
+			"text":
+				var p: Vector2 = s.p + Vector2(0, -22 * (1 - pow(1 - s.t, 3))); var a := minf(1, (1 - s.t) * 3); var w := font.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size).x; p = (p - Vector2(w / 2, 0)).round()
+				draw_string_outline(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, 4, Color(0.05, 0.03, 0.08, a)); draw_string(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, Color(s.c, a))
+			"ghost":
+				draw_set_transform(s.p, 0, Vector2(s.face, 1)); draw_texture_rect_region(s.tex, Rect2(s.off, s.rect.size), s.rect, Color(Elements.color(s.elem, 2), 0.5 * (1 - s.t))); draw_set_transform(Vector2.ZERO)
+	for b in bits: var k: float = b[4] / b[5]; var z: float = ceilf(b[6] * (0.4 + 0.6 * k)); draw_rect(Rect2(roundf(b[0]), roundf(b[1]), z, z), hue(b[7], k))
+
+func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())
+
+## A swing: it sweeps out, then frays away from its tail. Fire licks, water ripples, thorns bite.
+func _slash(s: Dictionary) -> void:
+	var head: float = 1.0 - pow(1.0 - minf(1, s.t * 2.4), 2); var tail: float = clampf(s.t * 1.7 - 0.62, 0, 1); var n := 22
+	for l in [[1.0, 1], [0.66, 2], [0.3, 3]]:
+		var last := []
+		for i in n + 1:
+			var u := lerpf(tail, head, float(i) / n); var a: float = lerpf(s.a0, s.a1, u); var body: float = sin(pow(float(i) / n, 0.7) * PI) * (1 - s.t * 0.6); var jag := 0.0
+			match s.elem:
+				"fire": jag = (sin(u * 31 + s.s + s.t * 26) + sin(u * 57 + s.s)) * 0.3
+				"grass": jag = 0.6 if i % 4 == 0 else -0.1
+				_: jag = sin(u * 16 + s.t * 14) * 0.14
+			var w: float = s.w * l[0] * maxf(0, body * (1 + jag)); var d := Vector2(cos(a), sin(a) * 0.82); var q := [s.p + d * (s.r - w * 0.72), s.p + d * (s.r + w * 0.28)]
+			var c := Elements.color(s.elem, l[1])
+			if last.size() and w > 0.6: draw_primitive(PackedVector2Array([last[0], last[1], q[1], q[0]]), PackedColorArray([c, c, c, c]), PackedVector2Array())
+			last = q

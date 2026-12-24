@@ -1,0 +1,146 @@
+class_name Foe
+extends Node2D
+## An enemy. It never just stands there: it circles, closes in, and only two may attack at once.
+## The boss is one too, with more moves, and it changes element as it weakens.
+
+var game: Game
+var kind := "imp"
+var elem := "fire"
+var cfg := {}
+var spr := PixelSprite.new()
+var hp := 1.0
+var top := 1.0
+var vel := Vector2.ZERO
+var ground := true
+var state := "in"        ## in, move, wind, strike, hurt, held, dead
+var t := 0.0
+var rest := 0.6
+var mark := ""           ## what the last element left on it
+var mark_t := 0.0
+var held := 0.0          ## rooted, frozen or stunned for this long
+var frozen := false
+var calm := 0.0          ## no new reaction for a moment after one
+var act := ""
+var hit := false
+var goal := 0.0
+var goal_t := 0.0
+var phase := 0
+var dead_t := 0.0
+var bar := 0.0
+var burn_t := 0.0
+var mid: Vector2: get = _mid
+func _mid() -> Vector2: return position + Vector2(0, -cfg.h * 0.5)
+
+func setup(g: Game, k: String, e: String, x: float) -> void:
+	game = g; kind = k; elem = e; cfg = Kit.FOES[k]; top = cfg.hp * (1 + game.land * 0.22) if k != "warden" else cfg.hp; hp = top; position = Vector2(x, Game.FLOOR); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
+	spr.modulate.a = 0; game.glow.burst(mid, e, 22, 120, 30, 3, 0.6); game.glow.ring(mid, 30, e, 0.4)
+
+func tick(dt: float) -> void:
+	t += dt; rest -= dt; calm -= dt; goal_t -= dt; bar -= dt; var h := game.hero; var d := h.position.x - position.x
+	if mark != "":
+		mark_t -= dt
+		if mark == "burning":
+			burn_t -= dt
+			if burn_t <= 0: burn_t = 0.5; game.scratch(self, 2.0 * (1 + game.mods.burn), "fire")
+			if randf() < dt * 22: game.glow.jet(mid + Vector2(randf_range(-9, 9), randf_range(-8, 12)), Vector2(0, -1), "fire", 1, 60, 0.4, -60)
+		elif mark == "wet" and randf() < dt * 12: game.glow.jet(mid + Vector2(randf_range(-10, 10), -4), Vector2(0, 1), "water", 1, 20, 0.2, 260)
+		elif mark == "rooted" and randf() < dt * 9: game.glow.burst(mid + Vector2(randf_range(-10, 10), 8), "grass", 1, 22, 10, 2, 0.5, 20)
+		if mark_t <= 0: mark = ""
+	if state == "dead":
+		dead_t += dt; spr.modulate.a = clampf(1.6 - dead_t * 1.6, 0, 1); _fall(dt); spr.tick(dt); return
+	if held > 0:
+		held -= dt; vel.x = move_toward(vel.x, 0, dt * 600); spr.tint = Color(Elements.color("cold", 2), 0.65) if frozen else Color(0, 0, 0, 0); _fall(dt)
+		if not frozen: spr.tick(dt)
+		else: spr.body.material.set_shader_parameter("tint", spr.tint); spr.flash = maxf(0, spr.flash - dt * 7); spr.body.material.set_shader_parameter("flash", spr.flash)
+		if held <= 0: frozen = false; spr.tint = Color(0, 0, 0, 0); _go("move"); rest = 0.4
+		return
+	match state:
+		"in": spr.modulate.a = minf(1, t * 3); if t > 0.5: _go("move")
+		"move": _move(dt, d)
+		"wind":
+			vel.x = move_toward(vel.x, 0, dt * 400)
+			if t >= cfg.wind: _go("strike"); spr.play("claw", 0.32); vel.x = spr.face * 190; hit = false
+		"strike": _strike(dt)
+		"hurt": vel.x = move_toward(vel.x, 0, dt * 460); if t > 0.28: _go("move")
+	_fall(dt); spr.tick(dt)
+
+func _go(s: String) -> void: state = s; t = 0
+
+func _fall(dt: float) -> void:
+	vel.y += 980 * dt; var y0 := position.y; position += vel * dt; position.x = clampf(position.x, game.left + 12, game.right - 12); ground = false; var f := game.floor_at(position.x, y0, goal_t < -9)
+	if vel.y >= 0 and position.y >= f: position.y = f; vel.y = 0; ground = true
+
+func _move(dt: float, d: float) -> void:
+	var a := absf(d); var h := game.hero; spr.face = 1 if d > 0 else -1; var near: float = cfg.reach * 0.8
+	var may: bool = rest <= 0 and game.may_attack(self) and h.state != "down"
+	if may and a < cfg.reach and ground and (absf(h.position.y - position.y) < 60 or kind == "spitter" or cfg.has("boss")): return _attack(a)
+	# somewhere new to be: closer when it may attack, circling just out of reach when it may not
+	if goal_t <= 0: goal_t = randf_range(0.5, 1.1); goal = (near if may and kind != "spitter" else randf_range(130, 200) if kind == "spitter" else randf_range(near + 24, near + 90)) * (-signf(d) if randf() < 0.88 or cfg.has("heavy") else signf(d))
+	var to := h.position.x + (goal if not may or kind == "spitter" else -signf(d) * near * 0.8) - position.x; var v: float = cfg.speed * (1.0 if may else 0.75) * (1.0 + phase * 0.14)
+	vel.x = move_toward(vel.x, signf(to) * v if absf(to) > 6 else 0.0, dt * 500)
+	if absf(to) <= 6: goal_t = minf(goal_t, 0.12)
+	if kind == "imp" and ground and h.position.y < position.y - 34 and a < 110 and randf() < dt * 2.4: vel.y = -390
+	spr.play("run", 0.6 * cfg.speed / maxf(24, absf(vel.x)) if absf(vel.x) > 8 else 0.9, true, false) if absf(vel.x) > 8 else spr.play("idle", 0.9, true, false)
+
+func _attack(a: float) -> void:
+	hit = false; game.sfx.hit("warn", -6); game.glow.number(position + Vector2(0, -cfg.h - 8), "!", Elements.color(elem, 2), 16)
+	match kind:
+		"imp": _go("wind"); spr.play("windup", cfg.wind)
+		"spitter": act = "spit"; _go("strike"); spr.play("spit", 0.95)
+		"brute": act = "smash"; _go("strike"); spr.play("smash", 1.15)
+		"warden":
+			var opts := ["swipeR", "smash", "orbs"] if a < 96 else ["orbs", "leap", "smash"]
+			if phase > 0: opts.append("rain")
+			opts.erase(act); act = opts[randi() % opts.size()]; _go("strike"); var q: float = 1.0 - phase * 0.1; spr.play({"orbs": "roar", "leap": "smash", "rain": "roar"}.get(act, act), {"swipeR": 0.85, "smash": 1.15, "orbs": 1.1, "leap": 1.2, "rain": 1.2}[act] * q)
+			if act == "leap": vel = Vector2(clampf((game.hero.position.x - position.x) * 1.15, -300, 300), -430)
+
+## Attacks land on the picture: `at` is how far through the move the blow comes.
+func _strike(_dt: float) -> void:
+	var f := spr.face; var g := game.glow; var h := game.hero; var k := spr.t; var dmg: float = cfg.dmg * (1 + game.land * 0.12)
+	if kind == "imp": vel.x = move_toward(vel.x, 0, 8)
+	elif act != "leap" or ground and k > 0.5: vel.x = move_toward(vel.x, 0, 14)
+	var at: float = {"spit": 0.7, "smash": 0.6, "swipeR": 0.42, "orbs": 0.42, "rain": 0.42, "leap": 0.6}.get(act, 0.25) if kind != "imp" else 0.25
+	if not hit and k >= at:
+		hit = true
+		match act if kind != "imp" else "claw":
+			"claw": g.slash(position + Vector2(f * 8, -18), 24, -1.4 if f > 0 else PI + 1.4, 0.8 if f > 0 else PI - 0.8, elem, 10, 0.2); game.sfx.hit("whoosh", -8, 1.4); _bite(Rect2(position.x + (0 if f > 0 else -40), position.y - 40, 40, 44), dmg)
+			"spit": game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "fire", -8); var to := (h.mid - mid); var T := clampf(absf(to.x) / 190, 0.4, 1.3); game.shoot({"p": mid + Vector2(f * 12, 0), "v": Vector2(to.x / T, to.y / T - 170 * T), "g": 340.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0}); g.jet(mid + Vector2(f * 12, 0), Vector2(f, -0.4), elem, 8, 110)
+			"smash": game.shake(8 if kind == "warden" else 5); game.sfx.hit("slam", -3); var R := 104 if kind == "warden" else 62; var x := position.x + f * R * 0.45; g.ring(Vector2(x, position.y), R * 0.7, elem, 0.4, 0.25); for i in range(-2, 3): g.spikes(Vector2(x + i * R * 0.24, position.y), elem, (40 if kind == "warden" else 24) - absi(i) * 6, 0.6)
+			"swipeR": g.slash(position + Vector2(f * 14, -58), 84, -1.7 if f > 0 else PI + 1.7, 1.0 if f > 0 else PI - 1.0, elem, 26, 0.3); game.sfx.hit("whoosh", 0, 0.6); _bite(Rect2(position.x + (0 if f > 0 else -112), position.y - 112, 112, 116), dmg)
+			"orbs":
+				game.sfx.hit("roar", -4)
+				for i in 5 + phase * 2: var a := -PI * (0.12 + 0.76 * i / (4 + phase * 2)); game.shoot({"p": position + Vector2(0, -86), "v": Vector2(cos(a), sin(a)) * 200, "g": 230.0, "elem": elem, "dmg": dmg * 0.7, "mine": false, "r": 7, "life": 4.0})
+			"rain":
+				game.sfx.hit("roar", -4)
+				for i in 7: var x := h.position.x + (i - 3) * 62 + randf_range(-12, 12); game.warn_at(x, 26, 0.75 + i * 0.05, elem, dmg * 0.8)
+			"leap": game.shake(11); game.sfx.hit("slam"); g.ring(position, 120, elem, 0.5, 0.25); game.wave(position, elem, dmg * 0.8)
+		if act == "smash" and kind != "imp": var R2 := 108 if kind == "warden" else 64; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 60, R2 + 14, 66), dmg * 1.2); if kind == "warden" and phase > 0: game.wave(position, elem, dmg * 0.7)
+	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12); _go("move")
+
+func _bite(box: Rect2, dmg: float) -> void:
+	if box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - 48, 18, 48)): game.hero.hurt(dmg, position.x, elem)
+
+func hold(secs: float) -> void:
+	if cfg.has("boss"): secs *= 0.3
+	held = maxf(held, secs * (1 + game.mods.hold)); if state in ["wind", "strike"]: act = ""
+	_go("move"); if not frozen: spr.play("stunned", 0.9, true)
+
+func freeze(secs: float) -> void: frozen = true; mark = "frozen"; mark_t = secs; hold(secs)
+
+## Take damage. Heavy blows and light foes flinch; big ones only shrug.
+func take(dmg: float, push: float, heavy: bool, from_x: float) -> void:
+	hp -= dmg; bar = 2.5; spr.flash = 1; spr.squash = 0.1
+	var dir := signf(position.x - from_x); if dir == 0: dir = 1
+	if hp <= 0: return die(dir)
+	if cfg.has("boss"): _turn(); vel.x += dir * push * 0.05; return
+	if held <= 0 and (heavy or not cfg.has("heavy")) and not (cfg.has("heavy") and state == "strike"): _go("hurt"); spr.play("hurt", 0.28)
+	vel.x = dir * push * (0.4 if cfg.has("heavy") else 1.0); if heavy and not cfg.has("heavy"): vel.y = -110
+
+## The boss wears one element at a time, and changes when it is hurt enough.
+func _turn() -> void:
+	var p := 0 if hp > top * 0.68 else 1 if hp > top * 0.34 else 2
+	if p == phase: return
+	phase = p; elem = Elements.BASE[(Elements.BASE.find(elem) + 1) % 3]; mark = ""; held = 0; frozen = false; spr.tint = Color(0, 0, 0, 0); var f := spr.face; spr.setup("warden_" + elem); spr.face = f; act = "orbs"; hit = false; _go("strike"); spr.play("roar", 1.3); game.shake(12); game.sfx.hit("transform", -4, 1.4); game.flash(0.3, Elements.color(elem, 2)); game.glow.pillar(position, elem, 0.8, 50); game.title_text("THE WARDEN WEARS " + {"fire": "FIRE", "water": "WATER", "grass": "THE GREEN"}[elem], elem)
+
+func die(dir: float) -> void:
+	state = "dead"; held = 0; frozen = false; spr.tint = Color(0, 0, 0, 0); mark = ""; spr.play("fall", 0.55); vel = Vector2(dir * 130, -130); game.sfx.hit("foedie"); game.glow.burst(mid, elem, 30, 190, 40, 4, 0.8); game.glow.ring(mid, 34, elem, 0.4); game.slain(self)
