@@ -99,6 +99,7 @@ func press(id: String) -> void:
 			elif id == "begin" or id == str(chosen): game.sfx.hit("ready"); game.start(Kit.ORDER[chosen])
 		"options":
 			if id == "numbers": Save.options.numbers = not Save.options.numbers
+			if id == "smooth": Save.options.smooth = not Save.options.smooth; game.lag = 0
 			elif id == "full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			elif id == "back": Save.write(); game.mode = from; enter(from)
 		"help": if id == "back": game.mode = from; enter(from)
@@ -213,13 +214,13 @@ func root_bar(k: float) -> void:
 	for i in 3: var x = 190 + [0.2, 0.55, 0.92][i] * 260; var on: bool = k >= [0.2, 0.55, 0.92][i]; sign_(Vector2(roundf(x) - 7, 312), Elements.BASE[i], Elements.color(Elements.BASE[i], 2) if on else Color("2c2834"), 2.0)
 
 func _options() -> void:
-	panel(Rect2(170, 70, 300, 220)); text(Vector2(320, 100), "OPTIONS", 24, Color("f5d27a"), 1, 5); var y := 118
+	panel(Rect2(170, 70, 300, 250)); text(Vector2(320, 100), "OPTIONS", 24, Color("f5d27a"), 1, 5); var y := 118
 	for o in [["music", "Music"], ["sound", "Sounds"], ["shake", "Screen shake"]]: _button(o[0], Rect2(190, y, 260, 24), o[1], 14); bar(Rect2(320, y + 9, 120, 6), Save.options[o[0]], Color("b98a3c")); y += 28
-	_button("numbers", Rect2(190, y, 260, 24), "Damage numbers: " + ("on" if Save.options.numbers else "off"), 14); _button("full", Rect2(190, y + 28, 260, 24), "Full screen", 14); _button("back", Rect2(190, y + 58, 260, 24), "Back", 14)
+	_button("numbers", Rect2(190, y, 260, 24), "Damage numbers: " + ("on" if Save.options.numbers else "off"), 14); _button("smooth", Rect2(190, y + 28, 260, 24), "Motion: " + ("smooth" if Save.options.smooth else "light, for slow devices"), 14); _button("full", Rect2(190, y + 56, 260, 24), "Full screen", 14); _button("back", Rect2(190, y + 86, 260, 24), "Back", 14)
 
 func _help() -> void:
 	panel(Rect2(90, 40, 460, 282)); text(Vector2(320, 70), "HOW TO PLAY", 24, Color("f5d27a"), 1, 5)
-	var rows := [["A D", "walk either way"], ["SPACE", "jump, twice"], ["J / CLICK", "attack"], ["K / RIGHT CLICK", "skill"], ["L / SHIFT", "dash"], ["T", "skill tree"], ["R", "become the element"], ["Q E / 1 2 3", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT, SKILL", "attack"], ["JUMP, DASH", "move"], ["TREE", "learn"], ["FORM", "become the element"], ["SWAP", "trade places"]]
+	var rows := [["A D", "walk either way"], ["SPACE", "jump, twice"], ["J / CLICK", "attack"], ["K / RIGHT CLICK", "skill"], ["L / SHIFT", "dash, hold to sprint"], ["T", "skill tree"], ["R", "become the element"], ["Q E / 1 2 3", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT, SKILL", "attack"], ["DASH", "keep going to sprint"], ["TREE", "learn"], ["FORM", "become the element"], ["SWAP", "trade places"]]
 	for i in rows.size(): text(Vector2(226, 94 + i * 17), rows[i][0], 12, Color("f5d27a"), 2); text(Vector2(238, 94 + i * 17), rows[i][1], 12)
 	var tips_ := ["Fire beats grass, grass beats water, water beats fire.", "Two different elements on one foe react.", "Alone? Fight on pools, brambles and embers.", "Enter a land too early and it kills you."]
 	for i in 4: para(Vector2(370, 94 + i * 48 - (0 if i == 0 else -4)), tips_[i], 168, 12)
@@ -242,10 +243,16 @@ func _world_hud() -> void:
 	if near == "camp": text(hp, key + ": skill tree", 12, Color("f5d27a"), 1)
 	if near == "shrine": text(hp, key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)", 12, Color("8df0ff"), 1)
 
+## Marked ground: small tongues, drops or shoots along it, following every step.
+func _ground(p: Dictionary, o: Vector2, c: Color) -> void:
+	for i in int(p.r * 2 / 4.0):
+		var x: float = p.p.x - p.r + i * 4 + (i * 7 % 3); var y: float = game.floor_at(x, p.p.y - 30); if absf(y - p.p.y) > 26: continue
+		var h := 1.0 + absf(sin(i * 2.3 + game.clock * (9 if p.kind == "burning" else 2))) * (3 if p.kind != "wet" else 1); draw_rect(Rect2(x + o.x, y + o.y - h + 1, 2 if p.kind != "wet" else 3, h), Color(c, minf(0.75, p.t)))
+
 func _over_foes() -> void:
 	var o := game.stage.position
 	for w in game.warns: var k: float = 1 - w.t / w.len; var x: float = w.x + o.x; var y := game.world.ground(w.x) + o.y - 1; var c := Elements.color(w.elem, 2); draw_rect(Rect2(x - w.r, y, w.r * 2, 3), Color(c, 0.4)); draw_rect(Rect2(x - w.r * k, y, w.r * 2 * k, 3), c)
-	for p in game.patches + game.world.wild: if p.t > 0 and absf(p.p.x + o.x - 320) < 360: var c := Elements.color({"burning": "fire", "wet": "water", "rooted": "grass"}[p.kind], 2); draw_rect(Rect2(p.p.x - p.r + o.x, p.p.y + o.y, p.r * 2, 1), Color(c, minf(0.7, p.t)))
+	for p in game.patches + game.world.wild: if p.t > 0 and absf(p.p.x + o.x - 320) < 360: _ground(p, o, Elements.color({"burning": "fire", "wet": "water", "rooted": "grass"}[p.kind], 2))
 	if game.world.SHRINE + o.x > -60 and game.world.SHRINE + o.x < 700 and not Save.run.stone: var p := Vector2(World.SHRINE, game.world.ground(World.SHRINE) - 56 + 2 * sin(game.clock * 2)) + o; _stone(p, 1.0)
 	for f in game.foes:
 		if f.nap or f.state == "dead" or f.cfg.has("boss"): continue

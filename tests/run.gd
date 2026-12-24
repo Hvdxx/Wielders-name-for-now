@@ -26,9 +26,10 @@ func _more() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
 	for h in Kit.ORDER:
 		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(k.titan), "has a sheet and a giant: " + h)
-		for m in ["idle", "run", "jump", "fallair", "dash", "hurt", "fall", "transform", "victory", k.skill.move]: ok(info[h].moves.has(m), h + " can " + m)
+		for m in ["idle", "run", "sprint", "air", "roll", "skid", "land", "dash", "hurt", "fall", "transform", "victory", k.skill.move]: ok(info[h].moves.has(m), h + " can " + m)
 		for c in k.combo: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " combo: " + c.move)
 		for c in Kit.TITAN.combo + [Kit.TITAN.skill]: ok(info[k.titan].moves.has(c.move), k.titan + " can " + c.move)
+		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
 		ok(k.lore.size() == 2, "has its lore: " + h)
 	for f in Kit.FOES: for e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
 	for l in World.REGIONS:

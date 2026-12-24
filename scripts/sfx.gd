@@ -5,9 +5,11 @@ var pool: Array[AudioStreamPlayer] = []
 var tracks := {}
 var now := ""
 var last := {}
+var loops := {}
 
 func _ready() -> void:
 	for i in 16: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
+	for e in Elements.BASE: var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://assets/audio/rush_%s.wav" % e).duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); p.stream = s; p.volume_db = -60; add_child(p); loops[e] = p
 	for n in ["field", "boss"]:
 		var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://assets/audio/music_%s.wav" % n).duplicate()
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); p.stream = s; p.volume_db = -60; add_child(p); tracks[n] = p
@@ -19,12 +21,20 @@ func hit(name: String, vol := 0.0, pitch := 1.0) -> void:
 		if p.playing: continue
 		p.stream = load("res://assets/audio/%s.wav" % name); p.volume_db = vol - 5 + linear_to_db(maxf(0.001, Save.options.sound)); p.pitch_scale = pitch * randf_range(0.94, 1.06); p.play(); return
 
+## The roar of whatever is carrying you, for as long as it does. "" lets it die away.
+var riding := ""
+func rush(e: String) -> void: riding = e
+
 func music(name: String) -> void:
 	if name == now: return
 	now = name
 	if name != "": tracks[name].play()
 
 func _process(dt: float) -> void:
+	for e in loops:
+		var p: AudioStreamPlayer = loops[e]; var on = e == riding and Save.options.sound > 0; p.volume_db = move_toward(p.volume_db, -13.0 + linear_to_db(maxf(0.001, Save.options.sound)) if on else -60.0, dt * (260 if on else 110));
+		if on and not p.playing: p.play()
+		elif not on and p.playing and p.volume_db < -58: p.stop()
 	for n in tracks:
 		var p: AudioStreamPlayer = tracks[n]; p.volume_db = move_toward(p.volume_db, -12.0 + linear_to_db(maxf(0.001, Save.options.music)) if n == now else -60.0, dt * (60 if n == now else 34))
 		if p.playing and n != now and p.volume_db <= -59: p.stop()

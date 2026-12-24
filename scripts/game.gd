@@ -9,7 +9,8 @@ var foes: Array[Foe] = []
 var world := World.new()
 var lit := Fx.new()
 var glow := Fx.new()
-var sfx := Sfx.new()
+var sfx = Sfx.new()
+var ride := Ride.new()
 var hud: Hud
 var touch := Touch.new()
 var input := {"x": 0.0}
@@ -23,6 +24,8 @@ var rollers := []
 var todo := []
 var mods: Dictionary = Trees.NONE.duplicate()
 var cam := Vector2.ZERO
+var ahead := 0.0         ## how far the camera looks in front of you
+var fine := 1.0          ## screen pixels to one of ours: things glide by the finer of the two
 var quake := 0.0
 var freeze := 0.0
 var slow := 1.0
@@ -64,6 +67,9 @@ func _ready() -> void:
 	for l in [lamp, form_light]: _light(l, Color("ffe6c0"), 2.6, 0.55)
 	for c in World.CAMPS: var l := PointLight2D.new(); _light(l, Color("ff9a4a"), 3.0, 0.9); l.position = Vector2(c, world.ground(c) - 14); fires.append(l)
 	var s := PointLight2D.new(); _light(s, Color("8df0ff"), 3.0, 0.8); s.position = Vector2(World.SHRINE, world.ground(World.SHRINE) - 60); fires.append(s)
+	var foam := Ride.new(); ride.over = foam; foam.under = ride
+	for q in [ride, foam]: q.game = self; q.material = m; stage.add_child(q); q.visible = false
+	foam.z_index = 4
 	stage.add_child(lit); stage.add_child(glow); lit.z_index = 5; glow.z_index = 6; add_child(front); front.z_index = 20
 	var c := CanvasLayer.new(); add_child(c); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
 	_hero("ashka"); to_title()
@@ -152,9 +158,10 @@ func _camera(dt: float, snap := false) -> void:
 		lean = lean.lerp(m.clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5)), 1 - exp(-4.0 * dt)); cam.x = -330 + sin(clock * 0.1) * 26 + lean.x * 46; cam.y = world.ground(cam.x + 320) * 0.0 + 6 + lean.y * 12
 	else:
 		var g := 0.0; for i in 5: g += world.ground(hero.position.x + (i - 2) * 90) / 5.0
-		to = Vector2(clampf(hero.position.x - 320 + hero.spr.face * 34, left, right - 640), minf(g - 300, hero.position.y - 236)); to.y = maxf(to.y, hero.position.y - 312)
-		cam = to if snap else Vector2(lerpf(cam.x, to.x, 1 - exp(-5.0 * dt)), lerpf(cam.y, to.y, 1 - exp(-3.4 * dt)))
-	quake = maxf(0, quake - dt * (14 + quake * 5)); var q: float = quake * Save.options.shake; var c := (cam + Vector2(randf_range(-q, q), randf_range(-q, q) * 0.7)).round(); stage.position = -c; world.show_near(c.x)
+		ahead = lerpf(ahead, hero.spr.face * 30 + hero.vel.x * 0.27, 1 - exp(-3.2 * dt)) if not snap else hero.spr.face * 30.0
+		to = Vector2(clampf(hero.position.x - 320 + ahead, left, right - 640), minf(g - 300, hero.position.y - 118)); to.y = maxf(to.y, hero.position.y - 312)
+		cam = to if snap else Vector2(lerpf(cam.x + hero.vel.x * dt * 0.9 * float(mode == "play"), to.x, 1 - exp(-6.0 * dt)), lerpf(cam.y, to.y, 1 - exp(-(3.6 + maxf(0, hero.vel.y) * 0.016) * dt)))
+	quake = maxf(0, quake - dt * (14 + quake * 5)); var q: float = quake * Save.options.shake; var c := (cam + Vector2(randf_range(-q, q), randf_range(-q, q) * 0.7)); c = (c * fine).round() / fine; stage.position = -c; world.show_near(c.x)
 	if snap: for i in 4: world.show_near(c.x)
 	# the skies of the lands you are near, one fading into the next over a border
 	var x := c.x + 320; var want := {}
@@ -168,7 +175,7 @@ func _camera(dt: float, snap := false) -> void:
 		if not want.has(g.land): continue
 		if not skies.has(g.land): _sky(g.land)
 		var a: float = want[g.land]; tint_ += g.tint * a; sum += a
-		for l in skies[g.land]: l[0].modulate.a = a; l[0].region_rect.position.x = roundf(c.x * l[1] + clock * l[3] + lean.x * 30 * l[1]); l[0].position.y = l[2] - roundf(clampf(c.y, -160, 90) * l[1] * 0.3)
+		for l in skies[g.land]: l[0].modulate.a = a; l[0].region_rect.position.x = roundf((c.x * l[1] + clock * l[3] + lean.x * 30 * l[1]) * fine) / fine; l[0].position.y = l[2] - roundf(clampf(c.y, -160, 90) * l[1] * 0.3 * fine) / fine
 	var night := smoothstep(0.0, 1.0, clampf(cos(day * TAU) * 1.6 - 0.3, 0, 1)); sun.color = (tint_ / maxf(sum, 0.01)).lerp((tint_ / maxf(sum, 0.01)) * Color(0.58, 0.64, 0.92), night * 0.8); sun.color.a = 1
 
 func _sky(land: String) -> void:
@@ -180,7 +187,17 @@ func _sky(land: String) -> void:
 	skies[land] = L
 
 # ------------------------------------------------------------------ time
+## Smooth motion draws at the screen's own resolution, so a step can be smaller than one of our
+## pixels. If a device cannot keep up it goes back to the small picture, blown up.
+var lag := 0.0
+func _pace(real: float) -> void:
+	var w := get_window(); var smooth: bool = Save.options.smooth and lag < 2.5; var want := Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
+	if w.content_scale_mode != want: w.content_scale_mode = want
+	fine = maxf(1, minf(w.size.x / 640.0, w.size.y / 360.0)) if smooth else 1.0
+	if smooth and mode == "play" and not opts.has("shots") and clock > 6: lag = maxf(0, lag + (real if real > 1 / 42.0 else -real))
+
 func _process(real: float) -> void:
+	_pace(real)
 	real = minf(real, 1 / 20.0); clock += real; _read(); if bot: _bot(real)
 	veil = move_toward(veil, 1.0 if mode == "load" and load_t > 1.0 or mode == "dead" and clock > hud.end_at + 2.4 else 0.0, real * 2.4); white = maxf(0, white - real * 2.2); hud.tick(real)
 	if opts.has("shots") and fmod(clock, float(opts.get("every", "1"))) < real: _shot()
@@ -202,12 +219,14 @@ func _process(real: float) -> void:
 
 func _done() -> void:
 	if opts.has("perf"): _perf()
+	if opts.has("glide") and mode == "play" and hero.sprint: _glide()
+	else: glide_at = Vector2.INF
 	for k in PRESSES: input[k] = false
-func _arrive() -> void: mode = "play"; hud.enter("play"); here = {}; hud.note("Rest at a fire to heal and to wake there if you fall"); sfx.hit("ready")
+func _arrive() -> void: mode = "play"; hud.enter("play"); here = {}; hud.note("Hold the dash, or tap a direction twice, to ride your element"); sfx.hit("ready")
 
 func _read() -> void:
 	if bot: return
-	input.x = Input.get_axis("left", "right"); input.x = signf(input.x) if absf(input.x) > 0.3 else 0.0; input.down = Input.is_action_pressed("down"); input.hold_jump = Input.is_action_pressed("jump")
+	input.x = Input.get_axis("left", "right"); input.x = signf(input.x) if absf(input.x) > 0.3 else 0.0; input.down = Input.is_action_pressed("down"); input.hold_jump = Input.is_action_pressed("jump"); input.hold_dash = Input.is_action_pressed("dash")
 	for k in PRESSES: input[k] = Input.is_action_just_pressed(k)
 	touch.merge(input); touch.queue_redraw()
 
@@ -266,7 +285,7 @@ func _roam(dt: float) -> void:
 	# what lives here: a few at a time, always from beyond the edge of sight, never beside a fire
 	for f in foes.duplicate(): if absf(f.position.x - x) > 900: foes.erase(f); f.queue_free()
 	spawn_t -= dt
-	if spawn_t > 0: return
+	if spawn_t > 0 or opts.has("calm"): return
 	spawn_t = 0.8; var level := world.foe_level(x); var many := 3 + (1 if level > 3 else 0) + (1 if level > 8 else 0) + (1 if cos(day * TAU) > 0.4 else 0)
 	if foes.filter(func(f): return f.state != "dead").size() >= many: return
 	var side := 1.0 if randf() < (0.75 if hero.spr.face > 0 else 0.25) else -1.0; var at := x + side * randf_range(390, 560)
@@ -368,6 +387,11 @@ func patch(p: Vector2, kind: String, r: float) -> void:
 	for q in patches.duplicate(): if absf(q.p.x - p.x) < (q.r + r) * 0.7 and absf(q.p.y - p.y) < 20 and q.kind != kind: _touch(q, {"burning": "fire", "wet": "water", "rooted": "grass"}[kind]); if kind != "burning" or q.kind == "wet": return
 	patches.append({"p": p, "kind": kind, "r": r, "t": 5.0, "tick": 0.0}); if patches.size() > 10: patches.pop_front()
 
+## The ground a sprint has passed over carries its element for a moment.
+func trail(p: Vector2, kind: String) -> void:
+	for q in patches: if q.kind == kind and absf(q.p.x - p.x) < 60 and absf(q.p.y - p.y) < 20: q.t = maxf(q.t, 1.6); return
+	patch(p, kind, 26); if patches.size() and patches[-1].p == p: patches[-1].t = 1.8
+
 ## An element reaches a patch of ground: grass takes fire, fire meets water. The land's own patches grow back.
 func _touch(p: Dictionary, e: String) -> void:
 	var r := Elements.reaction(p.kind, e); if r == "" or p.t <= 0: return
@@ -418,14 +442,34 @@ func _perf() -> void: # how long our own work takes, over ten seconds of play
 	perf.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000)
 	if perf.size() >= 600: perf.sort(); print("PERF work per frame: usual %.2f ms, worst 1%% %.2f ms, draws %d, texture memory %.1f MB, nodes %d" % [perf[300], perf[594], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]); get_tree().quit()
 
+## How evenly the hero and the land move across the screen at a sprint, in our pixels a frame.
+var glides := []
+var glide_at := Vector2.INF
+func _glide() -> void:
+	var on := hero.position + hero.spr.position - cam
+	if glide_at != Vector2.INF: glides.append((on - glide_at).length())
+	glide_at = on
+	if glides.size() == 400: glides.sort(); print("GLIDE hero across the screen per frame: usual %.2f px, worst 1%% %.2f px" % [glides[200], glides[396]]); get_tree().quit()
+
 func _shot() -> void:
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%03d.png" % [opts.shots, shot_n]); shot_n += 1
 	if shot_n >= int(opts.get("max", "20")): get_tree().quit()
 
+## Runs through the moves in order: sprint, leap, somersault, hard turn, blow out of a sprint.
+var tour_t := 0.0
+func _tour() -> void:
+	input.hold_jump = false; input.hold_dash = false
+	if mode != "play": return
+	var t0 := tour_t; tour_t += get_process_delta_time(); var t := tour_t; var at := func(x: float) -> bool: return t0 < x and t >= x
+	input.x = 0.0 if t < 0.5 or t > 9.3 else 1.0 if t < 5.2 or t > 7.4 else -1.0
+	input.hold_dash = t > 1.5; input.dash = at.call(1.5); input.jump = at.call(2.9) or at.call(3.3) or at.call(6.3); input.hold_jump = t > 2.9 and t < 3.7 or t > 6.3 and t < 6.7
+	input.attack = at.call(4.5) or at.call(7.0) or at.call(8.6)
+
 ## Plays the game roughly like a person: levels up where it is safe, learns, takes the trial, then the boss.
 func _bot(dt: float) -> void:
 	for k in PRESSES: input[k] = false
-	input.x = 0.0; input.hold_jump = true; bot_t -= dt
+	input.x = 0.0; input.hold_jump = true; input.hold_dash = opts.has("rush") or absf(hero.vel.x) > 100 and fmod(clock, 7.0) < 5.0; bot_t -= dt
+	if opts.has("show"): _tour(); return
 	if mode == "paused" and hud.page == "gift": input.ok = hud.gift.t > 0.5; return
 	if mode != "play" or hero.state in ["down", "change"]: return
 	var lv: int = Save.run.level; var e: String = hero.kit.elem

@@ -5,7 +5,7 @@ rng = np.random.default_rng(7)
 T = lambda d: np.arange(int(R * d)) / R
 def save(n, x, vol=.85):
     x = np.asarray(x, float); x = x / (np.abs(x).max() + 1e-9) * vol
-    if not n.startswith('music'): x[-200:] *= np.linspace(1, 0, 200)
+    if not n.startswith(('music', 'rush')): x[-200:] *= np.linspace(1, 0, 200)
     with wave.open(f'{OUT}/{n}.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((np.tanh(x * 1.1) * 30000).astype('<i2').tobytes())
 def env(d, a=.004, k=8): t = T(d); return np.minimum(1, t / a) * np.exp(-k * t)
 def noise(d): return rng.uniform(-1, 1, int(R * d))
@@ -37,6 +37,11 @@ save('hurt', mix(sweep(.22, 330, 120) * env(.22, .003, 12), band(noise(.12), 300
 save('foehit', mix(sweep(.1, 260, 90) * env(.1, .001, 26), band(noise(.06), 900, 5000) * env(.06, .001, 50) * .8), .7)
 save('foedie', mix(sweep(.35, 420, 60) * env(.35, .003, 8), band(noise(.3), 300, 2400) * env(.3, .005, 10) * .7))
 save('dash', band(noise(.22), 300, 1800) * np.sin(np.pi * np.sqrt(T(.22) / .22)) ** 2, .5)
+def loop(x, n=.25): k = int(R * n); y = x[:-k].copy(); r = np.linspace(0, 1, k); y[:k] = y[:k] * np.sqrt(r) + x[-k:] * np.sqrt(1 - r); return y  # its end runs into its beginning
+w = lambda d, f, a: 1 + a * np.sin(2 * np.pi * f * T(d))
+save('rush_fire', loop(mix(band(noise(2.25), 90, 900) * w(2.25, 11, .35), band(noise(2.25) * (rng.random(int(R * 2.25)) > .99), 900, 6000) * 4)), .7)
+save('rush_water', loop(mix(band(noise(2.25), 350, 2600) * w(2.25, 3, .4), band(noise(2.25), 60, 260) * .8)), .6)
+save('rush_grass', loop(mix(band(noise(2.25), 50, 300) * w(2.25, 9, .5) * 1.6, *[at(band(noise(.05), 500, 3000) * env(.05, .001, 50) * .8, s) for s in rng.uniform(0, 2.1, 22)])), .7)
 save('swap', mix(bell(660, .25, 14), at(bell(990, .3, 12), .06), band(noise(.18), 700, 4000) * env(.18, .02, 14) * .5), .6)
 save('ready', verb(mix(*[at(bell(f, .6, 6), .08 * i) for i, f in enumerate((523, 659, 784, 1046))]), .5, .3), .6)
 save('transform', verb(mix(sweep(1.3, 55, 420, 2.2) * np.minimum(1, T(1.3) / 1.0) * .8, band(noise(1.3), 200, 3000) * (T(1.3) / 1.3) ** 2, at(mix(sweep(.7, 130, 30) * env(.7, .002, 4.5) * 2, band(noise(.6), 60, 3000) * env(.6, .001, 6) * 1.4), 1.25)), .8, .3))

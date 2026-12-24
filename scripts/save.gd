@@ -2,7 +2,7 @@ class_name Save
 ## Your progress and your options, kept on the device (user://). In a browser that is the browser's own storage.
 const PATH := "user://wielders.json"
 const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": []}, "stone": false, "won": false, "camp": 0, "kills": 0, "time": 0.0}
-const OPTIONS := {"music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true}
+const OPTIONS := {"music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true, "smooth": true}
 static var run: Dictionary = FRESH.duplicate(true)
 static var options: Dictionary = OPTIONS.duplicate()
 

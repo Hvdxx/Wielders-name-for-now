@@ -29,6 +29,7 @@ func merge(input: Dictionary) -> void:
 	if absf(pull.x) > 8: input.x = signf(pull.x)
 	if pull.y > 20: input.down = true
 	if "jump" in fingers.values(): input.hold_jump = true
+	if "dash" in fingers.values(): input.hold_dash = true
 	for k in fresh: input[k] = true
 	fresh = {}
 

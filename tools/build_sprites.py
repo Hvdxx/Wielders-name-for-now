@@ -34,7 +34,7 @@ class Body:
         V = math.radians(s.get('view', 24)); c, q = math.cos(V), math.sin(V); self.R = R; self.k = k; self.s = s; self.pose = pose
         # the camera stands on his right side, a little in front: +z goes right across the screen, -x comes toward us
         self.J = {n: np.array([ox + (v[2] * c - v[0] * q) * k, oy - v[1] * k]) for n, v in P.items()}; self.D = {n: -v[0] * c - v[2] * q * .3 for n, v in P.items()}
-        f = R['head'] @ np.array([0, 0, 1.]); self.face = f[2] * c - f[0] * q; u = R['head'] @ np.array([0, 1., 0]); self.up = self.unit((u[2] * c - u[0] * q, -u[1]))
+        f = R['head'] @ np.array([0, 0, 1.]); self.face = f[2] * c - f[0] * q if not pose.get('tumble') else 1; u = R['head'] @ np.array([0, 1., 0]); self.up = self.unit((u[2] * c - u[0] * q, -u[1]))
         self.fwd = np.array([-self.up[1], self.up[0]]) * (1 if self.face >= -.15 else -1); u = R['torso'] @ np.array([0, 1., 0]); self.tup = self.unit((u[2] * c - u[0] * q, -u[1])); self.tf = np.array([-self.tup[1], self.tup[0]])
     @staticmethod
     def unit(v): v = np.array(v, float); return v / (np.hypot(*v) or 1)
@@ -231,18 +231,18 @@ def warden(c, b, w, el):
 H = dict(px=27, torso=.46, sh=.15, upper=.29, fore=.3, hip=.07, thigh=.45, shin=.46, foot=.05, head=.16, hs=.74, thin=(.66, .72, .92), line=0)  # small head, long legs, narrow waist, no outline
 T_ = dict(px=52, torso=.5, sh=.23, upper=.38, fore=.4, hip=.09, thigh=.45, shin=.45, foot=.06, head=.17, view=34, grain=.26, neck=.06, hs=.82, line=0)
 GEAR = dict(attack=22, cast=18)
-HERO_MOVES = lambda own: {'idle': 8, 'run': 10, 'jump': 1, 'fallair': 1, 'dash': 4, 'hurt': 4, 'fall': 8, 'victory': 10, 'transform': 14, **own}
+HERO_MOVES = lambda own: {'idle': 12, 'run': 16, 'sprint': 12, 'air': 11, 'roll': 12, 'skid': 6, 'land': 6, 'dash': 6, 'hurt': 5, 'fall': 10, 'victory': 12, 'transform': 18, **own}
 CAST = dict(
-    ashka=(ashka, H, 'ashka', (112, 96), HERO_MOVES(dict(punch1=7, punch2=7, kick=10, blast=10))), maren=(maren, H, 'maren', (112, 96), HERO_MOVES(dict(whip1=8, whip2=8, spin=11, raise_=11))),
-    linden=(linden, H, 'linden', (112, 96), HERO_MOVES(dict(cast1=7, plant=11))),
-    titan_cold=(titan_cold, T_, 'titan', (220, 170), dict(idle=8, run=10, swipeR=9, swipeL=9, smash=12, roar=10)), titan_storm=(titan_storm, T_, 'titan', (220, 170), dict(idle=8, run=10, swipeR=9, swipeL=9, smash=12, roar=10)),
-    titan_diamond=(titan_diamond, T_, 'titan', (220, 170), dict(idle=8, run=10, swipeR=9, swipeL=9, smash=12, roar=10)))
+    ashka=(ashka, H, 'ashka', (112, 96), HERO_MOVES(dict(punch1=11, punch2=11, kick=15, blast=15, comet=13))), maren=(maren, H, 'maren', (112, 96), HERO_MOVES(dict(whip1=12, whip2=12, spin=16, raise_=16))),
+    linden=(linden, H, 'linden', (112, 96), HERO_MOVES(dict(cast1=11, plant=16))),
+    titan_cold=(titan_cold, T_, 'titan', (220, 170), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)), titan_storm=(titan_storm, T_, 'titan', (220, 170), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)),
+    titan_diamond=(titan_diamond, T_, 'titan', (220, 170), dict(idle=10, run=14, swipeR=13, swipeL=13, smash=16, roar=12)))
 IMP = dict(px=22, torso=.38, sh=.17, upper=.26, fore=.3, hip=.1, thigh=.24, shin=.24, foot=.07, head=.2); SPIT = dict(px=22, torso=.5, sh=.3, upper=.2, fore=.22, hip=.16, thigh=.22, shin=.24, foot=.06, head=.1)
 BRUTE = dict(px=30, torso=.6, sh=.3, upper=.44, fore=.46, hip=.13, thigh=.38, shin=.38, foot=.12, head=.3, view=38, grain=.4, neck=.12); WARD = dict(px=62, torso=.5, sh=.24, upper=.4, fore=.42, hip=.09, thigh=.44, shin=.44, foot=.06, head=.18, view=34, grain=.26, neck=.06, hs=.84, line=0)
 for e in EL:
     f = lambda fn, e=e: (lambda c, b, w: fn(c, b, w, e))
-    CAST['imp_' + e] = (f(imp), IMP, 'imp', (84, 64), dict(idle=6, run=8, windup=6, claw=6, hurt=3, stunned=6, fall=6)); CAST['spitter_' + e] = (f(spitter), SPIT, 'imp', (84, 68), dict(idle=6, run=8, spit=10, hurt=3, stunned=6, fall=6))
-    CAST['brute_' + e] = (f(brute), BRUTE, 'titan', (150, 120), dict(idle=6, run=8, smash=13, hurt=3, stunned=6, fall=7)); CAST['warden_' + e] = (f(warden), WARD, 'titan', (260, 210), dict(idle=8, run=10, smash=14, swipeR=11, swipeL=11, roar=11, stunned=6, fall=9))
+    CAST['imp_' + e] = (f(imp), IMP, 'imp', (84, 64), dict(idle=8, run=12, windup=9, claw=9, hurt=3, stunned=6, fall=6)); CAST['spitter_' + e] = (f(spitter), SPIT, 'imp', (84, 68), dict(idle=8, run=12, spit=14, hurt=3, stunned=6, fall=6))
+    CAST['brute_' + e] = (f(brute), BRUTE, 'titan', (150, 120), dict(idle=8, run=12, smash=18, hurt=3, stunned=6, fall=7)); CAST['warden_' + e] = (f(warden), WARD, 'titan', (260, 210), dict(idle=8, run=10, smash=14, swipeR=11, swipeL=11, roar=11, stunned=6, fall=9))
 
 
 def lerp(a, b, k): return tuple(p + (q - p) * k for p, q in zip(a, b))
@@ -254,7 +254,7 @@ def base(stance, n, i, kind, floaty):
     if stance == 'imp': st.update(legL=(18, 0, 6))
     ph = 2 * math.pi * i / n; s, c = math.sin(ph), math.cos(ph)
     if kind == 'run':
-        p = dict(legR=(-52 * s, 0, 0), legL=(52 * s, 0, 0), shinR=(14 + 62 * max(0, c), 0, 0), shinL=(14 + 62 * max(0, -c), 0, 0), armR=(52 * s, 0, -8), armL=(-52 * s, 0, 8), foreR=(-66, 0, 0), foreL=(-66, 0, 0), torso=(16, 12 * s, 0), head=(-10, -6 * s, 0), root=(0, abs(c) * .09 - .03, 0))
+        q = lambda v: max(0, v) ** 1.3; p = dict(legR=(-8 - 54 * s, 0, 0), legL=(-8 + 54 * s, 0, 0), shinR=(12 + 84 * q(math.cos(ph + .35)), 0, 0), shinL=(12 + 84 * q(-math.cos(ph + .35)), 0, 0), armR=(58 * s, 0, -8), armL=(-58 * s, 0, 8), foreR=(-70 + 18 * s, 0, 0), foreL=(-70 - 18 * s, 0, 0), torso=(21, 14 * s, 0), head=(-14, -7 * s, 0), root=(0, abs(math.cos(ph + .3)) * .12 - .07, 0))
         if stance == 'titan': p = {a: tuple(x * .72 for x in v) if a != 'root' else v for a, v in p.items()}
         if stance == 'linden': p['armR'] = (-30 + 14 * s, 0, -10); p['foreR'] = (-50, 0, 0)
     else:
@@ -263,20 +263,33 @@ def base(stance, n, i, kind, floaty):
     return p, ph
 
 
+def sprint(who, n, i):
+    """Flat out, each in their own way: Ashka is thrown forward by the fire in her palms, Maren rides a wave, Linden stands on a running root."""
+    ph = 2 * math.pi * i / n; s, c = math.sin(ph), math.cos(ph); w = dict(ph=ph, cloth=84, hair=66, front=44)
+    if who == 'ashka':
+        q = lambda v: max(0, v) ** 1.2; return dict(torso=(52, 9 * s, 0), head=(-44, -5 * s, 0), legR=(-14 - 66 * s, 0, 0), legL=(-14 + 66 * s, 0, 0), shinR=(10 + 104 * q(math.cos(ph + .4)), 0, 0), shinL=(10 + 104 * q(-math.cos(ph + .4)), 0, 0),
+            armR=(16 + 5 * s, 0, -16), armL=(20 - 5 * s, 0, 16), foreR=(-6, 0, 0), foreL=(-6, 0, 0), root=(0, abs(math.cos(ph + .3)) * .1 - .12, .1)), w
+    if who == 'maren':
+        return dict(hips=(0, -34, 0), torso=(16 + 4 * s, 10, 0), head=(-10, 20, 0), legR=(-46 - 4 * c, 0, -10), shinR=(62 + 6 * c, 0, 0), legL=(26 + 3 * c, 0, 16), shinL=(44 + 6 * c, 0, 0), armR=(-84 + 9 * s, 0, -20), foreR=(-14 + 8 * c, 0, 0), armL=(56 + 8 * c, 0, 34), foreL=(-16, 0, 0), root=(0, -.2 + .025 * s, 0)), {**w, 'cloth': 74, 'hair': 58}
+    return dict(torso=(30 + 3 * s, 0, 0), head=(-26, 0, 0), legR=(-58 - 4 * c, 0, -6), shinR=(76 + 5 * c, 0, 0), legL=(18, 0, 8), shinL=(56 + 5 * c, 0, 0), armR=(-66 + 4 * s, 0, -8), foreR=(-24, 0, 0), armL=(54 + 10 * s, 0, 30), foreL=(-30, 0, 0), root=(0, -.22 + .02 * s, 0)), {**w, 'cloth': 70, 'hair': 54, 'staff': 64}
+
+
 def pose(stance, move, i, n, floaty):
     """The pose, and how hair and cloth are blown, for frame i of n."""
     if move in ('idle', 'run'):
         p, ph = base(stance, n, i, move, floaty); r = move == 'run'; return p, dict(ph=ph, cloth=58 if r else 6, hair=36 if r else 0, front=26 if r else 0)
     st, _ = base(stance, 8, 0, 'idle', floaty)
-    if move == 'jump': return {**st, 'torso': (8, 0, 0), 'legR': (-66, 0, 0), 'shinR': (84, 0, 0), 'legL': (12, 0, 0), 'shinL': (34, 0, 0), 'armL': (-70, 0, 30), 'root': (0, .04, 0)}, dict(ph=1, cloth=16, hair=-6, front=36)
-    if move == 'fallair': return {**st, 'torso': (4, 0, 0), 'legR': (-34, 0, 0), 'shinR': (30, 0, 0), 'legL': (16, 0, 0), 'shinL': (50, 0, 0), 'armR': (-40, 0, -70), 'armL': (-40, 0, 70), 'root': (0, .04, 0)}, dict(ph=2, cloth=104, hair=74, front=8)
-    K = clips.ALL[move.rstrip('_')]['keys']; t = i / max(1, n - 1); j = max([q for q in range(len(K)) if K[q][0] <= t + 1e-6]); a = K[j]; b = K[min(j + 1, len(K) - 1)]; e = 0 if b[0] <= a[0] else (t - a[0]) / (b[0] - a[0]); e = 1 - (1 - e) ** 2.4; p = dict(st)
+    if move == 'sprint': return sprint(stance, n, i)
+    K = clips.ALL[move.rstrip('_')]['keys']; t = i / max(1, n - 1); t0 = t; j = max([q for q in range(len(K)) if K[q][0] <= t + 1e-6]); a = K[j]; b = K[min(j + 1, len(K) - 1)]; e = 0 if b[0] <= a[0] else (t - a[0]) / (b[0] - a[0]); e = e if move in ('air', 'roll') else 1 - (1 - e) ** 2.4; p = dict(st)
     for q in set(a[1]) | set(b[1]): p[q] = lerp(a[1].get(q, b[1].get(q)), b[1].get(q, a[1].get(q)), e)
     if move != 'spin':
         for q, f in (('torso', .35), ('hips', .4)):
             if q in p: p[q] = (p[q][0], p[q][1] * f, p[q][2])
     if floaty: p['root'] = tuple(np.add(p.get('root', (0, 0, 0)), (0, .22, 0)))
-    air = move in ('dash', 'kick', 'spin'); v = math.sin(t * math.pi)
+    if move == 'air': return p, dict(ph=t * 5, cloth=16 + 100 * t, hair=-14 + 100 * t, front=36 - 26 * t)
+    if move == 'roll': p['tumble'] = 1; return p, dict(ph=t * 9, cloth=70, hair=70, front=0)
+    if move == 'skid': return p, dict(ph=t * 6, cloth=-40 + 50 * t, hair=-50 + 60 * t, front=50 - 40 * t)
+    air = move in ('dash', 'kick', 'spin', 'comet'); v = math.sin(t * math.pi)
     return p, dict(ph=t * 6, cloth=(70 if air else 34 if move not in ('fall', 'stunned', 'windup') else 4) * (v * .7 + .3), hair=(60 if air else 22) * v, front=14 * v, swell=(.16 * min(1, t / .6) if t < .66 else -.1) if move == 'spit' else 0, staff=8)
 
 

@@ -36,6 +36,10 @@ func play(m: String, secs: float, loop := false, restart := true) -> void:
 	if move == m and not restart: length = secs; return
 	move = m; length = maxf(0.01, secs); looped = loop; t = 0.0; done = false; _show()
 
+## Hold a move at one moment of it, k = 0..1: a jump is posed by its speed, not by the clock.
+func hold(m: String, k: float) -> void:
+	move = m; length = 1e9; looped = false; done = false; t = clampf(k, 0, 0.999)
+
 func tick(dt: float) -> void:
 	t += dt / length
 	if t >= 1.0:

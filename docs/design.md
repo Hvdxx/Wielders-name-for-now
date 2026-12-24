@@ -44,3 +44,10 @@ giant form has to be learned, at level 6.
 
 **Next.** Lore items and the story of the three peoples; crafting; the other seven heroes; a boss
 for each land; Steam, App Store, Play Store.
+
+## Moving
+- **Run** 152 to 164 px/s, **sprint** 296 to 318. Hold the dash or tap a direction twice; on a phone, press DASH and keep the stick pushed. It costs nothing: it is how you cross the world.
+- **Each hero sprints on their element** (`scripts/ride.gd`). Ashka: fire from both palms throws her forward. Maren: surfs a wave that chases her. Linden: stands on a root that tears along under him. Giants have their own (ice spikes, bolts, crystal).
+- **It joins the rest of the game.** The ground it passes is marked for 1.8 s (burning, wet, rooted), so it sets up reactions. Attacking out of a sprint is a heavy opener of its own (`rush_hit` in `scripts/kit.gd`).
+- **Nothing stops the flow.** Steps up to 52 px are hopped by themselves. Dash cancels any attack, jump cancels one that has landed. 0.1 s of grace after an edge, a little float at the top of a jump, a skid on hard turns.
+- **Smooth picture.** The game is drawn at the screen's own resolution so motion can be finer than one art pixel. A device that stays under about 42 frames a second falls back to the small picture (Options, Motion).

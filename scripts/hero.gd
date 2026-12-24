@@ -25,6 +25,18 @@ var queued := ""
 var queue_t := 0.0
 var step_t := 0.0
 var last_safe := Vector2.ZERO
+var sprint := false     ## riding the element
+var latch := false      ## sprinting by a double tap or a thumb, until you let go of the direction
+var tap_x := 0.0
+var tap_t := 0.0
+var was_x := 0.0
+var coyote := 0.0       ## a moment after an edge in which a jump still counts
+var tumble := 0.0       ## the somersault of the second jump
+var sink := 0.0         ## the picture eases up and down steps the body takes at once
+var stride := 0.0
+var rush_t := 0.0
+var ride: Ride: get = _ride
+func _ride() -> Ride: return game.ride
 
 var id: String: get = _id
 func _id() -> String: return team[now].id
@@ -42,6 +54,23 @@ func setup(g: Game, who: String) -> void:
 func join(who: String) -> void: team.append({"id": who, "hp": 1.0, "max": 1.0, "cd": 0.0, "down": false})
 
 func want(what: String) -> void: queued = what; queue_t = 0.22 # pressed a little early still counts
+
+## Sprinting: keep the dash held, or tap a direction twice. It lasts as long as you keep going.
+func _gait(dt: float, move: float) -> void:
+	tap_t -= dt
+	if move != 0 and was_x == 0:
+		if tap_t > 0 and tap_x == move: latch = true
+		tap_x = move; tap_t = 0.26
+	if move == 0: latch = false
+	elif game.input.get("dash", false) and game.touch.on: latch = true
+	was_x = move
+	var on: bool = move != 0 and (latch or game.input.get("hold_dash", false)) and state in ["free", "dash"]
+	if on and not sprint and state == "free": _ignite()
+	if state != "dash": sprint = on
+
+func _ignite() -> void:
+	ride.start(elem, 1 if game.input.x > 0 else -1); game.tip("sprint"); if form > 0: return
+	game.sfx.hit({"fire": "wildfire", "water": "splash", "grass": "roots"}[elem], -7, 1.25); game.glow.ring(position + Vector2(0, -20), 30, elem, 0.3, 1.0); game.glow.jet(position + Vector2(0, -18), Vector2(-spr.face, -0.15), elem, 16, 230, 0.6)
 
 func tick(dt: float) -> void:
 	for m in team: m.cd = maxf(0, m.cd - dt)
@@ -61,19 +90,33 @@ func tick(dt: float) -> void:
 	var speed: float = Kit.TITAN.speed if form > 0 else kit.speed
 	match state:
 		"free":
-			vel.x = move_toward(vel.x, move * speed, dt * 1500)
-			if move != 0: spr.face = 1 if move > 0 else -1
+			var top: float = speed if not sprint else Kit.TITAN.rush if form > 0 else kit.rush
+			var turn := move != 0 and signf(vel.x) == -move and absf(vel.x) > speed * 1.05
+			if turn and ground and form <= 0: _skid(move)
+			else:
+				vel.x = move_toward(vel.x, move * top, dt * (1500 if absf(vel.x) < speed or move == 0 else 1000) * (1.0 if ground else 0.7))
+				if move != 0: spr.face = 1 if move > 0 else -1
 			if queue_t > 0: _begin(queued)
 		"attack":
-			act_t += dt / act.len; vel.x = move_toward(vel.x, 0, dt * 520)
-			if not ground: vel.y = minf(vel.y, 60)
-			if not landed and act_t >= act.at: landed = true; _land()
-			if act_t >= minf(0.96, act.at + 0.3) and queue_t > 0: state = "free"; _begin(queued)
+			act_t += dt / act.len; vel.x = move_toward(vel.x, move * speed * 0.4 if act.get("step", 0) >= 0 else 0.0, dt * (520 if not act.has("rush") else 300))
+			if queue_t > 0 and queued == "dash" and dash_cd <= 0 or queue_t > 0 and queued == "jump" and landed: state = "free"; _begin(queued)
+			if state == "attack" and not ground: vel.y = minf(vel.y, 60)
+			if state != "attack": pass
+			elif not landed and act_t >= act.at: landed = true; _land()
+			if state != "attack": pass
+			elif act_t >= minf(0.96, act.at + 0.26) and queue_t > 0: state = "free"; _begin(queued)
 			elif act_t >= 1: state = "free"
 		"dash":
-			act_t += dt / 0.2; vel = Vector2(spr.face * 390 * (1 - act_t * 0.45), 0)
+			act_t += dt / 0.2; vel = Vector2(spr.face * (410 - (410 - (kit.rush if sprint else speed)) * act_t), 0)
+			if queue_t > 0 and queued == "attack" and act_t > 0.35: sprint = true; state = "free"; _begin(queued)
+			elif queue_t > 0 and queued == "jump" and act_t > 0.35: state = "free"; _begin(queued)
 			if int(act_t * 5) != int((act_t - dt / 0.2) * 5): game.glow.ghost(spr, elem)
-			if act_t >= 1: state = "free"; vel.x = spr.face * speed
+			if state == "dash" and act_t >= 1: state = "free"
+		"skid":
+			act_t += dt / 0.17; vel.x = move_toward(vel.x, 0, dt * 2100)
+			if randf() < dt * 60: game.lit.jet(position + Vector2(-spr.face * -10, -2), Vector2(-spr.face * -1, -0.7), Color("8a8878"), 1, 110)
+			if queue_t > 0: state = "free"; _begin(queued)
+			elif act_t >= 1: state = "free"; vel.x = move * speed; if move != 0: spr.face = 1 if move > 0 else -1
 		"hurt":
 			act_t += dt / 0.3; vel.x = move_toward(vel.x, 0, dt * 500)
 			if act_t >= 1: state = "free"
@@ -81,36 +124,73 @@ func tick(dt: float) -> void:
 			act_t += dt; vel = Vector2.ZERO
 			if act_t >= 1.15: _grow()
 		"down": vel.x = move_toward(vel.x, 0, dt * 400)
-	if state != "dash" and state != "change": vel.y += (980 if vel.y > 0 or inp.get("hold_jump", false) else 1700) * dt
-	_travel(dt)
+	_gait(dt, move)
+	if state != "dash" and state != "change": vel.y = minf(560, vel.y + (1020.0 if vel.y > 50 else 620.0 if vel.y > -60 and inp.get("hold_jump", false) else 980.0 if inp.get("hold_jump", false) or hopping else 1700.0) * dt) # a little float at the top
+	_travel(dt); _show(dt, speed)
+
+## The picture: which pose, how it sits on the ground, and what carries it.
+func _show(dt: float, speed: float) -> void:
+	var fast := sprint and state in ["free", "dash"] and form <= 0; ride.step(position, fast and (state == "free" or act_t > 0.4), dt); game.sfx.rush(kit.elem if fast else "")
+	tumble -= dt; sink = lerpf(sink, 0.0, 1.0 - exp(-20.0 * dt)); spr.position.y = roundf(sink * 4) / 4 - ride.lift()
 	if state == "free":
-		if not ground: spr.play("jump" if vel.y < 60 else "fallair", 1.0, true, false) if form <= 0 else spr.play("idle", 0.9, true, false)
-		elif absf(vel.x) > 12: spr.play("run", (0.62 if form <= 0 else 0.8) * speed / maxf(60, absf(vel.x)), true, false); _steps(dt)
-		else: spr.play("idle", 1.1, true, false)
+		var v := absf(vel.x)
+		if form > 0: spr.play("run", 0.8 * speed / maxf(60, v), true, false) if v > 12 and ground else spr.play("idle", 1.1, true, false)
+		elif not ground and tumble > 0: spr.play("roll", 0.4, false, false)
+		elif sprint and (ground or elem != "fire" or absf(vel.y) < 120): spr.play("sprint", 0.44 * kit.rush / maxf(120, v) if elem == "fire" else 0.62, true, false)
+		elif not ground: spr.hold("air", inverse_lerp(-330.0, 260.0, vel.y))
+		elif v > 12: spr.play("run", 0.56 * speed / maxf(60, v), true, false)
+		elif spr.move != "land" or spr.done: spr.play("idle", 1.1, true, false)
+		if ground and v > 12: _steps(dt)
+	if sprint and state == "free": _wake(dt)
 	spr.tick(dt); spr.modulate.a = 0.55 if safe > 0 and state in ["free", "attack"] and form <= 0 and fmod(safe, 0.12) < 0.06 else 1.0
 
+var hopping := false    ## going over a step by yourself, not a jump
 func _travel(dt: float) -> void:
-	var y0 := position.y; position.x = clampf(game.slide(position, vel.x * dt, 7), game.left + 14, game.right - 14); position.y += vel.y * dt
+	var y0 := position.y; var dx := vel.x * dt; var x := clampf(game.slide(position, dx, 7), game.left + 14, game.right - 14)
+	if x == position.x and absf(dx) > 0.01 and (ground or state == "dash") and state in ["free", "dash", "attack"] and position.x > game.left + 15 and position.x < game.right - 15: # a step in the way: clear it without breaking stride
+		var up: float = position.y - game.world.ground(position.x + signf(dx) * 12)
+		if up > 0 and up <= 52: vel.y = -sqrt(2 * 980 * (up + 9)); ground = false; hopping = true; if state == "dash": state = "free"
+	position.x = x; position.y += vel.y * dt; coyote -= dt
 	var was := ground; ground = false; var f := game.floor_at(position.x, y0, drop > 0)
-	if vel.y >= 0 and (position.y >= f or was and f - y0 < 18 and drop <= 0): # walks down small steps too
-		position.y = f; ground = true; jumps = 0; last_safe = position
-		if not was and vel.y > 220: spr.squash = 0.16; game.lit.burst(position, Color("8a8878"), 6, 50, 10, 2, 0.3)
+	if vel.y >= 0 and (position.y >= f or was and f - y0 < (34 if sprint else 18) and drop <= 0): # runs down small steps too
+		if was: sink += y0 - f
+		position.y = f; ground = true; jumps = 0; hopping = false; coyote = 0.1; last_safe = position; tumble = 0
+		if not was and vel.y > 220:
+			spr.squash = 0.12; game.lit.burst(position, Color("8a8878"), 6, 50, 10, 2, 0.3)
+			if form <= 0 and state == "free" and absf(vel.x) < 40: spr.play("land", 0.2)
 		if not was and form > 0 and vel.y > 200: game.shake(4); game.sfx.hit("slam", -8)
 		vel.y = 0
 
 func _steps(dt: float) -> void:
 	step_t -= dt
-	if step_t <= 0: step_t = 0.24 if form <= 0 else 0.36; game.lit.burst(position, Color("6b6a5e"), 2 if form <= 0 else 8, 26, 14, 2, 0.3); if form > 0: game.shake(1.6)
+	if step_t <= 0 and not sprint: step_t = 0.24 if form <= 0 else 0.36; game.lit.burst(position, Color("6b6a5e"), 2 if form <= 0 else 8, 26, 14, 2, 0.3); if form > 0: game.shake(1.6)
+
+## What a sprint leaves behind: sparks, spray and seeds, and marked ground that reacts like any other.
+func _wake(dt: float) -> void:
+	var f := spr.face; var g := game.glow; stride += absf(vel.x) * dt; rush_t += dt
+	if form > 0:
+		if stride > 26: stride = 0; game.shake(1.5); g.spikes(position + Vector2(-f * 20, 0), elem, randf_range(18, 40), 0.5, 7) if elem != "storm" else g.bolt(position + Vector2(-f * 70, randf_range(-70, -10)), mid + Vector2(0, randf_range(-20, 20)), "storm", 0.2)
+		if rush_t > 0.07: rush_t = 0; g.ghost(spr, elem)
+		return
+	match elem:
+		"fire": if randf() < dt * 50: g.jet(position + Vector2(-f * 18, -28), Vector2(-f, -0.1), "fire", 1, 200, 0.4, -40)
+		"water": if randf() < dt * 60: g.jet(position + Vector2(f * randf_range(-30, 18), -14), Vector2(-f * 0.7, -1), "water", 1, 130, 0.5, 420)
+		"grass": if randf() < dt * 26: g.burst(position + Vector2(-f * randf_range(0, 60), -14), "grass", 1, 40, 30, 3, 0.9, 40)
+	if rush_t > 0.09: rush_t = 0; g.ghost(spr, elem)
+	if stride > 96 and ground: stride = 0; game.trail(position + Vector2(-f * 24, 0), Elements.MARK[elem])
+
+func _skid(to: float) -> void: state = "skid"; act_t = 0; spr.face = 1 if to < 0 else -1; spr.play("skid", 0.17); sprint = false; game.sfx.hit("dash", -8, 0.7); game.glow.jet(position + Vector2(spr.face * 8, -4), Vector2(spr.face, -0.5), elem, 14, 190, 0.5)
 
 func _begin(what: String) -> void:
 	queue_t = 0
 	match what:
 		"jump":
 			if game.input.get("down", false) and ground and position.y < game.world.ground(position.x) - 4: drop = 0.22; return
-			if ground or jumps < 1:
-				if not ground: jumps += 1; game.glow.ring(position, 16, elem, 0.25, 0.4)
-				vel.y = -372; ground = false; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
+			if ground or coyote > 0 or jumps < 1:
+				if not ground and coyote <= 0: jumps += 1; tumble = 0.4 if form <= 0 else 0.0; game.glow.ring(position, 20, elem, 0.25, 0.4); game.glow.jet(position, Vector2(0, 1), elem, 8, 140, 0.8)
+				vel.y = -372; ground = false; hopping = false; coyote = 0; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
 		"attack":
+			if sprint and form <= 0: _do(kit.rush_hit.duplicate(), "attack"); sprint = false; game.sfx.hit("dash", -2); return
 			var c: Array = Kit.TITAN.combo if form > 0 else kit.combo; _do(c[chain % c.size()].duplicate(), "attack"); chain += 1; chain_t = act.len + 0.45
 		"skill":
 			if team[now].cd > 0: return
@@ -124,12 +204,12 @@ func _begin(what: String) -> void:
 		"form":
 			if form > 0 or surge < 100: return
 			if game.mods.can_form <= 0: hint_form(); return
-			state = "change"; act_t = 0; safe = 2.4; surge = 0; spr.play("transform", 1.15); game.begin_change(self)
+			state = "change"; act_t = 0; sprint = false; safe = 2.4; surge = 0; spr.play("transform", 1.15); game.begin_change(self)
 
 func hint_form() -> void: game.title_text("LEARN " + kit.form + " FIRST", Elements.EVOLVED[kit.elem])
 
 func _do(a: Dictionary, s: String) -> void:
-	act = a; state = s; act_t = 0; landed = false; spr.play(a.move, a.len); vel.x = spr.face * a.get("step", 0) * (2.2 if ground else 1.4); game.sfx.hit("whoosh", -7, 0.8 if form > 0 else 1.0)
+	act = a; state = s; act_t = 0; landed = false; spr.play(a.move, a.len); var go: float = a.get("step", 0) * (2.2 if ground else 1.4); vel.x = spr.face * (go if go < 0 else maxf(go, minf(absf(vel.x), 240) * 0.75)); game.sfx.hit("whoosh", -7, 0.8 if form > 0 else 1.0)
 
 ## The moment a move connects.
 func _land() -> void:
@@ -138,6 +218,7 @@ func _land() -> void:
 		if form > 0: _titan_skill(dmg)
 		else: _skill(dmg)
 		return
+	if act.has("rush"): _rush(dmg); return
 	if act.has("seeds"):
 		game.sfx.hit("leaf")
 		for i in act.seeds: game.shoot({"p": position + Vector2(f * 20, -32), "v": Vector2(f * 330, 0).rotated((i - (act.seeds - 1) / 2.0) * 0.16), "elem": e, "dmg": dmg, "mine": true, "r": 7, "push": act.push, "life": 0.9 * (1 + game.mods.reach)})
@@ -156,6 +237,19 @@ func _land() -> void:
 		_: g.slash(c, r * 0.8, _a(-1.7), _a(1.0), e, 30, 0.32) if act.move == "swipeR" else g.slash(c, r * 0.8, _a(1.2), _a(-1.6), e, 30, 0.32); g.jet(c + Vector2(f * r * 0.6, 0), Vector2(f, -0.2), e, 16, 220, 0.7)
 	var box := Rect2(position.x - (r if act.get("both", false) else 14.0) if f > 0 else position.x - r, position.y - (112 if big else 66), r + (r if act.get("both", false) else 14.0), 124 if big else 82)
 	game.strike(box, dmg, e, act.push, act.get("heavy", false), position.x)
+
+## A blow thrown out of a sprint: everything that carried them goes on without them.
+func _rush(dmg: float) -> void:
+	var f := spr.face; var g := game.glow; game.shake(6); var c := position + Vector2(f * 34, -26)
+	match elem:
+		"fire": game.sfx.hit("fire", 1); g.slash(c, 40, _a(1.3), _a(-1.4), "fire", 26, 0.32); g.jet(c, Vector2(f, -0.1), "fire", 34, 330, 0.45); g.ring(c, 46, "fire", 0.35)
+		"water":
+			game.sfx.hit("splash", 2)
+			for i in 7: game.later(i * 0.03, func(): var x := position.x + f * (18 + i * 14); g.jet(Vector2(x, game.floor_at(x, position.y - 6)), Vector2(f * 0.5, -1), "water", 8, 230 - i * 14, 0.25, 420))
+		"grass":
+			game.sfx.hit("roots", 2)
+			for i in 6: game.later(i * 0.03, func(): var x := position.x + f * (22 + i * 17); g.spikes(Vector2(x, game.floor_at(x, position.y - 6)), "grass", 26 + i * 7, 0.7))
+	var r: float = act.reach * (1 + game.mods.reach); game.strike(Rect2(position.x - 14 if f > 0 else position.x - r, position.y - 70, r + 14, 82), dmg, elem, act.push, true, position.x)
 
 func _a(x: float) -> float: return x if spr.face > 0 else PI - x
 
@@ -213,7 +307,7 @@ func swap(i: int, forced := false) -> void:
 func hurt(dmg: float, from_x: float, e: String) -> void:
 	if safe > 0 or state in ["down", "change", "dash"] or game.god: return
 	var m := Elements.matchup(e, kit.elem); dmg *= m * (0.4 if form > 0 else 1.0); var me: Dictionary = team[now]; me.hp -= dmg; game.stats.hurt += dmg; safe = 0.7; spr.flash = 1; game.sfx.hit("hurt"); game.shake(5); game.stop(0.07); game.lit.number(mid + Vector2(0, -24), str(int(ceil(dmg))), Color("ff8a78"), 12); game.glow.burst(mid, e, 10, 130)
-	if form <= 0: state = "hurt"; act_t = 0; spr.play("hurt", 0.3); vel = Vector2(signf(position.x - from_x) * 170, -120)
+	if form <= 0: state = "hurt"; act_t = 0; sprint = false; latch = false; spr.play("hurt", 0.3); vel = Vector2(signf(position.x - from_x) * 170, -120)
 	if me.hp > 0: return
 	me.hp = 0; me.down = true
 	if form > 0: form = 0; spr.setup(id)
