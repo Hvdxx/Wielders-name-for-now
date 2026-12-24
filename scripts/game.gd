@@ -236,7 +236,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _lights(dt: float) -> void:
 	lamp.position = hero.mid + Vector2(0, -10); lamp.energy = 0.5 + 0.04 * sin(clock * 5) if hero.visible else 0.0; form_light.position = hero.mid; form_light.color = Elements.color(hero.elem, 2); form_light.texture_scale = 3.6
-	form_light.energy = move_toward(form_light.energy, 1.0 if hero.form > 0 else 0.5 if hero.state == "attack" else 0.0, dt * 5)
+	form_light.energy = move_toward(form_light.energy, 1.0 if hero.form > 0 or hero.state == "dash" else 0.75 if hero.sprint else 0.5 if hero.state == "attack" else 0.0, dt * 5)
 	for l in fires: l.enabled = absf(l.position.x - cam.x - 320) < 560; l.energy = 0.85 + 0.1 * sin(clock * 9 + l.position.x) + 0.06 * sin(clock * 23)
 	for c in World.CAMPS: if absf(c - cam.x - 320) < 380 and randf() < dt * 34: glow.jet(Vector2(c + randf_range(-5, 5), world.ground(c) - 6), Vector2(0, -1), "fire", 1, 60, 0.35, -50)
 

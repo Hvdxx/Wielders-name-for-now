@@ -20,9 +20,9 @@ canvas{{display:block;position:absolute;inset:0;outline:0}}
 <script src="index.js"></script><script>
 {{
 const load = document.getElementById('load'), say = load.querySelector('p'), real = window.fetch.bind(window), SIZE = {len(raw)};
-// the picture: a different one from last time, unless the page has only just loaded
+// the picture: a different one from last time, every time
 let last = null, at = 0; try {{ last = localStorage.getItem('wielders.loading'); at = +localStorage.getItem('wielders.loadingAt'); }} catch (e) {{}}
-const pick = Date.now() - at < 8000 && last ? +last : last === '0' ? 1 : last === '1' ? 0 : Math.floor(Math.random() * 2); try {{ localStorage.setItem('wielders.loading', pick); localStorage.setItem('wielders.loadingAt', Date.now()); }} catch (e) {{}}
+const pick = last === '0' ? 1 : last === '1' ? 0 : Math.floor(Math.random() * 2); try {{ localStorage.setItem('wielders.loading', pick); localStorage.setItem('wielders.loadingAt', Date.now()); }} catch (e) {{}}
 const g = document.getElementById('art').getContext('2d'), art = new Image(), SIGNS = [['...#...', '..##...', '..###..', '.####..', '.##.##.', '.#...#.', '..###..'], ['...#...', '...#...', '..###..', '.#####.', '.#####.', '.##.##.', '..###..'], ['.....##', '..####.', '.####..', '.###...', '.##....', '#......', '.......']], HUE = ['#f59a36', '#7fd6de', '#a9ae5c'], AT = [.2, .55, .92]; let goal = 0, k = 0, on = true, t0 = performance.now(); art.src = 'load_' + pick + '.png'; g.imageSmoothingEnabled = false;
 // the bar is a root that grows across the dark and wakes the three signs as it reaches them
 const draw = (t) => {{ if (!on) return; k += (goal - k) * .06; const f = Math.floor((t - t0) / 143) % 4; if (art.complete && art.naturalWidth) g.drawImage(art, f % 2 * 640, (f >> 1) * 360, 640, 360, 0, 0, 640, 360);

@@ -34,6 +34,7 @@ var coyote := 0.0       ## a moment after an edge in which a jump still counts
 var tumble := 0.0       ## the somersault of the second jump
 var sink := 0.0         ## the picture eases up and down steps the body takes at once
 var stride := 0.0
+var melt := 0.0         ## 0..1: how far the body has turned into the element itself
 var rush_t := 0.0
 var ride: Ride: get = _ride
 func _ride() -> Ride: return game.ride
@@ -70,6 +71,7 @@ func _gait(dt: float, move: float) -> void:
 
 func _ignite() -> void:
 	ride.start(elem, 1 if game.input.x > 0 else -1); game.tip("sprint"); if form > 0: return
+	melt = 1.0; _dust(12)
 	game.sfx.hit({"fire": "wildfire", "water": "splash", "grass": "roots"}[elem], -7, 1.25); game.glow.ring(position + Vector2(0, -20), 30, elem, 0.3, 1.0); game.glow.jet(position + Vector2(0, -18), Vector2(-spr.face, -0.15), elem, 16, 230, 0.6)
 
 func tick(dt: float) -> void:
@@ -131,6 +133,7 @@ func tick(dt: float) -> void:
 ## The picture: which pose, how it sits on the ground, and what carries it.
 func _show(dt: float, speed: float) -> void:
 	var fast := sprint and state in ["free", "dash"] and form <= 0; ride.step(position, fast and (state == "free" or act_t > 0.4), dt); game.sfx.rush(kit.elem if fast else "")
+	melt = move_toward(melt, 1.0 if state == "dash" else 0.0, dt * (14.0 if state == "dash" else 5.0)); spr.tint = Color(Elements.color(elem, 2), melt * 0.92)
 	tumble -= dt; sink = lerpf(sink, 0.0, 1.0 - exp(-20.0 * dt)); spr.position.y = roundf(sink * 4) / 4 - ride.lift()
 	if state == "free":
 		var v := absf(vel.x)
@@ -179,6 +182,11 @@ func _wake(dt: float) -> void:
 	if rush_t > 0.09: rush_t = 0; g.ghost(spr, elem)
 	if stride > 96 and ground: stride = 0; game.trail(position + Vector2(-f * 24, 0), Elements.MARK[elem])
 
+## The ground kicked up behind a hard start, a leap or a landing.
+func _dust(n: int) -> void:
+	if not ground: return
+	for i in n: var v := randf_range(20, 120); game.lit.bits.append([position.x - spr.face * randf_range(0, 10), position.y - 3, -spr.face * v, randf_range(-44, -4), 0.5, 0.5, randf_range(3, 8), Color("8f9088"), -20.0, 3.4])
+
 func _skid(to: float) -> void: state = "skid"; act_t = 0; spr.face = 1 if to < 0 else -1; spr.play("skid", 0.17); sprint = false; game.sfx.hit("dash", -8, 0.7); game.glow.jet(position + Vector2(spr.face * 8, -4), Vector2(spr.face, -0.5), elem, 14, 190, 0.5)
 
 func _begin(what: String) -> void:
@@ -188,7 +196,7 @@ func _begin(what: String) -> void:
 			if game.input.get("down", false) and ground and position.y < game.world.ground(position.x) - 4: drop = 0.22; return
 			if ground or coyote > 0 or jumps < 1:
 				if not ground and coyote <= 0: jumps += 1; tumble = 0.4 if form <= 0 else 0.0; game.glow.ring(position, 20, elem, 0.25, 0.4); game.glow.jet(position, Vector2(0, 1), elem, 8, 140, 0.8)
-				vel.y = -372; ground = false; hopping = false; coyote = 0; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
+				_dust(6); vel.y = -372; ground = false; hopping = false; coyote = 0; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
 		"attack":
 			if sprint and form <= 0: _do(kit.rush_hit.duplicate(), "attack"); sprint = false; game.sfx.hit("dash", -2); return
 			var c: Array = Kit.TITAN.combo if form > 0 else kit.combo; _do(c[chain % c.size()].duplicate(), "attack"); chain += 1; chain_t = act.len + 0.45
@@ -200,7 +208,7 @@ func _begin(what: String) -> void:
 			if game.input.x != 0: spr.face = 1 if game.input.x > 0 else -1
 			state = "dash"; act_t = 0; dash_cd = 0.55 / (1 + game.mods.dash); safe = maxf(safe, 0.26); game.sfx.hit("dash", -3)
 			if form <= 0: spr.play("dash", 0.2)
-			game.glow.burst(mid, elem, 8, 60, 10, 3, 0.35, 0)
+			_dust(8); game.glow.jet(mid, Vector2(-spr.face, 0), elem, 14, 190, 0.35, 0)
 		"form":
 			if form > 0 or surge < 100: return
 			if game.mods.can_form <= 0: hint_form(); return

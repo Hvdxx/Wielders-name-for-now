@@ -37,7 +37,7 @@ func bolt(a: Vector2, b: Vector2, elem := "storm", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
 	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
 	pts.append(b); shapes.append({"kind": "bolt", "pts": pts, "elem": elem, "t": 0.0, "len": secs})
-func ghost(s: PixelSprite, elem: String) -> void: shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": s.global_position, "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})
+func ghost(s: PixelSprite, elem: String) -> void: shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": to_local(s.global_position), "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})
 
 func tick(dt: float) -> void:
 	var keep := []
