@@ -139,15 +139,13 @@ func bar(r: Rect2, k: float, c: Color, ease_id = null) -> void:
 func panel(r: Rect2, edge := Color("6a5a6a")) -> void: draw_rect(r.grow(2), Color(0.04, 0.03, 0.06, 0.95)); draw_rect(r, Color("1c1824")); draw_rect(r, edge, false, 1); for c in [r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]: _gem(c, edge)
 func dim(a: float) -> void: draw_rect(Rect2(0, 0, 640, 360), Color(0.025, 0.02, 0.045, a))
 
-## A small sign for each element, seven pixels wide.
-const SIGNS := {"fire": ["...#...", "..##...", "..###..", ".####..", ".##.##.", ".#...#.", "..###.."], "water": ["...#...", "...#...", "..###..", ".#####.", ".#####.", ".##.##.", "..###.."], "grass": [".....##", "..####.", ".####..", ".###...", ".##....", "#......", "......."], "cold": ["...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "...#..."], "storm": ["...###.", "..###..", ".####..", "...##..", "..##...", "..#....", ".#....."], "diamond": ["..###..", ".#####.", "#######", ".#####.", "..###..", "...#...", "......."]}
-static var signs := {}     # each painted once, then drawn as one picture
+## The sign of an element, painted (tools/build_props.py). `z` 1, 2 or 3 is its size; `c` says how
+## it feels: a bright colour shows it lit, a dim one dimmed, and a grey one as not yours yet.
+const ORDER_ := ["fire", "water", "grass", "cold", "storm", "diamond"]
+static var signs: Texture2D = load("res://assets/scenery/signs.png")
 func sign_(p: Vector2, e: String, c: Color, z := 1.0) -> void:
-	if not signs.has(e):
-		var im := Image.create(7, 7, false, Image.FORMAT_RGBA8)
-		for y in 7: for x in 7: im.set_pixel(x, y, Color.WHITE if SIGNS[e][y][x] == "#" else Color(1, 1, 1, 0))
-		signs[e] = ImageTexture.create_from_image(im)
-	draw_texture_rect(signs[e], Rect2(p, Vector2(7, 7) * z), false, c)
+	var j := clampi(int(round(z)) - 1, 0, 2); var n: int = [10, 17, 26][j]; var off := c.s < 0.32 and c.v < 0.5; var k := clampf(0.42 + c.get_luminance() * 1.1, 0.4, 1.0)
+	draw_texture_rect_region(signs, Rect2((p + Vector2(3.5, 3.5) * z - Vector2(n, n) / 2).round(), Vector2(n, n)), Rect2(ORDER_.find(e) * 28, (j + (3 if off else 0)) * 28, n, n), Color(k, k, k, c.a) if not off else Color(1, 1, 1, c.a))
 
 func _draw() -> void:
 	buttons = []
@@ -223,9 +221,9 @@ func _options() -> void:
 
 func _help() -> void:
 	panel(Rect2(90, 40, 460, 282)); text(Vector2(320, 70), "HOW TO PLAY", 24, Color("f5d27a"), 1, 5)
-	var rows := [["A D", "walk either way"], ["SPACE", "jump, twice"], ["J / CLICK", "attack"], ["K / RIGHT CLICK", "skill"], ["L / SHIFT", "dash, hold to sprint"], ["T", "skill tree"], ["R", "become the element"], ["Q E / 1 2 3", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT, SKILL", "attack"], ["DASH", "keep going to sprint"], ["TREE", "learn"], ["FORM", "become the element"], ["SWAP", "trade places"]]
+	var rows := [["A D", "walk either way"], ["SPACE", "jump, hold to rise"], ["J / CLICK", "attack (and S: dive)"], ["K / RIGHT CLICK", "skill"], ["L / SHIFT", "dash, hold to sprint and fly"], ["T", "skill tree"], ["R", "become the element"], ["Q E / 1 2 3", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT, SKILL", "attack"], ["DASH, JUMP", "sprint, then fly"], ["TREE", "learn"], ["FORM", "become the element"], ["SWAP", "trade places"]]
 	for i in rows.size(): text(Vector2(226, 94 + i * 17), rows[i][0], 12, Color("f5d27a"), 2); text(Vector2(238, 94 + i * 17), rows[i][1], 12)
-	var tips_ := ["Fire beats grass, grass beats water, water beats fire.", "Two different elements on one foe react.", "Alone? Fight on pools, brambles and embers.", "Enter a land too early and it kills you."]
+	var tips_ := ["Fire beats grass, grass beats water, water beats fire.", "Two different elements on one foe react.", "Strike a shrine while it is awake: it adds its element to yours.", "Enter a land too early and it kills you."]
 	for i in 4: para(Vector2(370, 94 + i * 48 - (0 if i == 0 else -4)), tips_[i], 168, 12)
 	_button("back", Rect2(270, 290, 100, 24), "Back", 14)
 
@@ -243,6 +241,13 @@ func _world_hud() -> void:
 	if page != "play": return
 	for i in notes.size(): text(Vector2(320, (330 if game.boss == null else 306) - i * 15), notes[-1 - i].s, 12, Color("d8ccb4", minf(1, (4 - notes[-1 - i].t) * 2)), 1)
 	var key := "F" if not game.touch.on else "USE"; var hp: Vector2 = game.hero.position + game.stage.position + Vector2(0, -72)
+	var h := game.hero
+	if h.elem == "fire" and h.form <= 0 and (h.aloft or h.fuel < 0.99): var p: Vector2 = (h.position + game.stage.position + Vector2(-14, 8)).round(); draw_rect(Rect2(p, Vector2(28, 4)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(26 * h.fuel, 2)), Elements.color("fire", 2 if h.fuel > 0.25 or fmod(game.clock, 0.2) < 0.1 else 0))
+	if game.run_n > 2: var a := minf(1, game.run_t * 2); var pop := 1.0 - clampf((game.run_t - 2.0) * 5, 0, 1); text(Vector2(628, 96 - 3 * (1 - pop)), str(game.run_n), 28 if pop > 0.5 else 36, Color(Elements.color(h.elem, 2 if game.run_n < 20 else 3), a), 2, 5); text(Vector2(628, 112), "HITS", 12, Color(Color("d8ccb4"), a), 2)
+	for q in game.world.altars:
+		if absf(q.x - h.position.x) > 130 or q.braid and not Save.run.stone and game.trial < 0: continue
+		var p: Vector2 = Vector2(q.x, game.world.ground(q.x) - 122) + game.stage.position; sign_(p + Vector2(-9, -26), q.elem, Elements.color(q.elem, 2 if q.heat > 0.5 else 0) if q.spent <= 0 else Color("4a4250"), 2.0)
+		text(p, "STRIKE THE SHRINE" if q.heat > 0.5 else "it is spent" if q.spent > 0 else "it is stirring" if q.t > 2.0 else "it sleeps", 12, Elements.color(q.elem, 2) if q.heat > 0.5 else Color("a89c8c"), 1)
 	if near == "camp": text(hp, key + ": skill tree", 12, Color("f5d27a"), 1)
 	if near == "shrine": text(hp, key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)", 12, Color("8df0ff"), 1)
 

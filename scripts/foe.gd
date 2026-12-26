@@ -35,7 +35,7 @@ var mid: Vector2: get = _mid
 func _mid() -> Vector2: return position + Vector2(0, -cfg.h * 0.5)
 
 func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
-	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
+	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
 	spr.modulate.a = 0; game.glow.burst(mid, e, 22, 120, 30, 3, 0.6); game.glow.ring(mid, 30, e, 0.4)
 
 func tick(dt: float) -> void:
@@ -72,14 +72,53 @@ func tick(dt: float) -> void:
 func _go(s: String) -> void: state = s; t = 0
 
 func _fall(dt: float) -> void:
+	if cfg.has("fly") and held <= 0 and state != "dead": _hover(dt); return
 	vel.y += 980 * dt; var y0 := position.y; var x1 := position.x + vel.x * dt; position.x = clampf(game.slide(position, vel.x * dt, 8), game.left + 12, game.right - 12); position.y += vel.y * dt; var was := ground; ground = false
 	if absf(position.x - x1) > 0.01 and was and state == "move": vel.y = -330 # a step too high to walk: hop
 	var f := game.floor_at(position.x, y0, false)
 	if vel.y >= 0 and (position.y >= f or was and f - y0 < 18): position.y = f; vel.y = 0; ground = true
 
+## Staying up: they sink and rise as they go, and keep their distance from the ground whatever it does.
+func _hover(dt: float) -> void:
+	ground = false
+	if not (state == "strike" and act == "dive"):
+		var want = float(game.world.ground(position.x)) - cfg.fly + sin(t * 2.6 + float(get_instance_id() % 7)) * 9
+		if kind == "moth" and game.hero.aloft: want = clampf(game.hero.position.y - 6, want - 90, want + 40) # it comes up after you
+		vel.y = move_toward(vel.y, clampf((want - position.y) * 3, -150, 150), dt * 520)
+	position.x = clampf(position.x + vel.x * dt, game.left + 12, game.right - 12); position.y = minf(position.y + vel.y * dt, game.world.ground(position.x) - 2)
+
+## The front of a shell takes nearly everything. Not from behind, not from above, and not a reaction.
+func blocks(from: Vector2) -> bool: return cfg.has("guard") and held <= 0 and state not in ["dead", "hurt"] and signf(from.x - position.x) == spr.face and from.y > position.y - 58
+
+func _move_new(dt: float, d: float, may: bool) -> void:
+	var a := absf(d)
+	match kind:
+		"moth":
+			if goal_t <= 0: goal_t = randf_range(0.5, 1.0); goal = randf_range(70, 150) * (1 if randf() < 0.5 else -1)
+			vel.x = move_toward(vel.x, clampf((game.hero.position.x + goal - position.x) * 3, -cfg.speed, cfg.speed), dt * 420); spr.play("run", 0.42, true, false)
+			if may and a < cfg.reach: _attack(a)
+		"drifter":
+			vel.x = move_toward(vel.x, clampf(d * 1.4, -cfg.speed, cfg.speed), dt * 130); spr.play("run", 1.3, true, false)
+			if may and a < cfg.reach: _attack(a)
+		"toad":
+			if ground:
+				vel.x = move_toward(vel.x, 0, dt * 900); spr.play("idle", 1.0, true, false)
+				if may and a < cfg.reach: _attack(a)
+				elif goal_t <= 0: goal_t = randf_range(0.7, 1.3); vel = Vector2(signf(d) * cfg.speed * (1.7 if a > 110 else -1.2), -190); ground = false
+			else: spr.play("run", 0.6, true, false)
+		"shell":
+			vel.x = move_toward(vel.x, signf(d) * cfg.speed if a > cfg.reach * 0.6 else 0.0, dt * 300)
+			if absf(vel.x) > 6: spr.play("run", 0.8, true, false)
+			else: spr.play("idle", 1.2, true, false)
+			if may and a < cfg.reach: _attack(a)
+
 func _move(dt: float, d: float) -> void:
 	var a := absf(d); var h := game.hero; spr.face = 1 if d > 0 else -1; var near: float = cfg.reach * 0.8
 	var may: bool = rest <= 0 and game.may_attack(self) and h.state != "down"
+	if kind in ["moth", "drifter", "toad", "shell"]:
+		if kind == "shell" and goal_t > 0 and signf(d) != spr.face: spr.face = -spr.face # slow to turn: that is your chance
+		elif kind == "shell": goal_t = 0.75
+		_move_new(dt, d, may); return
 	if may and a < cfg.reach and ground and (absf(h.position.y - position.y) < 60 or kind == "spitter" or cfg.has("boss")): return _attack(a)
 	# somewhere new to be: closer when it may attack, circling just out of reach when it may not
 	if goal_t <= 0: goal_t = randf_range(0.5, 1.1); goal = (near if may and kind != "spitter" else randf_range(130, 200) if kind == "spitter" else randf_range(near + 24, near + 90)) * (-signf(d) if randf() < 0.88 or cfg.has("heavy") else signf(d))
@@ -94,6 +133,10 @@ func _attack(a: float) -> void:
 	match kind:
 		"imp": _go("wind"); spr.play("windup", cfg.wind)
 		"spitter": act = "spit"; _go("strike"); spr.play("spit", 0.95)
+		"moth": act = "dive"; _go("strike"); spr.play("dive", 1.0); vel = Vector2(-spr.face * 60, -70)
+		"drifter": act = "drop"; _go("strike"); spr.play("spit", 1.1)
+		"toad": act = "hop"; _go("strike"); spr.play("leap", 1.0)
+		"shell": act = "bash"; _go("strike"); spr.play("bash", 0.95)
 		"brute": act = "smash"; _go("strike"); spr.play("smash", 1.15)
 		"warden":
 			var opts := ["swipeR", "smash", "orbs"] if a < 96 else ["orbs", "leap", "smash"]
@@ -104,6 +147,7 @@ func _attack(a: float) -> void:
 ## Attacks land on the picture: `at` is how far through the move the blow comes.
 func _strike(_dt: float) -> void:
 	var f := spr.face; var g := game.glow; var h := game.hero; var k := spr.t; var dmg: float = cfg.dmg * (1 + (level - 1) * 0.085)
+	if kind in ["moth", "drifter", "toad", "shell"]: _strike_new(k, dmg); return
 	if kind == "imp": vel.x = move_toward(vel.x, 0, 8)
 	elif act != "leap" or ground and k > 0.5: vel.x = move_toward(vel.x, 0, 14)
 	var at: float = {"spit": 0.7, "smash": 0.6, "swipeR": 0.42, "orbs": 0.42, "rain": 0.42, "leap": 0.6}.get(act, 0.25) if kind != "imp" else 0.25
@@ -123,6 +167,35 @@ func _strike(_dt: float) -> void:
 			"leap": game.shake(11); game.sfx.hit("slam"); g.ring(position, 120, elem, 0.5, 0.25); game.wave(position, elem, dmg * 0.8)
 		if act == "smash" and kind != "imp": var R2 := 108 if kind == "warden" else 64; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 60, R2 + 14, 66), dmg * 1.2); if kind == "warden" and phase > 0: game.wave(position, elem, dmg * 0.7)
 	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12); _go("move")
+
+func _strike_new(k: float, dmg: float) -> void:
+	var f := spr.face; var g := game.glow; var h := game.hero
+	match act:
+		"dive": # hangs back a moment, then straight at you, and up again
+			if k < 0.34: vel = vel.move_toward(Vector2(-f * 40, -50), 12)
+			elif not hit: hit = true; vel = (h.mid - mid).normalized() * 350; spr.face = 1 if vel.x > 0 else -1; game.sfx.hit("whoosh", -4, 1.5)
+			elif k < 0.8:
+				if randf() < 0.5: g.jet(mid, -vel.normalized(), elem, 1, 80, 0.4)
+				if act != "" and mid.distance_to(h.mid) < 24: _bite(Rect2(position.x - 16, position.y - 30, 32, 36), dmg)
+				if position.y > game.world.ground(position.x) - 8: vel.y = -120
+			else: vel = vel.move_toward(Vector2(f * 60, -150), 24)
+		"drop":
+			vel.x = move_toward(vel.x, 0, 4)
+			if not hit and k > 0.66:
+				hit = true; game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "fire", -7)
+				for i in 3: game.shoot({"p": mid + Vector2((i - 1) * 8, 12), "v": Vector2((i - 1) * 46 + clampf(h.position.x - position.x, -40, 40), 40), "g": 330.0 if elem != "grass" else 120.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0})
+		"hop":
+			if k < 0.3: vel.x = move_toward(vel.x, 0, 20)
+			elif not hit: hit = true; ground = false; vel = Vector2(clampf((h.position.x - position.x) * 1.35, -300, 300), -400); game.sfx.hit("whoosh", -3, 0.8)
+			elif ground and k > 0.42 and act != "": act = ""; vel.x = 0; game.shake(4); game.sfx.hit("slam", -6); g.ring(position, 46, elem, 0.35, 0.25); g.burst(position, elem, 14, 140, 60); _bite(Rect2(position.x - 36, position.y - 32, 72, 38), dmg)
+		"bash":
+			if k > 0.48 and k < 0.8: vel.x = f * 330 * (1 - (k - 0.48) * 1.6); if not hit: _bash(dmg)
+			else: vel.x = move_toward(vel.x, 0, 26)
+	if spr.done and (ground or cfg.has("fly") or kind == "shell"): rest = randf_range(cfg.rest[0], cfg.rest[1]); _go("move")
+
+func _bash(dmg: float) -> void:
+	var box := Rect2(position.x + (0 if spr.face > 0 else -28), position.y - 34, 28, 36)
+	if box.has_point(game.hero.mid) or box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - game.hero.kit.tall, 18, game.hero.kit.tall)): hit = true; _bite(box, dmg); game.sfx.hit("punch", -4, 0.7)
 
 func _bite(box: Rect2, dmg: float) -> void:
 	if box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - game.hero.kit.tall, 18, game.hero.kit.tall)): game.hero.hurt(dmg, position.x, elem)

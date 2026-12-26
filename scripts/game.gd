@@ -27,6 +27,11 @@ var rollers := []
 var todo := []
 var mods: Dictionary = Trees.NONE.duplicate()
 var cam := Vector2.ZERO
+var kick := Vector2.ZERO ## a heavy blow shoves the camera a little
+var run_n := 0           ## blows landed without a pause
+var run_t := 0.0
+var struck: Array[Foe] = []
+var boon := ""           ## the element of a waking shrine you stand by
 var ahead := 0.0         ## how far the camera looks in front of you
 var fine := 1.0          ## screen pixels to one of ours: things glide by the finer of the two
 var quake := 0.0
@@ -163,9 +168,9 @@ func _camera(dt: float, snap := false) -> void:
 	else:
 		var g := 0.0; for i in 5: g += world.ground(hero.position.x + (i - 2) * 90) / 5.0
 		ahead = lerpf(ahead, hero.spr.face * 30 + hero.vel.x * 0.27, 1 - exp(-3.2 * dt)) if not snap else hero.spr.face * 30.0
-		to = Vector2(clampf(hero.position.x - 320 + ahead, left, right - 640), minf(g - 300, hero.position.y - 118)); to.y = maxf(to.y, hero.position.y - 312)
+		to = Vector2(clampf(hero.position.x - 320 + ahead, left, right - 640), minf(g - 300, hero.position.y - (170 if hero.aloft else 118))); to.y = maxf(to.y, hero.position.y - 312)
 		cam = to if snap else Vector2(lerpf(cam.x + hero.vel.x * dt * 0.9 * float(mode == "play"), to.x, 1 - exp(-6.0 * dt)), lerpf(cam.y, to.y, 1 - exp(-(3.6 + maxf(0, hero.vel.y) * 0.016) * dt)))
-	quake = maxf(0, quake - dt * (14 + quake * 5)); var q: float = quake * Save.options.shake; var c := (cam + Vector2(randf_range(-q, q), randf_range(-q, q) * 0.7)); c = (c * fine).round() / fine; stage.position = -c; world.show_near(c.x)
+	quake = maxf(0, quake - dt * (14 + quake * 5)); var q: float = quake * Save.options.shake; var c := (cam + Vector2(randf_range(-q, q), randf_range(-q, q) * 0.7) + kick); kick = kick.lerp(Vector2.ZERO, 1 - exp(-16 * dt)); c = (c * fine).round() / fine; stage.position = -c; world.show_near(c.x)
 	if snap: for i in 4: world.show_near(c.x)
 	# the skies of the lands you are near, one fading into the next over a border
 	var x := c.x + 320; var want := {}
@@ -179,15 +184,19 @@ func _camera(dt: float, snap := false) -> void:
 		if not want.has(g.land): continue
 		if not skies.has(g.land): _sky(g.land)
 		var a: float = want[g.land]; tint_ += g.tint * a; sum += a
-		for l in skies[g.land]: l[0].modulate.a = a; l[0].region_rect.position.x = roundf((c.x * l[1] + clock * l[3] + lean.x * 30 * l[1]) * fine) / fine; l[0].position.y = l[2] - roundf(clampf(c.y, -160, 90) * l[1] * 0.3 * fine) / fine
+		for l in skies[g.land]: l[0].modulate.a = a; l[0].region_rect.position.x = roundf((c.x * l[1] + clock * l[3] + lean.x * 30 * l[1]) * fine) / fine; if l[0].has_meta("up"): l[0].get_meta("up").region_rect.position.x = l[0].region_rect.position.x
+		for l in skies[g.land]: l[0].position.y = l[2] - roundf((c.y * l[4] if c.y < 0 else c.y * l[1] * 0.3) * fine) / fine
 	var night := smoothstep(0.0, 1.0, clampf(cos(day * TAU) * 1.6 - 0.3, 0, 1)); sun.color = (tint_ / maxf(sum, 0.01)).lerp((tint_ / maxf(sum, 0.01)) * Color(0.58, 0.64, 0.92), night * 0.8); sun.color.a = 1
 
 func _sky(land: String) -> void:
 	var L := []
-	for l in [["sky", 0.03, 0, 1.2], ["far", 0.16, -14, 0.0], ["mid", 0.36, -8, 0.0], ["near", 0.62, -4, 0.0], ["fore", 1.4, 296, 0.0]]:
+	for l in [["sky", 0.03, 0, 1.2, 0.0], ["far", 0.16, -14, 0.0, 0.5], ["mid", 0.36, -8, 0.0, 0.72], ["near", 0.62, -4, 0.0, 0.95], ["fore", 1.4, 296, 0.0, 1.2]]:
 		var s := Sprite2D.new(); s.texture = load("res://assets/scenery/%s_%s.png" % [land, l[0]]); s.centered = false; s.region_enabled = true; s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; s.region_rect = Rect2(0, 0, 640, s.texture.get_height()); s.position.y = l[2]; (front if l[0] == "fore" else back).add_child(s)
 		if l[0] == "near": var r := ColorRect.new(); r.color = {"gloam": Color("1a2526"), "hollow": Color("0f2036"), "cinder": Color("3a1c1c"), "spire": Color("1c1530")}[land]; r.position = Vector2(0, 328); r.size = Vector2(640, 200); r.show_behind_parent = true; s.add_child(r)
-		L.append([s, l[1], l[2], l[3]])
+		if l[0] in ["far", "mid", "near"]: # more of it above, for when you fly: the same wood, mirrored, or solid rock
+			if land == "hollow": var r2 := ColorRect.new(); r2.color = {"far": Color("16314e"), "mid": Color("0f1d38"), "near": Color("090f20")}[l[0]]; r2.position = Vector2(0, -240); r2.size = Vector2(640, 242); s.add_child(r2)
+			else: var up := Sprite2D.new(); up.texture = s.texture; up.centered = false; up.region_enabled = true; up.flip_v = true; up.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; up.region_rect = Rect2(0, 0, 640, 240); up.position.y = -240; s.add_child(up); s.set_meta("up", up)
+		L.append([s, l[1], l[2], l[3], l[4]])
 	skies[land] = L
 
 # ------------------------------------------------------------------ time
@@ -214,10 +223,12 @@ func _process(real: float) -> void:
 	elif mode == "dead" and veil >= 0.99: _wake()
 	elif mode == "won" and clock > hud.end_at + 2.0 and (input.get("ok", false) or bot): mode = "play"
 	freeze -= real; var dt := real * slow * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); day = fmod(day + dt / 480.0, 1.0); Save.run.time += dt
+	run_t -= dt; if run_t <= 0: run_n = 0
 	for q in todo.duplicate(): q[0] -= dt; if q[0] <= 0: todo.erase(q); q[1].call()
 	hero.tick(dt)
 	for f in foes.duplicate(): f.tick(dt); if f.state == "dead" and f.dead_t > 1.1: foes.erase(f); f.queue_free()
 	_shots(dt); _patches(dt); _rollers(dt); lit.tick(dt); glow.tick(dt); _camera(real); _lights(real); _drift(real)
+	_altars(dt)
 	if mode == "play": _roam(dt)
 	_done()
 
@@ -233,7 +244,7 @@ func _done() -> void:
 	if opts.has("glide") and mode == "play" and hero.sprint: _glide()
 	else: glide_at = Vector2.INF
 	for k in PRESSES: input[k] = false
-func _arrive() -> void: mode = "play"; hud.enter("play"); here = {}; hud.note("Hold the dash, or tap a direction twice, to ride your element"); sfx.hit("ready")
+func _arrive() -> void: mode = "play"; hud.enter("play"); here = {}; hud.note("Hold the dash to ride your element. Jump, and it carries you into the air"); sfx.hit("ready")
 
 func _read() -> void:
 	if bot: return
@@ -302,7 +313,15 @@ func _roam(dt: float) -> void:
 	var side := 1.0 if randf() < (0.75 if hero.spr.face > 0 else 0.25) else -1.0; var at := x + side * randf_range(390, 560)
 	if at < World.X0 + 60 or at > World.THRONE - 500 or world.near_camp(at, 260) != 99999 or absf(at - World.SHRINE) < 460: return
 	var e: String = world.region(at).elem; if e == "" or randf() < 0.3: e = Elements.BASE.pick_random()
-	var foes_here := foes.filter(func(f): return f.kind == "brute" and f.state != "dead").size(); var r := randf(); spawn("brute" if r < 0.07 + level * 0.012 and foes_here < 2 and level > 1 else "spitter" if r < 0.36 else "imp", e, at, maxi(1, world.foe_level(at) + randi_range(-1, 1)))
+	var foes_here := foes.filter(func(f): return f.kind == "brute" and f.state != "dead").size(); var r := randf(); spawn("brute" if r < 0.07 + level * 0.012 and foes_here < 2 and level > 1 else _who(level), e, at, maxi(1, world.foe_level(at) + randi_range(-1, 1)))
+
+## Who turns up, by how far out you are: imps and moths at home, everything by the Hollow.
+func _who(level: int) -> String:
+	var L := {"imp": 5.0, "moth": 3.0, "spitter": 2.5, "toad": 0.0 if level < 2 else 2.5, "drifter": 0.0 if level < 3 else 2.2, "shell": 0.0 if level < 3 else 2.0}; var sum := 0.0
+	for k in L: sum += L[k]
+	var q := randf() * sum
+	for k in L: q -= L[k]; if q <= 0: return k
+	return "imp"
 
 func spawn(kind: String, e: String, x: float, level: int) -> Foe:
 	var f := Foe.new(); stage.add_child(f); f.setup(self, kind, e, x, level); foes.append(f); return f
@@ -328,19 +347,81 @@ func _won() -> void: boss = null; Save.run.won = true; left = World.X0; right = 
 
 # ------------------------------------------------------------------ blows
 func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x: float, extra := "") -> void:
-	var n := 0
+	var n := 0; struck = []; var from_y := hero.mid.y
 	for f in foes.duplicate():
 		if f.nap or f.state in ["dead", "in"] or not box.intersects(Rect2(f.position.x - f.cfg.h * 0.26, f.position.y - f.cfg.h, f.cfg.h * 0.52, f.cfg.h)): continue
-		n += 1; hurt(f, dmg, e, push, heavy, from_x)
+		n += 1
+		if f.blocks(Vector2(from_x, from_y)): # it rings off the shell, unless the blow is a heavy one
+			glow.impact(f.mid + Vector2(f.spr.face * 16, 0), Color("c8c4d0"), -1.0 * f.spr.face, false); glow.number(f.mid + Vector2(0, -24), "BLOCKED", Color("b8b4c4"), 12); sfx.hit("gate", -6, 1.7); f.vel.x += signf(f.position.x - from_x) * push * 0.5; scratch(f, dmg / might() * (0.5 if heavy else 0.1), e)
+			if heavy and f.state != "dead": f.hold(0.9)
+			continue
+		struck.append(f); glow.impact(f.mid, e, signf(f.position.x - from_x), heavy); hurt(f, dmg, e, push, heavy, from_x)
 		if extra == "hold" and f.state != "dead": f.hold(1.8)
-	if n: stop(0.075 if heavy else 0.04); shake(6 if heavy else 2.5); sfx.hit("punch" if heavy else "foehit", 0 if heavy else -3)
+	_strike_altars(box, e)
+	if n:
+		run_n += n; run_t = 2.2; if hero.aloft: hero.fuel = minf(1, hero.fuel + 0.07)
+		kick += Vector2(signf(hero.position.x - from_x) if absf(hero.position.x - from_x) > 1 else hero.spr.face, 0) * (5.0 if heavy else 1.6)
+		stop(0.075 if heavy else 0.04); shake(6 if heavy else 2.5); sfx.hit("punch" if heavy else "foehit", 0 if heavy else -3)
 	for p in patches.duplicate(): if box.has_point(p.p + Vector2(0, -4)): _touch(p, e)
 	for p in world.wild: if p.t > 0 and box.has_point(p.p + Vector2(0, -4)): _touch(p, e)
+
+## Send whoever was just struck up into the air.
+func launch(v: float) -> void:
+	for f in struck: if is_instance_valid(f) and f.state != "dead" and not f.cfg.has("heavy"): f.vel.y = -v; f.ground = false; if v > 200: f._go("hurt"); f.spr.play("hurt", 0.5)
+
+# ------------------------------------------------------------------ the waking shrines
+const WAKES := 7.0   ## seconds from one waking to the next: it sleeps, stirs, then works for four
+## While it works it marks whatever is near, hurts it a little, and lends you its strength.
+func _altars(dt: float) -> void:
+	boon = ""
+	for a in world.altars:
+		if absf(a.x - hero.position.x) > 620: continue
+		if a.braid and trial < 0 and not Save.run.stone: a.heat = 0.0; continue
+		a.spent = maxf(0, a.spent - dt); a.t += dt
+		if a.t >= WAKES: a.t = 0.0; if a.braid: a.elem = Elements.BASE[(Elements.BASE.find(a.elem) + 1) % 3]
+		var on: bool = a.t > 3.0 and a.spent <= 0; var was: float = a.heat; a.heat = move_toward(a.heat, 1.0 if on else 0.35 if a.t > 2.0 and a.spent <= 0 else 0.0, dt * 2.5); var g: float = world.ground(a.x); var core := Vector2(a.x, g - 48)
+		if was < 0.5 and a.heat >= 0.5: glow.ring(core, 60, a.elem, 0.5); lens.wave(core, 130, 3, 0.6); sfx.hit({"fire": "fire", "water": "splash", "grass": "bloom", "storm": "thunder"}[a.elem], -8, 0.8)
+		if a.heat < 0.5: continue
+		var near := absf(a.x - hero.position.x) < 170
+		if near: boon = a.elem
+		_work(a, core, g, dt)
+
+func _work(a: Dictionary, core: Vector2, g: float, dt: float) -> void:
+	var beat := int(clock * 3.0) != int((clock - dt) * 3.0); var x: float = a.x + randf_range(-150, 150); var y := float(world.ground(x)); var near := foes.filter(func(f): return not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - a.x) < 170)
+	match a.elem:
+		"fire": # flames break out of the ground all round it
+			if beat: glow.pillar(Vector2(x, y), "fire", 0.4, 9); glow.jet(Vector2(x, y), Vector2(0, -1), "fire", 16, 260, 0.3, -30); heat.append([Vector2(x, y - 30), 0.6]); _touch_near(near, Vector2(x, y), 26, 7.0, "fire")
+			if randf() < dt * 40: glow.jet(core, Vector2(0, -1), "fire", 2, 170, 0.4, -50)
+		"water": # its own rain, and spouts
+			for i in 3: glow.bits.append([a.x + randf_range(-160, 160), g - 210 + randf_range(-20, 20), -26.0, 430.0, 0.6, 0.6, 2.0, "water", 60.0, 0.0])
+			if beat: glow.jet(Vector2(x, y), Vector2(0, -1), "water", 14, 290, 0.16, 420); _touch_near(near, Vector2(x, y), 26, 4.0, "water"); for f in near: if f.mark == "": f.mark = "wet"; f.mark_t = 4.0
+		"grass": # pods burst, brambles run out
+			if beat: glow.spikes(Vector2(x, y), "grass", randf_range(20, 42), 0.8, 7); glow.burst(Vector2(x, y - 14), "grass", 10, 90, 40, 3, 1.1, 20); _touch_near(near, Vector2(x, y), 28, 5.0, "grass")
+			if randf() < dt * 20: glow.burst(core, "grass", 1, 60, 10, 3, 1.4, 10)
+		"storm": # it looks for something to strike
+			if beat:
+				var p := Vector2(x, y); if near.size() and randf() < 0.7: p = near.pick_random().position
+				glow.bolt(core + Vector2(0, -16), p); glow.burst(p, "storm", 10, 130); sfx.hit("thunder", -12, 1.4); _touch_near(near, p, 30, 11.0, "storm")
+
+func _touch_near(near: Array, p: Vector2, r: float, dmg: float, e: String) -> void:
+	for f in near: if absf(f.position.x - p.x) < r and f.state != "dead": hurt(f, dmg * might(), e, 20, false, p.x)
+
+## Strike a waking shrine and what it is doing meets what you are: one great reaction, and it sleeps.
+func _strike_altars(box: Rect2, e: String) -> void:
+	for a in world.altars:
+		if a.heat < 0.5 or a.spent > 0 or absf(a.x - hero.position.x) > 200: continue
+		var core := Vector2(a.x, world.ground(a.x) - 40.0); if not box.grow(8).has_point(core) and not box.intersects(Rect2(core - Vector2(18, 24), Vector2(36, 60))): continue
+		a.spent = 8.0; a.t = 0.0; var fam: String = Elements.FAMILY.get(e, e); var r := Elements.shrine(a.elem, e); shake(14); stop(0.12); lens.shock(3); lens.wave(core, 330, 10, 0.8); flash(0.3, Elements.color(a.elem, 2)); hud.shout({"fire": "THE FIRE ANSWERS", "water": "THE WATER ANSWERS", "grass": "THE GREEN ANSWERS", "storm": "THE STORM ANSWERS"}[a.elem], a.elem)
+		for i in range(-3, 4): later(absi(i) * 0.06, func(): var x: float = a.x + i * 62; var y := float(world.ground(x)); glow.pillar(Vector2(x, y), a.elem if i % 2 else e, 0.5, 14); glow.burst(Vector2(x, y), e, 12, 200, 80))
+		if r != "": react(r, core, 46 * might(), null, 2.6)
+		else: # the same element: it simply doubles
+			for f in foes.duplicate(): if not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - a.x) < 250: hurt(f, 62 * might(), e, 240, true, a.x, true)
+		var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + 10); _fill(18); hero.fuel = 1.0; if fam == "": pass
 
 ## One blow on one foe: the triangle, then whatever its mark makes of this element.
 func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float, chained := false) -> void:
 	if f.state == "dead": return
-	var m := Elements.matchup(e, f.elem); var d := dmg * m * randf_range(0.92, 1.08); if f.frozen: d *= 1.3
+	var m := Elements.matchup(e, f.elem); var d := dmg * m * randf_range(0.92, 1.08) * (1.35 if boon != "" and not chained else 1.0); if f.frozen: d *= 1.3
 	var r := Elements.reaction(f.mark, e) if not chained and f.calm <= 0 else ""; var c := Elements.color(e, 2)
 	if Save.options.numbers: glow.number(f.mid + Vector2(0, -f.cfg.h * 0.5), str(int(ceil(d))) + ("!" if m > 1 else ""), c if m >= 1 else Color("8f8c98"), 16 if m > 1 or heavy else 12)
 	glow.burst(f.mid, e, 9 if not heavy else 18, 150 if not heavy else 230, 20, 3, 0.4)
@@ -352,8 +433,8 @@ func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float
 func _fill(v: float) -> void: if hero.form <= 0 and mods.can_form > 0: var was := hero.surge; hero.surge = minf(100, was + v * (1 + mods.surge)); if was < 100 and hero.surge >= 100: sfx.hit("ready")
 
 ## Two elements meet at p. `on` is the foe it happened to, if any.
-func react(r: String, p: Vector2, dmg: float, on: Foe = null) -> void:
-	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide); var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit({"chain": "thunder", "harvest": "crystal"}.get(r, r), 1); lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire"]: heat.append([p + Vector2(0, -20), 1.4])
+func react(r: String, p: Vector2, dmg: float, on: Foe = null, wide := 1.0) -> void:
+	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide) * wide; var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit({"chain": "thunder", "harvest": "crystal"}.get(r, r), 1); lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire"]: heat.append([p + Vector2(0, -20), 1.4])
 	shake(7); stop(0.09)
 	glow.number(p + Vector2(0, -34), R.title, R.color, 16); glow.ring(p, rad, R.color, 0.5); _fill(6); tip("react")
 	if R.has("heal"): var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + R.heal); glow.number(hero.mid + Vector2(0, -20), "+%d" % int(R.heal), Color("b9e08a"), 12)
@@ -467,6 +548,17 @@ func _shot() -> void:
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%03d.png" % [opts.shots, shot_n]); shot_n += 1
 	if shot_n >= int(opts.get("max", "20")): get_tree().quit()
 
+## Up, along, striking all the way, about, hang there, and down: each hero's flight.
+func _flight() -> void:
+	for k in ["hold_jump", "hold_dash", "down"]: input[k] = false
+	input.x = 0.0
+	if mode != "play": return
+	if tour_t == 0: for i in 3: var f := spawn(["moth", "drifter", "moth"][i], Elements.BASE[i], hero.position.x + 150 + i * 70, 4); f.rest = 99
+	var t0 := tour_t; tour_t += get_process_delta_time(); var t := tour_t; var at := func(x: float) -> bool: return t0 < x and t >= x
+	input.x = 0.0 if t < 0.4 or t > 6.0 and t < 7.6 or t > 9.4 else 1.0 if t < 3.6 or t > 7.6 else -1.0
+	input.hold_dash = t > 0.5 and t < 8.8; input.dash = at.call(0.5); input.jump = at.call(0.95); input.hold_jump = t > 0.95 and t < 2.0 or t > 4.0 and t < 4.6 or t > 9.0
+	input.attack = t > 1.7 and t < 3.4 and fmod(t, 0.16) < 0.02 or t > 6.2 and t < 7.4 and fmod(t, 0.16) < 0.02 or at.call(8.4); input.down = t > 8.3 and t < 8.6
+
 ## Stands a while, then every ability in turn, and then as the giant.
 func _recital() -> void:
 	input.hold_jump = false; input.hold_dash = false; input.x = 0.0
@@ -493,6 +585,7 @@ func _bot(dt: float) -> void:
 	input.x = 0.0; input.hold_jump = true; input.hold_dash = opts.has("rush") or absf(hero.vel.x) > 100 and fmod(clock, 7.0) < 5.0; bot_t -= dt
 	if opts.has("show"): _tour(); return
 	if opts.has("cast"): _recital(); return
+	if opts.has("air"): _flight(); return
 	if mode == "paused" and hud.page == "gift": input.ok = hud.gift.t > 0.5; return
 	if mode != "play" or hero.state in ["down", "change"]: return
 	var lv: int = Save.run.level; var e: String = hero.kit.elem
@@ -515,7 +608,9 @@ func _bot(dt: float) -> void:
 		elif signf(d) != hero.spr.face: input.x = signf(d)
 		else: input.attack = randf() < 0.3
 		if input.x != 0 and slide(hero.position, input.x * 12, 7) == hero.position.x and hero.ground or f.position.y < hero.position.y - 50 and randf() < dt * 2: input.jump = true
+		if f.mid.y < hero.mid.y - 34: input.hold_dash = true; if hero.ground and randf() < dt * 5: input.jump = true
+		input.hold_jump = f.mid.y < hero.mid.y - 14
 		if hero.surge >= 100: input.form = true
-		if absf(d) < 110 and randf() < dt * 0.8: input.skill = true
+		if absf(d) < 110 and hero.ground and randf() < dt * 0.8: input.skill = true
 		if live.any(func(q): return q.state in ["wind", "strike"] and absf(q.position.x - hero.position.x) < 90) and randf() < dt * 3.0: input.dash = true; input.x = -signf(d)
 		if bot_t <= 0 and hero.team.size() > 1: bot_t = 1.6; input.next = true

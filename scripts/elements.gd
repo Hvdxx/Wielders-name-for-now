@@ -56,4 +56,9 @@ static func matchup(att: String, def: String) -> float:
 static func reaction(mark: String, element: String) -> String:
 	return REACTIONS.get(mark + "+" + element, "")
 
+## What a waking shrine and your blow make of each other. "" when they are the same.
+static func shrine(at: String, element: String) -> String:
+	if at == "storm": return {"fire": "chain", "water": "chain", "grass": "wildfire", "cold": "freeze", "diamond": "harvest"}.get(element, "")
+	return reaction(MARK[at], element)
+
 static func color(element: String, i := 1) -> Color: return COLORS[element][i]

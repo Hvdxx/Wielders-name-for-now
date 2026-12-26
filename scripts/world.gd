@@ -16,6 +16,9 @@ const REGIONS := [
 ]
 const CAMPS := [0, -1330, -3000, 2040, 3600, 5120]  ## campfires: rest, wake here if you fall
 const SHRINE := -4560          ## where the Braided Stone is earned
+## Small shrines where an element is still at work: fight beside them, and strike them while they wake.
+const ALTARS := [[-4100, "water"], [-2150, "fire"], [-700, "water"], [960, "grass"], [2820, "fire"], [4380, "grass"], [5700, "storm"]]
+var altars := []               ## {x, elem, t, heat, spent, braid}
 const THRONE := 6420           ## the Warden
 var heights := PackedInt32Array()
 var ledges := []               ## [x, y, width, land]
@@ -44,10 +47,13 @@ func build() -> void:
 	while x < X1 - 500: # the land helps a lone hero: pools, brambles and embers mark whoever stands in them
 		var g := region(x); if g.elem != "" and not _flat(x) and absi(ground(x - 30) - ground(x + 30)) < 9: wild.append({"p": Vector2(x, ground(x)), "kind": {"water": "wet", "grass": "rooted", "fire": "burning"}[g.elem if r.randf() < 0.55 else Elements.BASE[r.randi_range(0, 2)]], "r": 34.0, "wild": true, "t": 9.0, "tick": 0.0})
 		x += r.randi_range(260, 460)
+	for a in ALTARS: altars.append({"x": float(a[0]), "elem": a[1], "t": randf() * 7, "heat": 0.0, "spent": 0.0, "braid": false}); for q in ["", "_glow"]: tex["altar_" + a[1] + q] = load("res://assets/scenery/altar_%s%s.png" % [a[1], q])
+	altars.append({"x": float(SHRINE), "elem": "fire", "t": 0.0, "heat": 0.0, "spent": 0.0, "braid": true})
 	for prop in ["camp", "flame"]: tex[prop] = load("res://assets/scenery/%s.png" % prop)
 	for g in REGIONS: for p in ["ground", "slab"]: tex[g.land + p] = load("res://assets/scenery/%s_%s.png" % [g.land, p])
 
 func _flat(x: float) -> bool:
+	for a in ALTARS: if absf(x - a[0]) < 130: return true
 	for c in CAMPS: if absf(x - c) < 210: return true
 	return absf(x - SHRINE) < 420 or x > THRONE - 480
 
@@ -80,11 +86,19 @@ class Flame extends Sprite2D:
 	func _ready() -> void: hframes = 12; offset = Vector2(0, -28); var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
 	func _process(dt: float) -> void: t += dt * 15; frame = int(t) % 12
 
+## The part of a shrine that shines, as brightly as it is awake.
+class Ember extends Sprite2D:
+	var a := {}
+	func _ready() -> void: var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
+	func _process(_dt: float) -> void: modulate = Color(1, 1, 1, 0.3 + 0.7 * a.heat) if a.spent <= 0 else Color(0.4, 0.4, 0.5, 0.5)
+
 class Chunk extends Node2D:
 	var world: World
 	var k := 0
 	func _ready() -> void: # the flames stand behind the kettle
 		for c in CAMPS: if c >= k * WIDE and c < k * WIDE + WIDE: var f := Flame.new(); f.position = Vector2(c, world.ground(c) - 2); f.texture = world.tex.flame; f.show_behind_parent = true; add_child(f)
+	func _enter_tree() -> void:
+		for a in world.altars: if not a.braid and a.x >= k * WIDE and a.x < k * WIDE + WIDE: var s := Ember.new(); s.a = a; s.texture = world.tex["altar_" + a.elem + "_glow"]; s.position = Vector2(a.x, world.ground(a.x) - 46); add_child(s)
 	func _draw() -> void: # drawn once, then kept
 		var x0 := k * WIDE; var x := x0
 		while x < x0 + WIDE:
@@ -97,6 +111,7 @@ class Chunk extends Node2D:
 		for l in world.ledges: if l[0] >= x0 and l[0] < x0 + WIDE: draw_texture(world.tex[l[3] + "slab"], Vector2(l[0] - 2, l[1] - 17))
 		for g in REGIONS: if g.from >= x0 and g.from < x0 + WIDE and g.from > X0: _post(Vector2(g.from, world.ground(g.from)))
 		for c in CAMPS: if c >= x0 and c < x0 + WIDE: draw_texture(world.tex.camp, Vector2(c - 64, world.ground(c) - 53))
+		for a in world.altars: if not a.braid and a.x >= x0 and a.x < x0 + WIDE: draw_texture(world.tex["altar_" + a.elem], Vector2(a.x - 60, world.ground(a.x) - 96))
 		if SHRINE >= x0 and SHRINE < x0 + WIDE: _shrine(Vector2(SHRINE, world.ground(SHRINE)))
 	func _r(p: Vector2, x: int, y: int, w: int, h: int, c: String) -> void: draw_rect(Rect2(p + Vector2(x, y), Vector2(w, h)), Color(c))
 	func _post(p: Vector2) -> void: _r(p, -2, -44, 4, 46, "3a2a22"); _r(p, -2, -44, 1, 46, "6a4e38"); _r(p, -17, -42, 34, 13, "4a3528"); _r(p, -17, -42, 34, 1, "8a6a4a"); _r(p, -17, -30, 34, 1, "2a1c18"); _r(p, -4, -39, 8, 6, "d8c8a0"); _r(p, -2, -37, 1, 2, "2a1c18"); _r(p, 1, -37, 1, 2, "2a1c18"); _r(p, -1, -34, 2, 1, "2a1c18")

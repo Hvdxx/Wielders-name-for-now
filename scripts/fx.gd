@@ -33,6 +33,10 @@ func number(p: Vector2, text: String, c: Color, size := 12) -> void:
 	for i in near.size() - 3: shapes.erase(near[i])
 	for i in 2: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
 	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.7 if size < 18 else 1.1})
+## Where a blow lands: a star that is gone almost before you see it.
+func impact(p: Vector2, elem, dir: float, big: bool) -> void:
+	shapes.append({"kind": "hit", "p": p + Vector2(randf_range(-4, 4), randf_range(-5, 5)), "elem": elem, "dir": dir, "r": 34.0 if big else 21.0, "a": randf() * TAU, "t": 0.0, "len": 0.17 if big else 0.13})
+	for i in 7 if big else 4: var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
 func bolt(a: Vector2, b: Vector2, elem := "storm", secs := 0.26) -> void:
@@ -50,6 +54,7 @@ func tick(dt: float) -> void:
 		if b[3] > 0 and b[8] > 0 and b[1] > game.world.ground(b[0]): b[1] = game.world.ground(b[0]); b[3] *= -0.35; b[2] *= 0.6
 		keep.append(b)
 	bits = keep
+	for s in shapes: if s.kind == "slash" and s.t < 0.4 and randf() < dt * 90: var a: float = lerpf(s.a0, s.a1, minf(1, s.t * 2.4)); var d := Vector2(cos(a), sin(a) * 0.82); bits.append([s.p.x + d.x * s.r, s.p.y + d.y * s.r, d.x * 90 - d.y * 60, d.y * 90 + d.x * 60, 0.35, 0.35, 3.0, s.elem, 60.0, 2.0]) # sparks thrown off the edge
 	for s in shapes: s.t += dt / s.len
 	shapes = shapes.filter(func(s): return s.t < 1.0); queue_redraw()
 
@@ -71,6 +76,12 @@ func _draw() -> void:
 			"spike":
 				var k: float = minf(1, s.t * 9) * (1.0 if s.t < 0.75 else (1 - s.t) * 4); var h: float = s.h * k; var tip: Vector2 = s.p + Vector2(s.s * h, -h); var w: float = s.w
 				if h > 1: _tri(s.p + Vector2(-w, 3), tip, s.p + Vector2(0, 3), Elements.color(s.elem, 2)); _tri(s.p + Vector2(0, 3), tip, s.p + Vector2(w, 3), Elements.color(s.elem, 1)); draw_line(s.p + Vector2(-w * 0.4, 2), tip, Elements.color(s.elem, 3), 1)
+			"hit":
+				var c3 := hue(s.elem, 1.0); var k: float = 1 - s.t
+				for i in 8: var a: float = s.a + TAU * i / 8 + (0.2 if i % 2 else 0.0); var L: float = s.r * (1.0 if i % 2 == 0 else 0.55) * (0.5 + s.t * 0.8); var d := Vector2(cos(a) * (1.5 if signf(cos(a)) == s.dir else 0.9), sin(a)); var o := d.orthogonal().normalized() * (4.0 * k); _tri(s.p - o, s.p + d * L, s.p + o, hue(s.elem, 0.7) if i % 2 else c3)
+				draw_circle(s.p, s.r * 0.3 * k, Color.WHITE)
+			"beam":
+				var k: float = 1 - s.t; for l in [[13.0, 0, 0.7], [8.0, 1, 0.9], [4.0, 2, 1.0], [2.0, 3, 1.0]]: draw_line(s.p, s.q, Color(Elements.color(s.elem, l[1]), l[2]), maxf(1, l[0] * k))
 			"pillar":
 				var w: float = s.w * (1.0 - pow(s.t, 2)) * minf(1, s.t * 8)
 				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:

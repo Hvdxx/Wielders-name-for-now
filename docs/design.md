@@ -65,3 +65,20 @@ Our own versions of effects film editors use (the kind OpenFX plugins provide), 
 - **Halo** (`scripts/halo.gd`): soft glow on every blow, shot and fire, a flare when a giant arrives, beams of light in each land.
 - **Aura** (`scripts/aura.gd`): what gathers round someone standing still. Fire at Ashka's feet and embers winding up; a ribbon of water circling Maren; flowers and leaves for Linden; frost, sparks and floating crystal for the giants.
 - **Campfires** (`tools/build_props.py`): a painted fire of 12 frames behind a hanging kettle, with felled trunks to sit on.
+
+## Flight
+Keep sprinting off the ground and the element carries you, and you can fight the whole time. Each hero's limits come from what holds them up (`_fly` in `scripts/hero.gd`).
+- **Ashka** thrusts in any direction and can hover. It burns heat: about five seconds, slower while striking, refilled by landing and by every hit.
+- **Maren** surfs a wave that stands on the ground. It lifts her while she keeps moving, up to 156 px, and breaks when she stops.
+- **Linden** is held by a root that grows from the earth. He can stay up there as long as he likes, but it is slower; let go and he drifts down under his hat (hold jump).
+- Turning in the air is a move of its own for each: a rolling tuck, a cutback with a fan of spray, a swing round the staff.
+- Down and attack in the air is a dive for everyone.
+
+## Strings
+Six blows on the ground, four in the air, different for each hero (`combo` and `air` in `scripts/kit.gd`). Some launch; blows struck in the air keep their target up. Blows lean a little toward whoever they are meant for.
+
+## Shrines at work
+Seven small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles, lightning. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
+
+## Who lives here
+Imp, spitter, brute, and now: **moth** (swoops), **drifter** (hangs overhead and drops its element), **toad** (leaps on you), **shell** (blocks the front: go round, go over, or hit it hard).

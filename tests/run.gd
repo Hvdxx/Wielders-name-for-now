@@ -30,11 +30,23 @@ func _more() -> void:
 		for c in k.combo: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " combo: " + c.move)
 		for c in Kit.TITAN.combo + [Kit.TITAN.skill]: ok(info[k.titan].moves.has(c.move), k.titan + " can " + c.move)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
+		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
+		for c in k.air: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " air string: " + c.move)
+		var seen := {}; for c in k.combo: seen[c.move] = 1
+		ok(k.combo.size() >= 6 and seen.size() >= 4, h + " has a long, varied string")
 		ok(k.lore.size() == 2, "has its lore: " + h)
 	for f in Kit.FOES: for e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
 	for l in World.REGIONS:
 		for p in ["sky", "far", "mid", "near", "ground", "slab", "fore"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
 		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name)
+	# shrines: any other element sets one off, its own only doubles; and flyers fly
+	for a in World.ALTARS:
+		for e in Elements.BASE + Elements.EVOLVED.values():
+			var r := Elements.shrine(a[1], e); ok(r == "" or Elements.REACTION.has(r), "shrine of %s and %s" % [a[1], e])
+		for e in Elements.BASE: ok((Elements.shrine(a[1], e) == "") == (a[1] == e), "shrine of %s answers %s" % [a[1], e])
+	ok(Kit.FOES.values().filter(func(f): return f.has("fly")).size() >= 2, "some foes fly")
+	var g := Foe.new(); g.cfg = Kit.FOES.shell; g.state = "move"; g.position = Vector2(0, 300); g.spr.face = 1
+	ok(g.blocks(Vector2(40, 280)) and not g.blocks(Vector2(-40, 280)) and not g.blocks(Vector2(40, 200)), "a shell blocks its front, not its back or its top"); g.held = 1; ok(not g.blocks(Vector2(40, 280)), "nor while it is stunned"); g.spr.free(); g.free()
 	# the skill trees
 	for e in Elements.BASE: for id in Trees.SHAPE: ok(Trees.WORDS[e].has(id), "%s names %s" % [e, id])
 	var L := []; var lv := 1; var steps := 0
@@ -52,6 +64,7 @@ func _more() -> void:
 	ok(w.region(0).lv == 1 and w.foe_level(100) == 1 and w.foe_level(1900) > 2 and w.foe_level(-1400) > 2, "home is safe, and further is harder both ways")
 	var worst := 0; for x in range(World.X0 + 16, World.X1 - 32, 16): worst = maxi(worst, absi(w.ground(x + 16) - w.ground(x)))
 	ok(worst <= 48, "no step a jump cannot clear: %d" % worst)
+	for a in World.ALTARS: ok(absi(w.ground(a[0] - 60) - w.ground(a[0] + 60)) == 0, "level ground at the shrine at %d" % a[0]); ok(World.CAMPS.all(func(c): return absf(c - a[0]) > 300), "no shrine crowds a fire")
 	for c in World.CAMPS: ok(absi(w.ground(c - 40) - w.ground(c + 40)) == 0, "level ground at the fire at %d" % c)
 	w.free()
 	ok(Lens.usable(true, 0) and not Lens.usable(false, 0) and not Lens.usable(true, 2.4), "lens effects switch off by choice or on a slow device")
