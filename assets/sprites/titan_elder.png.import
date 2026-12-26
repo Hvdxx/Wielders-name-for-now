@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyceapmcecghj"
-path="res://.godot/imported/titan_diamond_glow.png-ffdfe3c6d6a5c69fde75f23d11ea214a.ctex"
+uid="uid://biwqlnf7cgbtm"
+path="res://.godot/imported/titan_elder.png-7962bddfa4543f544d547683f1215645.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/titan_diamond_glow.png"
-dest_files=["res://.godot/imported/titan_diamond_glow.png-ffdfe3c6d6a5c69fde75f23d11ea214a.ctex"]
+source_file="res://assets/sprites/titan_elder.png"
+dest_files=["res://.godot/imported/titan_elder.png-7962bddfa4543f544d547683f1215645.ctex"]
 
 [params]
 

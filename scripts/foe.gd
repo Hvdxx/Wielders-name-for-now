@@ -17,8 +17,7 @@ var t := 0.0
 var rest := 0.6
 var mark := ""           ## what the last element left on it
 var mark_t := 0.0
-var held := 0.0          ## rooted, frozen or stunned for this long
-var frozen := false
+var held := 0.0          ## rooted or stunned for this long
 var calm := 0.0          ## no new reaction for a moment after one
 var act := ""
 var hit := false
@@ -54,10 +53,8 @@ func tick(dt: float) -> void:
 	if state == "dead":
 		dead_t += dt; spr.modulate.a = clampf(1.6 - dead_t * 1.6, 0, 1); _fall(dt); spr.tick(dt); return
 	if held > 0:
-		held -= dt; vel.x = move_toward(vel.x, 0, dt * 600); spr.tint = Color(Elements.color("cold", 2), 0.65) if frozen else Color(0, 0, 0, 0); _fall(dt)
-		if not frozen: spr.tick(dt)
-		else: spr.body.material.set_shader_parameter("tint", spr.tint); spr.flash = maxf(0, spr.flash - dt * 7); spr.body.material.set_shader_parameter("flash", spr.flash)
-		if held <= 0: frozen = false; spr.tint = Color(0, 0, 0, 0); _go("move"); rest = 0.4
+		held -= dt; vel.x = move_toward(vel.x, 0, dt * 600); _fall(dt); spr.tick(dt)
+		if held <= 0: spr.tint = Color(0, 0, 0, 0); _go("move"); rest = 0.4
 		return
 	match state:
 		"in": spr.modulate.a = minf(1, t * 3); if t > 0.5: _go("move")
@@ -203,9 +200,7 @@ func _bite(box: Rect2, dmg: float) -> void:
 func hold(secs: float) -> void:
 	if cfg.has("boss"): secs *= 0.3
 	held = maxf(held, secs * (1 + game.mods.hold)); if state in ["wind", "strike"]: act = ""
-	_go("move"); if not frozen: spr.play("stunned", 0.9, true)
-
-func freeze(secs: float) -> void: frozen = true; mark = "frozen"; mark_t = secs; hold(secs)
+	_go("move"); spr.play("stunned", 0.9, true)
 
 ## Take damage. Heavy blows and light foes flinch; big ones only shrug.
 func take(dmg: float, push: float, heavy: bool, from_x: float) -> void:
@@ -220,7 +215,7 @@ func take(dmg: float, push: float, heavy: bool, from_x: float) -> void:
 func _turn() -> void:
 	var p := 0 if hp > top * 0.68 else 1 if hp > top * 0.34 else 2
 	if p == phase: return
-	phase = p; elem = Elements.BASE[(Elements.BASE.find(elem) + 1) % 3]; mark = ""; held = 0; frozen = false; spr.tint = Color(0, 0, 0, 0); var f := spr.face; spr.setup("warden_" + elem); spr.face = f; act = "orbs"; hit = false; _go("strike"); spr.play("roar", 1.3); game.shake(12); game.sfx.hit("transform", -4, 1.4); game.flash(0.3, Elements.color(elem, 2)); game.glow.pillar(position, elem, 0.8, 50); game.title_text("THE WARDEN WEARS " + {"fire": "FIRE", "water": "WATER", "grass": "THE GREEN"}[elem], elem)
+	phase = p; elem = Elements.BASE[(Elements.BASE.find(elem) + 1) % 3]; mark = ""; held = 0; spr.tint = Color(0, 0, 0, 0); var f := spr.face; spr.setup("warden_" + elem); spr.face = f; act = "orbs"; hit = false; _go("strike"); spr.play("roar", 1.3); game.shake(12); game.sfx.hit("transform", -4, 1.4); game.flash(0.3, Elements.color(elem, 2)); game.glow.pillar(position, elem, 0.8, 50); game.title_text("THE WARDEN WEARS " + {"fire": "FIRE", "water": "WATER", "grass": "THE GREEN"}[elem], elem)
 
 func die(dir: float) -> void:
-	state = "dead"; held = 0; frozen = false; spr.tint = Color(0, 0, 0, 0); mark = ""; spr.play("fall", 0.55); vel = Vector2(dir * 130, -130); game.sfx.hit("foedie"); game.glow.burst(mid, elem, 30, 190, 40, 4, 0.8); game.glow.ring(mid, 34, elem, 0.4); game.slain(self)
+	state = "dead"; held = 0; spr.tint = Color(0, 0, 0, 0); mark = ""; spr.play("fall", 0.55); vel = Vector2(dir * 130, -130); game.sfx.hit("foedie"); game.glow.burst(mid, elem, 30, 190, 40, 4, 0.8); game.glow.ring(mid, 34, elem, 0.4); game.slain(self)

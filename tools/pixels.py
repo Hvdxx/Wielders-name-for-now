@@ -25,11 +25,11 @@ def tones(tone, ram, soft=.0001):
 
 class Canvas:
     """Everything is said in game pixels; it is painted FINE times finer."""
-    def __init__(self, w, h): self.w, self.h = w, h; H, W = h * FINE, w * FINE; self.c = np.zeros((H, W, 3)); self.a = np.zeros((H, W), bool); self.id = np.zeros((H, W), int); self.glow = np.zeros((H, W), bool); self.n = 0; self.grain = 0; self.thin = self.wide = self.reach = 1
+    def __init__(self, w, h): self.w, self.h = w, h; H, W = h * FINE, w * FINE; self.c = np.zeros((H, W, 3)); self.a = np.zeros((H, W), bool); self.id = np.zeros((H, W), int); self.glow = np.zeros((H, W), bool); self.n = 0; self.grain = 0; self.thin = self.wide = self.reach = 1; self.dim = self.fat = 1.0  # dim, fat: how far away the part being painted is
     def paint(self, mask, tone, ram, y0, x0, glow=False):
         """tone: 0..1 light per pixel, stepped into the ramp's colours."""
         self.n += 1; ys, xs = np.nonzero(mask); Y = ys + y0; X = xs + x0; ok = (Y >= 0) & (X >= 0) & (Y < self.a.shape[0]) & (X < self.a.shape[1]); ys, xs, Y, X = ys[ok], xs[ok], Y[ok], X[ok]
-        self.c[Y, X] = tones(tone[ys, xs], ram); self.a[Y, X] = True; self.id[Y, X] = self.n; self.glow[Y, X] = glow
+        self.c[Y, X] = tones(tone[ys, xs], ram) * (1 if glow else self.dim) + (0 if glow or self.dim >= 1 else (1 - self.dim) * np.array([26, 20, 44])); self.a[Y, X] = True; self.id[Y, X] = self.n; self.glow[Y, X] = glow
     def _grid(self, x0, y0, x1, y1): x0, y0, x1, y1 = (int(np.floor(v * FINE)) - 1 for v in (x0, y0, x1 + 1 / FINE * 3, y1 + 1 / FINE * 3)); yy, xx = np.mgrid[y0:y1, x0:x1]; return (xx + .5) / FINE, (yy + .5) / FINE, x0, y0
     def limb(self, a, b, ra, rb, ram, glow=False, light=(-.55, -.8), base=.52, bulge=0.0):
         """A tapering rounded limb from a to b, lit from the upper left. bulge: how much it swells on the way, like muscle."""
@@ -39,12 +39,13 @@ class Canvas:
         self.paint(m, np.full_like(q, .5) if glow else base + .46 * (ex * light[0] + ey * light[1]) / np.maximum(R, .8), ram, y0, x0, glow)
     def tube(self, pts, radii, ram, glow=False, base=.52, light=(-.55, -.8)):
         """One unbroken shape along a line of points, as thick at each as you say: limbs, hair, cloth, roots."""
-        P = np.array(pts, float); r = max(radii); x, y, x0, y0 = self._grid(P[:, 0].min() - r, P[:, 1].min() - r, P[:, 0].max() + r, P[:, 1].max() + r); best = np.full(x.shape, 9e9); ex = np.zeros(x.shape); ey = ex.copy(); R = np.ones(x.shape)
+        radii = [q * self.fat for q in radii]; P = np.array(pts, float); r = max(radii); x, y, x0, y0 = self._grid(P[:, 0].min() - r, P[:, 1].min() - r, P[:, 0].max() + r, P[:, 1].max() + r); best = np.full(x.shape, 9e9); ex = np.zeros(x.shape); ey = ex.copy(); R = np.ones(x.shape)
         for (a, b, ra, rb) in zip(P[:-1], P[1:], radii[:-1], radii[1:]):
             d = b - a; L = max(1e-6, d @ d); t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / L, 0, 1); q = ra + (rb - ra) * (t * t * (3 - 2 * t)); u, v = x - a[0] - d[0] * t, y - a[1] - d[1] * t; k = np.hypot(u, v) - q; n = k < best
             best = np.where(n, k, best); ex = np.where(n, u, ex); ey = np.where(n, v, ey); R = np.where(n, q, R)
         self.paint(best <= 0, np.full(x.shape, .5) if glow else base + .46 * (ex * light[0] + ey * light[1]) / np.maximum(R, .8), ram, y0, x0, glow)
     def ball(self, c, rx, ry, ram, glow=False, rot=0.0, base=.52):
+        rx, ry = rx * self.fat, ry * self.fat
         r = max(rx, ry); x, y, x0, y0 = self._grid(c[0] - r, c[1] - r, c[0] + r, c[1] + r); ca, sa = np.cos(rot), np.sin(rot)
         u, v = x - c[0], y - c[1]; p, q = (u * ca + v * sa) / rx, (-u * sa + v * ca) / ry; m = p * p + q * q <= 1
         self.paint(m, np.full_like(p, .5) if glow else base + .46 * (-.55 * u / rx - .8 * v / ry), ram, y0, x0, glow)
@@ -60,6 +61,11 @@ class Canvas:
         c = P.mean(0); s = np.maximum(P.max(0) - P.min(0), 1)
         self.paint(m, np.full(x.shape, .5) if glow else base + tilt[0] * (x - c[0]) / s[0] * 1.6 + tilt[1] * (y - c[1]) / s[1] * 1.6, ram, y0, x0, glow)
     def dot(self, x, y, col, r=.55): self.ball((np.floor(x) + .5, np.floor(y) + .5), r, r, np.array([col] * 2))
+    def loft(self, mids, half, ram, base=.54, round_=.34):
+        """A body seen from wherever it is turned: a spine of points, and how wide it looks at each. Shaded as something round."""
+        M = np.array(mids, float); H = np.array(half, float) * self.fat; r = H.max(); x, y, x0, y0 = self._grid(M[:, 0].min() - r, M[:, 1].min() - 1, M[:, 0].max() + r, M[:, 1].max() + 1); ax = M[-1] - M[0]; L = max(1e-6, np.hypot(*ax)); ax = ax / L; n = np.array([-ax[1], ax[0]]); n = n * (1 if n[0] >= 0 else -1)
+        s = ((M - M[0]) @ ax); s = np.maximum.accumulate(s + np.arange(len(s)) * 1e-4); q = (x - M[0, 0]) * ax[0] + (y - M[0, 1]) * ax[1]; e = (x - M[0, 0]) * n[0] + (y - M[0, 1]) * n[1]; mid = np.interp(q, s, (M - M[0]) @ n); k = np.clip((np.interp(q, s, np.arange(len(s)))), 0, len(s) - 1); i = np.clip(k.astype(int), 0, len(s) - 2); f = k - i; f = f * f * (3 - 2 * f); w = H[i] * (1 - f) + H[i + 1] * f; u = (e - mid) / np.maximum(w, .1); m = (np.abs(u) <= 1) & (q >= s[0]) & (q <= s[-1])
+        self.paint(m, base - round_ * u * .8 - .16 * (y - y.mean()) / max(4, np.ptp(M[:, 1])), ram, y0, x0)
     def cloud(self, balls, ram, base=.5):
         """Many round puffs as one mass: (x, y, r) each, lit together, so it reads as one cloud."""
         B = np.array(balls, float); r = B[:, 2].max(); x, y, x0, y0 = self._grid(B[:, 0].min() - r, B[:, 1].min() - r, B[:, 0].max() + r, B[:, 1].max() + r); best = np.full(x.shape, 9e9); n = np.zeros(x.shape)

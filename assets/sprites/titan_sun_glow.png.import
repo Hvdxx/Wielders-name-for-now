@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://06s4520ucd2u"
-path="res://.godot/imported/altar_storm.png-b2177e4138a20c71411c964e88cc76b3.ctex"
+uid="uid://cvx4gqgrpic4v"
+path="res://.godot/imported/titan_sun_glow.png-4e10ae0e853868c22c0376571eb2b12d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/scenery/altar_storm.png"
-dest_files=["res://.godot/imported/altar_storm.png-b2177e4138a20c71411c964e88cc76b3.ctex"]
+source_file="res://assets/sprites/titan_sun_glow.png"
+dest_files=["res://.godot/imported/titan_sun_glow.png-4e10ae0e853868c22c0376571eb2b12d.ctex"]
 
 [params]
 

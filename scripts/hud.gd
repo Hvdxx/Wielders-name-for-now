@@ -141,7 +141,7 @@ func dim(a: float) -> void: draw_rect(Rect2(0, 0, 640, 360), Color(0.025, 0.02, 
 
 ## The sign of an element, painted (tools/build_props.py). `z` 1, 2 or 3 is its size; `c` says how
 ## it feels: a bright colour shows it lit, a dim one dimmed, and a grey one as not yours yet.
-const ORDER_ := ["fire", "water", "grass", "cold", "storm", "diamond"]
+const ORDER_ := ["fire", "water", "grass", "sun", "abyss", "elder"]
 static var signs: Texture2D = load("res://assets/scenery/signs.png")
 func sign_(p: Vector2, e: String, c: Color, z := 1.0) -> void:
 	var j := clampi(int(round(z)) - 1, 0, 2); var n: int = [10, 17, 26][j]; var off := c.s < 0.32 and c.v < 0.5; var k := clampf(0.42 + c.get_luminance() * 1.1, 0.4, 1.0)
@@ -266,7 +266,7 @@ func _over_foes() -> void:
 		if f.nap or f.state == "dead" or f.cfg.has("boss"): continue
 		var p: Vector2 = (f.position + o + Vector2(0, -f.cfg.h - 12)).round(); var much: bool = f.level > Save.run.level + 2
 		if f.bar > 0 or much: bar(Rect2(p.x - 14, p.y, 28, 3), f.hp / f.top, Elements.color(f.elem, 2), f); text(p + Vector2(18, 5), str(f.level), 12, Color("ff8a78") if much else Color("a89c8c"))
-		if f.mark != "": var e: String = {"burning": "fire", "wet": "water", "rooted": "grass", "chilled": "cold", "frozen": "cold"}[f.mark]; draw_rect(Rect2(p.x - 5, p.y - 13, 11, 11), Color(0.05, 0.03, 0.08, 0.8)); sign_(p + Vector2(-3, -11), e, Elements.color(e, 2))
+		if f.mark != "": var e: String = {"burning": "fire", "wet": "water", "rooted": "grass"}[f.mark]; draw_rect(Rect2(p.x - 5, p.y - 13, 11, 11), Color(0.05, 0.03, 0.08, 0.8)); sign_(p + Vector2(-3, -11), e, Elements.color(e, 2))
 	for s in game.shots: var p: Vector2 = (s.p + o).round(); var z: float = s.r; draw_rect(Rect2(p - Vector2(z, z) / 2, Vector2(z, z)), Elements.color(s.elem, 1)); draw_rect(Rect2(p - Vector2(z, z) / 4, Vector2(z, z) / 2), Elements.color(s.elem, 3))
 	if game.boss and game.boss.state != "dead": var f := game.boss; text(Vector2(320, 330), "THE WARDEN", 13, Color("f0e6d2"), 1); sign_(Vector2(372, 321), f.elem, Elements.color(f.elem, 2)); bar(Rect2(150, 336, 340, 7), f.hp / f.top, Elements.color(f.elem, 1), f); for k in [0.34, 0.68]: draw_rect(Rect2(150 + 340 * k, 336, 1, 7), Color("0d0912"))
 

@@ -9,7 +9,8 @@ func _init() -> void:
 	for e in Elements.BASE:
 		var beats := Elements.BASE.filter(func(d): return Elements.matchup(e, d) > 1); var loses := Elements.BASE.filter(func(d): return Elements.matchup(e, d) < 1)
 		ok(beats.size() == 1 and loses.size() == 1 and beats != loses, "triangle: " + e)
-		ok(Elements.matchup(Elements.EVOLVED[e], beats[0]) == Elements.STRONG, "evolved keeps its family: " + e)
+		ok(Elements.matchup(Elements.EVOLVED[e], beats[0]) == Elements.STRONG and Elements.FAMILY[Elements.EVOLVED[e]] == e and Elements.MARK[Elements.EVOLVED[e]] == Elements.MARK[e], "evolved is more of the same element: " + e)
+		for d in Elements.BASE: ok(Elements.reaction(Elements.MARK[d], Elements.EVOLVED[e]) == Elements.reaction(Elements.MARK[d], e), "evolved %s reacts as %s does" % [e, e])
 	ok(Elements.matchup("fire", "grass") > 1 and Elements.matchup("grass", "water") > 1 and Elements.matchup("water", "fire") > 1, "classic order")
 	ok(Elements.matchup("fire", "") == 1.0, "no element: plain damage")
 	# any two of the three elements react, in either order, to the same thing
@@ -37,13 +38,13 @@ func _more() -> void:
 		ok(k.lore.size() == 2, "has its lore: " + h)
 	for f in Kit.FOES: for e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
 	for l in World.REGIONS:
-		for p in ["sky", "far", "mid", "near", "ground", "slab", "fore"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
+		for p in ["sky", "far", "mid", "near", "ground", "slab", "fore", "wall", "mist"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
 		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name)
 	# shrines: any other element sets one off, its own only doubles; and flyers fly
 	for a in World.ALTARS:
 		for e in Elements.BASE + Elements.EVOLVED.values():
 			var r := Elements.shrine(a[1], e); ok(r == "" or Elements.REACTION.has(r), "shrine of %s and %s" % [a[1], e])
-		for e in Elements.BASE: ok((Elements.shrine(a[1], e) == "") == (a[1] == e), "shrine of %s answers %s" % [a[1], e])
+		for e in Elements.BASE + Elements.EVOLVED.values(): ok((Elements.shrine(a[1], e) == "") == (a[1] == Elements.FAMILY[e]), "shrine of %s answers %s" % [a[1], e])
 	ok(Kit.FOES.values().filter(func(f): return f.has("fly")).size() >= 2, "some foes fly")
 	var g := Foe.new(); g.cfg = Kit.FOES.shell; g.state = "move"; g.position = Vector2(0, 300); g.spr.face = 1
 	ok(g.blocks(Vector2(40, 280)) and not g.blocks(Vector2(-40, 280)) and not g.blocks(Vector2(40, 200)), "a shell blocks its front, not its back or its top"); g.held = 1; ok(not g.blocks(Vector2(40, 280)), "nor while it is stunned"); g.spr.free(); g.free()
@@ -62,6 +63,7 @@ func _more() -> void:
 	var w := World.new(); w.build(); ok(World.REGIONS[0].from == World.X0 and World.REGIONS[-1].to == World.X1, "regions cover the world")
 	for i in World.REGIONS.size() - 1: ok(World.REGIONS[i].to == World.REGIONS[i + 1].from, "regions meet")
 	ok(w.region(0).lv == 1 and w.foe_level(100) == 1 and w.foe_level(1900) > 2 and w.foe_level(-1400) > 2, "home is safe, and further is harder both ways")
+	ok(w.decor.size() > 30, "landmarks along the way: %d" % w.decor.size()); for d in w.decor: ok(World.CAMPS.all(func(c): return absf(c - d.x) > 100) and absi(w.ground(d.x - 32) - w.ground(d.x + 32)) < 9, "a landmark stands level and clear at %d" % d.x)
 	var worst := 0; for x in range(World.X0 + 16, World.X1 - 32, 16): worst = maxi(worst, absi(w.ground(x + 16) - w.ground(x)))
 	ok(worst <= 48, "no step a jump cannot clear: %d" % worst)
 	for a in World.ALTARS: ok(absi(w.ground(a[0] - 60) - w.ground(a[0] + 60)) == 0, "level ground at the shrine at %d" % a[0]); ok(World.CAMPS.all(func(c): return absf(c - a[0]) > 300), "no shrine crowds a fire")

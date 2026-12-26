@@ -19,6 +19,7 @@ func _draw() -> void:
 			"slash": var a: float = lerpf(s.a0, s.a1, minf(1, s.t * 2)); spot(s.p + Vector2(cos(a), sin(a) * 0.8) * s.r * 0.8, s.r * 0.9, _hue(s.elem), k * 0.55)
 			"ring": spot(s.p, s.r * (0.6 + s.t * 0.5), _hue(s.elem), k * 0.3, s.flat if s.flat > 0.5 else 0.5)
 			"pillar": spot(s.p - Vector2(0, 60), s.w * 3.6, _hue(s.elem), k * 0.4); if s.w > 40: spot(s.p - Vector2(0, 70), 420 * (0.5 + k * 0.5), _hue(s.elem, 2), k * 0.9, 0.022); spot(s.p - Vector2(0, 70), 230, _hue(s.elem, 3), k * 0.7, 0.012)
+			"sun": spot(s.p, 260, _hue("sun"), 0.8 * minf(1, (1 - s.t) * 4))
 			"hit": spot(s.p, s.r * 1.7, _hue(s.elem), k * 0.7)
 			"beam": spot((s.p + s.q) / 2, 80, _hue(s.elem), k * 0.6, 0.4)
 			"bolt": spot(s.pts[-1], 70, _hue(s.elem), k * 0.8); spot(s.pts[s.pts.size() / 2], 50, _hue(s.elem), k * 0.5)

@@ -31,6 +31,10 @@ var kick := Vector2.ZERO ## a heavy blow shoves the camera a little
 var run_n := 0           ## blows landed without a pause
 var run_t := 0.0
 var struck: Array[Foe] = []
+var hit_t := 9.0         ## seconds since the last impact picture began
+var hit_p := Vector2.ZERO
+var hit_e := "fire"
+var panel := Panel_.new()
 var boon := ""           ## the element of a waking shrine you stand by
 var ahead := 0.0         ## how far the camera looks in front of you
 var fine := 1.0          ## screen pixels to one of ours: things glide by the finer of the two
@@ -76,9 +80,10 @@ func _ready() -> void:
 	for c in World.CAMPS: var l := PointLight2D.new(); _light(l, Color("ff9a4a"), 3.0, 0.9); l.position = Vector2(c, world.ground(c) - 14); fires.append(l)
 	var s := PointLight2D.new(); _light(s, Color("8df0ff"), 3.0, 0.8); s.position = Vector2(World.SHRINE, world.ground(World.SHRINE) - 60); fires.append(s)
 	var foam := Ride.new(); ride.over = foam; foam.under = ride
-	for q in [ride, foam]: q.game = self; q.material = m; stage.add_child(q); q.visible = false
+	for q in [ride, foam]: q.game = self; q.set_meta("shine", m); q.material = m; stage.add_child(q); q.visible = false
 	foam.z_index = 4
 	stage.add_child(lit); stage.add_child(glow); lit.z_index = 5; glow.z_index = 6; add_child(front); front.z_index = 20
+	panel.game = self; stage.add_child(panel); panel.z_index = 1; panel.visible = false
 	halo.game = self; stage.add_child(halo); halo.z_index = 7; lens.game = self; add_child(lens)
 	var c := CanvasLayer.new(); c.layer = 2; add_child(c); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
 	_hero("ashka"); to_title()
@@ -106,7 +111,7 @@ func _keys() -> void:
 # ------------------------------------------------------------------ beginnings
 func _hero(who: String) -> void:
 	if hero: hero.queue_free()
-	hero = Hero.new(); stage.add_child(hero); hero.setup(self, who)
+	hero = Hero.new(); hero.z_index = 2; stage.add_child(hero); hero.setup(self, who)
 
 func to_title() -> void:
 	Save.write(); _clear(); mode = "title"; hud.enter("title"); hero.position = Vector2(-9999, 0); hero.visible = false; sfx.music("field"); cam = Vector2(300, 0); left = World.X0; right = World.X1
@@ -190,8 +195,9 @@ func _camera(dt: float, snap := false) -> void:
 
 func _sky(land: String) -> void:
 	var L := []
-	for l in [["sky", 0.03, 0, 1.2, 0.0], ["far", 0.16, -14, 0.0, 0.5], ["mid", 0.36, -8, 0.0, 0.72], ["near", 0.62, -4, 0.0, 0.95], ["fore", 1.4, 296, 0.0, 1.2]]:
+	for l in [["sky", 0.03, 0, 1.2, 0.0], ["far", 0.16, -14, 0.0, 0.5], ["mid", 0.36, -8, 0.0, 0.72], ["mist", 0.5, 196, 9.0, 0.9], ["near", 0.62, -4, 0.0, 0.95], ["mist", 0.86, 222, 16.0, 1.0], ["fore", 1.4, 296, 0.0, 1.2]]:
 		var s := Sprite2D.new(); s.texture = load("res://assets/scenery/%s_%s.png" % [land, l[0]]); s.centered = false; s.region_enabled = true; s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; s.region_rect = Rect2(0, 0, 640, s.texture.get_height()); s.position.y = l[2]; (front if l[0] == "fore" else back).add_child(s)
+		if l[0] == "mist": s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if l[0] == "near": var r := ColorRect.new(); r.color = {"gloam": Color("1a2526"), "hollow": Color("0f2036"), "cinder": Color("3a1c1c"), "spire": Color("1c1530")}[land]; r.position = Vector2(0, 328); r.size = Vector2(640, 200); r.show_behind_parent = true; s.add_child(r)
 		if l[0] in ["far", "mid", "near"]: # more of it above, for when you fly: the same wood, mirrored, or solid rock
 			if land == "hollow": var r2 := ColorRect.new(); r2.color = {"far": Color("16314e"), "mid": Color("0f1d38"), "near": Color("090f20")}[l[0]]; r2.position = Vector2(0, -240); r2.size = Vector2(640, 242); s.add_child(r2)
@@ -239,6 +245,7 @@ func _shine(dt: float) -> void:
 	heat = heat.filter(func(q): return q[1] > 0); lens.tick(dt); halo.queue_redraw()
 
 func _done() -> void:
+	_impact(get_process_delta_time())
 	_shine(get_process_delta_time())
 	if opts.has("perf"): _perf()
 	if opts.has("glide") and mode == "play" and hero.sprint: _glide()
@@ -270,7 +277,7 @@ func _drift(dt: float) -> void:
 		"gloam": glow.bits.append([p.x, p.y, randf_range(-14, 14), randf_range(-10, 4), 2.6, 2.6, 1.6, "grass", 0.0, 0.0])
 		"hollow": glow.bits.append([p.x, p.y + 60, randf_range(-5, 5), randf_range(-40, -16), 3.4, 3.4, 2.0, "water", 0.0, 0.0])
 		"cinder": glow.bits.append([p.x + 60, p.y, randf_range(-60, -20), randf_range(-34, -8), 2.6, 2.6, 2.0, "fire", 0.0, 0.0])
-		"spire": glow.bits.append([p.x, p.y - 60, randf_range(-20, -6), randf_range(6, 22), 3.4, 3.4, 1.6, "storm", 0.0, 0.0])
+		"spire": glow.bits.append([p.x, p.y - 60, randf_range(-20, -6), randf_range(6, 22), 3.4, 3.4, 1.6, Color("c8b8e8"), 0.0, 0.0])
 
 func shake(a: float) -> void: quake = maxf(quake, a * 0.6)
 func stop(s: float) -> void: freeze = maxf(freeze, s)
@@ -324,7 +331,7 @@ func _who(level: int) -> String:
 	return "imp"
 
 func spawn(kind: String, e: String, x: float, level: int) -> Foe:
-	var f := Foe.new(); stage.add_child(f); f.setup(self, kind, e, x, level); foes.append(f); return f
+	var f := Foe.new(); f.z_index = 2; stage.add_child(f); f.setup(self, kind, e, x, level); foes.append(f); return f
 
 ## The shrine's trial: three waves, one of each element, for whoever wants the Braided Stone.
 func _trial() -> void:
@@ -365,6 +372,18 @@ func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x:
 	for p in patches.duplicate(): if box.has_point(p.p + Vector2(0, -4)): _touch(p, e)
 	for p in world.wild: if p.t > 0 and box.has_point(p.p + Vector2(0, -4)): _touch(p, e)
 
+## The instant a string ends: for three drawings the world drops away and only the blow is left.
+func impact(p: Vector2, e: String) -> void:
+	if not Save.options.lens or hit_t < 0.8: return # never a flicker
+	hit_t = 0; hit_p = p; hit_e = e; stop(0.13); kick += Vector2(hero.spr.face * 9, -3); sfx.hit("slam", -3, 1.2)
+
+func _impact(real: float) -> void:
+	var was := hit_t; hit_t += real; var on := hit_t < 0.135; panel.visible = on
+	if on: panel.queue_redraw()
+	if on or was < 0.135:
+		var dark := hit_t >= 0.045 and hit_t < 0.09
+		for s in [hero.spr] + foes.map(func(f): return f.spr): s.ink(Color(0, 0, 0, 0) if not on else Elements.color(hit_e, 3) if dark else Color("0c0810"))
+
 ## Send whoever was just struck up into the air.
 func launch(v: float) -> void:
 	for f in struck: if is_instance_valid(f) and f.state != "dead" and not f.cfg.has("heavy"): f.vel.y = -v; f.ground = false; if v > 200: f._go("hurt"); f.spr.play("hurt", 0.5)
@@ -380,7 +399,7 @@ func _altars(dt: float) -> void:
 		a.spent = maxf(0, a.spent - dt); a.t += dt
 		if a.t >= WAKES: a.t = 0.0; if a.braid: a.elem = Elements.BASE[(Elements.BASE.find(a.elem) + 1) % 3]
 		var on: bool = a.t > 3.0 and a.spent <= 0; var was: float = a.heat; a.heat = move_toward(a.heat, 1.0 if on else 0.35 if a.t > 2.0 and a.spent <= 0 else 0.0, dt * 2.5); var g: float = world.ground(a.x); var core := Vector2(a.x, g - 48)
-		if was < 0.5 and a.heat >= 0.5: glow.ring(core, 60, a.elem, 0.5); lens.wave(core, 130, 3, 0.6); sfx.hit({"fire": "fire", "water": "splash", "grass": "bloom", "storm": "thunder"}[a.elem], -8, 0.8)
+		if was < 0.5 and a.heat >= 0.5: glow.ring(core, 60, a.elem, 0.5); lens.wave(core, 130, 3, 0.6); sfx.hit({"fire": "fire", "water": "splash", "grass": "bloom"}[a.elem], -8, 0.8)
 		if a.heat < 0.5: continue
 		var near := absf(a.x - hero.position.x) < 170
 		if near: boon = a.elem
@@ -398,10 +417,6 @@ func _work(a: Dictionary, core: Vector2, g: float, dt: float) -> void:
 		"grass": # pods burst, brambles run out
 			if beat: glow.spikes(Vector2(x, y), "grass", randf_range(20, 42), 0.8, 7); glow.burst(Vector2(x, y - 14), "grass", 10, 90, 40, 3, 1.1, 20); _touch_near(near, Vector2(x, y), 28, 5.0, "grass")
 			if randf() < dt * 20: glow.burst(core, "grass", 1, 60, 10, 3, 1.4, 10)
-		"storm": # it looks for something to strike
-			if beat:
-				var p := Vector2(x, y); if near.size() and randf() < 0.7: p = near.pick_random().position
-				glow.bolt(core + Vector2(0, -16), p); glow.burst(p, "storm", 10, 130); sfx.hit("thunder", -12, 1.4); _touch_near(near, p, 30, 11.0, "storm")
 
 func _touch_near(near: Array, p: Vector2, r: float, dmg: float, e: String) -> void:
 	for f in near: if absf(f.position.x - p.x) < r and f.state != "dead": hurt(f, dmg * might(), e, 20, false, p.x)
@@ -411,7 +426,7 @@ func _strike_altars(box: Rect2, e: String) -> void:
 	for a in world.altars:
 		if a.heat < 0.5 or a.spent > 0 or absf(a.x - hero.position.x) > 200: continue
 		var core := Vector2(a.x, world.ground(a.x) - 40.0); if not box.grow(8).has_point(core) and not box.intersects(Rect2(core - Vector2(18, 24), Vector2(36, 60))): continue
-		a.spent = 8.0; a.t = 0.0; var fam: String = Elements.FAMILY.get(e, e); var r := Elements.shrine(a.elem, e); shake(14); stop(0.12); lens.shock(3); lens.wave(core, 330, 10, 0.8); flash(0.3, Elements.color(a.elem, 2)); hud.shout({"fire": "THE FIRE ANSWERS", "water": "THE WATER ANSWERS", "grass": "THE GREEN ANSWERS", "storm": "THE STORM ANSWERS"}[a.elem], a.elem)
+		a.spent = 8.0; a.t = 0.0; var fam: String = Elements.FAMILY.get(e, e); var r := Elements.shrine(a.elem, e); shake(14); stop(0.12); lens.shock(3); lens.wave(core, 330, 10, 0.8); flash(0.3, Elements.color(a.elem, 2)); hud.shout({"fire": "THE FIRE ANSWERS", "water": "THE WATER ANSWERS", "grass": "THE GREEN ANSWERS"}[a.elem], a.elem)
 		for i in range(-3, 4): later(absi(i) * 0.06, func(): var x: float = a.x + i * 62; var y := float(world.ground(x)); glow.pillar(Vector2(x, y), a.elem if i % 2 else e, 0.5, 14); glow.burst(Vector2(x, y), e, 12, 200, 80))
 		if r != "": react(r, core, 46 * might(), null, 2.6)
 		else: # the same element: it simply doubles
@@ -421,20 +436,20 @@ func _strike_altars(box: Rect2, e: String) -> void:
 ## One blow on one foe: the triangle, then whatever its mark makes of this element.
 func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float, chained := false) -> void:
 	if f.state == "dead": return
-	var m := Elements.matchup(e, f.elem); var d := dmg * m * randf_range(0.92, 1.08) * (1.35 if boon != "" and not chained else 1.0); if f.frozen: d *= 1.3
+	var m := Elements.matchup(e, f.elem); var d := dmg * m * randf_range(0.92, 1.08) * (1.35 if boon != "" and not chained else 1.0);
 	var r := Elements.reaction(f.mark, e) if not chained and f.calm <= 0 else ""; var c := Elements.color(e, 2)
 	if Save.options.numbers: glow.number(f.mid + Vector2(0, -f.cfg.h * 0.5), str(int(ceil(d))) + ("!" if m > 1 else ""), c if m >= 1 else Color("8f8c98"), 16 if m > 1 or heavy else 12)
 	glow.burst(f.mid, e, 9 if not heavy else 18, 150 if not heavy else 230, 20, 3, 0.4)
 	if not chained: _fill(d / might() * 0.17)
 	if r != "": f.mark = ""; f.calm = 1.1
 	elif f.mark == "" or f.mark == Elements.MARK[e]: if Elements.MARK[e] != "": f.mark = Elements.MARK[e]; f.mark_t = Elements.MARK_TIME[f.mark]
-	f.take(d, push, heavy, from_x); if r != "": react(r, f.mid, dmg, f)
+	f.take(d, push, heavy, from_x); if r != "": react(r, f.mid, dmg * (Elements.DEEPER if e in Elements.EVOLVED.values() else 1.0), f, 1.25 if e in Elements.EVOLVED.values() else 1.0)
 
 func _fill(v: float) -> void: if hero.form <= 0 and mods.can_form > 0: var was := hero.surge; hero.surge = minf(100, was + v * (1 + mods.surge)); if was < 100 and hero.surge >= 100: sfx.hit("ready")
 
 ## Two elements meet at p. `on` is the foe it happened to, if any.
 func react(r: String, p: Vector2, dmg: float, on: Foe = null, wide := 1.0) -> void:
-	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide) * wide; var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit({"chain": "thunder", "harvest": "crystal"}.get(r, r), 1); lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire"]: heat.append([p + Vector2(0, -20), 1.4])
+	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide) * wide; var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit(r, 1); lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire"]: heat.append([p + Vector2(0, -20), 1.4])
 	shake(7); stop(0.09)
 	glow.number(p + Vector2(0, -34), R.title, R.color, 16); glow.ring(p, rad, R.color, 0.5); _fill(6); tip("react")
 	if R.has("heal"): var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + R.heal); glow.number(hero.mid + Vector2(0, -20), "+%d" % int(R.heal), Color("b9e08a"), 12)
@@ -442,18 +457,12 @@ func react(r: String, p: Vector2, dmg: float, on: Foe = null, wide := 1.0) -> vo
 		"steam": for i in 34: var a := randf() * TAU; var v := randf_range(30, 150); lit.bits.append([p.x, p.y, cos(a) * v, sin(a) * v - 30, 0.9, 0.9, randf_range(4, 9), Color("dfe8ea"), -40.0, 2.5])
 		"wildfire": glow.burst(p, "fire", 60, 260, 60, 5, 0.8, -30); patch(Vector2(p.x, floor_at(p.x, p.y)), "burning", 46)
 		"bloom": for i in 9: var x := p.x + (i - 4) * rad / 4.5; glow.spikes(Vector2(x, floor_at(x, p.y)), "grass", randf_range(26, 52), 1.3)
-		"freeze": glow.burst(p, "cold", 36, 170, 20, 4, 0.7, 60)
-		"shatter": glow.burst(p, "cold", 60, 300, 60, 5, 0.8)
-		"harvest": glow.burst(p, "diamond", 40, 240, 80, 4, 0.8)
 	for f in foes.duplicate():
 		if f.nap or f.state in ["dead", "in"] or f.mid.distance_to(p) > rad + f.cfg.h * 0.3: continue
-		if r == "chain" and f != on: glow.bolt(p, f.mid)
-		if R.get("spread", "") == "frozen": f.freeze(Elements.MARK_TIME.frozen)
-		elif R.has("spread"): f.mark = R.spread; f.mark_t = 4.0
+		if R.has("spread"): f.mark = R.spread; f.mark_t = 4.0
 		if R.has("stun"): f.hold(R.stun)
 		if R.has("hold"): f.hold(R.hold); f.mark = "rooted"; f.mark_t = 2.5
-		if r == "shatter": f.frozen = false; f.held = 0; f.mark = ""
-		f.calm = 1.1; hurt(f, power if f == on or r != "chain" else power * 0.8, {"steam": "water", "wildfire": "fire", "bloom": "grass", "freeze": "cold", "chain": "storm", "harvest": "diamond", "shatter": "diamond"}[r], 90, true, p.x, true)
+		f.calm = 1.1; hurt(f, power, {"steam": "water", "wildfire": "fire", "bloom": "grass"}[r], 90, true, p.x, true)
 
 func scratch(f: Foe, d: float, e: String) -> void:
 	d *= might(); f.hp -= d; f.bar = 2; if Save.options.numbers and randf() < 0.5: glow.number(f.mid + Vector2(0, -f.cfg.h * 0.4), str(int(ceil(d))), Elements.color(e, 2), 12)
@@ -472,7 +481,11 @@ func _shots(dt: float) -> void:
 		if s.trail <= 0: s.trail = 0.025; glow.jet(s.p, -s.v.normalized(), s.elem, 1, 40, 0.5, 0)
 		var gone: bool = s.life <= 0 or s.p.y > world.ground(s.p.x) + 2
 		if s.mine:
-			for f in foes: if not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - s.p.x) < f.cfg.h * 0.26 + s.r and s.p.y > f.position.y - f.cfg.h and s.p.y < f.position.y + 6: strike(Rect2(s.p.x - 12, s.p.y - 10, 24, 20), s.dmg, s.elem, s.push, false, s.p.x - s.v.x); gone = true; break
+			for f in foes:
+				if f.nap or f.state in ["dead", "in"] or absf(f.position.x - s.p.x) >= f.cfg.h * 0.26 + s.r or s.p.y <= f.position.y - f.cfg.h or s.p.y >= f.position.y + 6: continue
+				strike(Rect2(s.p.x - 12, s.p.y - 10, 24, 20), s.dmg, s.elem, s.push, false, s.p.x - s.v.x); gone = true
+				if s.get("last", false) and struck.size(): impact(struck[0].mid, s.elem) # the seeds that end a string
+				break
 		elif Rect2(hero.position.x - 9, hero.position.y - hero.kit.tall, 18, hero.kit.tall).has_point(s.p): hero.hurt(s.dmg, s.p.x - s.v.x, s.elem); gone = hero.state != "dash"
 		if gone: shots.erase(s); glow.burst(s.p, s.elem, 10, 110, 20, 3, 0.35)
 
@@ -614,3 +627,14 @@ func _bot(dt: float) -> void:
 		if absf(d) < 110 and hero.ground and randf() < dt * 0.8: input.skill = true
 		if live.any(func(q): return q.state in ["wind", "strike"] and absf(q.position.x - hero.position.x) < 90) and randf() < dt * 3.0: input.dash = true; input.x = -signf(d)
 		if bot_t <= 0 and hero.team.size() > 1: bot_t = 1.6; input.next = true
+
+## The drawing behind an impact: flat colour, and lines that all run to where the blow landed.
+class Panel_ extends Node2D:
+	var game: Game
+	func _draw() -> void:
+		var n := int(game.hit_t / 0.045); var r := RandomNumberGenerator.new(); r.seed = 7 + n; var C: Array = Elements.COLORS[game.hit_e]; var o := game.cam - Vector2(40, 40); var bg: Color = [Color("fff8ec"), Color("0c0810"), C[1]][mini(n, 2)]; var ink: Color = [Color("0c0810"), C[2], C[3]][mini(n, 2)]
+		draw_rect(Rect2(o, Vector2(720, 440)), bg)
+		for i in 46:
+			var a := TAU * i / 46 + r.randf_range(-0.05, 0.05); var d := Vector2(cos(a), sin(a)); var near := r.randf_range(56, 150) * (1.0 if n else 0.8); var w := r.randf_range(2, 13); var e := game.hit_p + d * 760; draw_primitive(PackedVector2Array([game.hit_p + d * near, e + d.orthogonal() * w * 2.4, e - d.orthogonal() * w * 2.4]), PackedColorArray([ink, ink, ink]), PackedVector2Array())
+		var P := PackedVector2Array(); for i in 18: var a := TAU * i / 18 + 0.1; P.append(game.hit_p + Vector2(cos(a), sin(a) * 0.86) * (r.randf_range(50, 74) if i % 2 else r.randf_range(24, 34))) # the burst itself
+		draw_colored_polygon(P, C[2] if n == 0 else C[3] if n == 1 else Color.WHITE)

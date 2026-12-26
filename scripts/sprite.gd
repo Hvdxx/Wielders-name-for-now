@@ -5,7 +5,7 @@ extends Node2D
 ##   s.setup("ashka"); s.play("punch1", 0.3); s.tick(delta)   s.done is true when a move has ended
 
 static var INFO: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
-const SHADER := "shader_type canvas_item; uniform float flash = 0.0; uniform vec4 tint : source_color = vec4(0.0); void fragment(){ vec4 c = texture(TEXTURE, UV); c.rgb = mix(c.rgb, tint.rgb * (0.35 + dot(c.rgb, vec3(0.5))), tint.a); c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.9), flash); COLOR = c * COLOR; }"
+const SHADER := "shader_type canvas_item; uniform float flash = 0.0; uniform vec4 tint : source_color = vec4(0.0); uniform vec4 flat_ = vec4(0.0); void fragment(){ vec4 c = texture(TEXTURE, UV); c.rgb = mix(c.rgb, tint.rgb * (0.35 + dot(c.rgb, vec3(0.5))), tint.a); c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.9), flash); COLOR = c * COLOR; COLOR.rgb = mix(COLOR.rgb, flat_.rgb, flat_.a); }"
 var who := ""
 var info := {}
 var body := Sprite2D.new()
@@ -20,6 +20,7 @@ var flash := 0.0
 var tint := Color(0, 0, 0, 0)
 var squash := 0.0
 var face := 1
+var lit := Color.WHITE
 
 func setup(name: String) -> void:
 	who = name; info = INFO[name]
@@ -29,8 +30,8 @@ func setup(name: String) -> void:
 		body.material = ShaderMaterial.new(); body.material.shader = sh
 		var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; shine.material = m
 	body.texture = load("res://assets/sprites/%s.png" % name); shine.texture = load("res://assets/sprites/%s_glow.png" % name)
-	body.self_modulate = Color(0.92, 0.92, 0.95) if name.begins_with("titan") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; giants bring their own light
-	move = ""; play("idle", 0.9, true)
+	lit = Color(0.92, 0.92, 0.95) if name.begins_with("titan") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; giants bring their own light
+	body.self_modulate = lit; move = ""; play("idle", 0.9, true)
 
 func play(m: String, secs: float, loop := false, restart := true) -> void:
 	if move == m and not restart: length = secs; return
@@ -39,6 +40,9 @@ func play(m: String, secs: float, loop := false, restart := true) -> void:
 ## Hold a move at one moment of it, k = 0..1: a jump is posed by its speed, not by the clock.
 func hold(m: String, k: float) -> void:
 	move = m; length = 1e9; looped = false; done = false; t = clampf(k, 0, 0.999)
+
+## One flat colour for an impact picture; a clear one gives everything back.
+func ink(c: Color) -> void: shine.visible = c.a <= 0; body.self_modulate = Color.WHITE if c.a > 0 else lit; body.material.set_shader_parameter("flat_", c)
 
 func tick(dt: float) -> void:
 	t += dt / length

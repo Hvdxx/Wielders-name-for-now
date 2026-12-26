@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1stke765v4y6"
-path="res://.godot/imported/altar_storm_glow.png-0807d30a498341c72e6c8fe6f828ff22.ctex"
+uid="uid://cauaikyb00axd"
+path="res://.godot/imported/spire_wall.png-33d038d18ca45741e0afba2bb6c7936a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/scenery/altar_storm_glow.png"
-dest_files=["res://.godot/imported/altar_storm_glow.png-0807d30a498341c72e6c8fe6f828ff22.ctex"]
+source_file="res://assets/scenery/spire_wall.png"
+dest_files=["res://.godot/imported/spire_wall.png-33d038d18ca45741e0afba2bb6c7936a.ctex"]
 
 [params]
 

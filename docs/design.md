@@ -1,15 +1,15 @@
 # Design
 
 **Fantasy.** You do not cast magic, you are the element. Three friends share one road; the one you
-need is a button away; and each has found the trace of their element in something that looks like
-its opposite.
+need is a button away; and each can take their own element further than anyone has.
 
 **Heroes now** (ten planned): Ashka, fire, fists. Maren, water, long whips. Linden, grass, seeds.
 
-**Evolved elements** (after Toph's metalbending: a trace of your element is hidden in another thing,
-and long practice lets you reach it). Fire > Coldfire: everything warm holds a little fire, and it
-can be called out. Water > Storm: a cloud is water that learned to fly. Grass > Diamond: coal is a
-forest that waited.
+**Evolved elements.** An evolved form is always more of the same element, never another one: ice,
+lightning, crystal, metal and the rest are kept for the heroes still to come. Fire > Sunfire: every
+flame is a small piece of the sun. Water > Abyss: the sea keeps its oldest strength at the bottom.
+Grass > Elderwood: a forest is one seed that never stopped. They leave the same marks and set off the
+same reactions as their element, half as strong again and a quarter wider.
 
 **Rules** (`scripts/elements.gd`). Fire beats grass beats water beats fire: 1.5x, or 0.7x the wrong
 way. Each element leaves a mark; a different element on a marked foe reacts and uses the mark up.
@@ -19,9 +19,6 @@ way. Each element leaves a mark; a different element on a marked foe reacts and 
 | fire + water | Steam Burst | damage around, stuns |
 | fire + grass | Wildfire | spreads burning |
 | water + grass | Overgrowth | holds foes, heals you |
-| water + coldfire | Freeze | then any other element: Shatter |
-| water or burning + storm | Chain Lightning | jumps between foes |
-| rooted + diamond | Harvest | big damage, heals you |
 
 Skills leave ground burning, wet or rooted, and the ground reacts too. All numbers: `scripts/kit.gd`.
 
@@ -56,14 +53,14 @@ for each land; Steam, App Store, Play Store.
 - **Real pixels, readable shapes.** Art is worked out five times finer, then each pixel takes the single part that fills most of it: hard edges, three or four flat tones, no speckle. A dark seam is drawn wherever one part passes in front of another (`Canvas.finish` in `tools/pixels.py`).
 - **A hero must be known by shadow alone.** Ashka: compact, huge iron gauntlets, a mane of flame. Maren: tall, long gown and wide sleeves, a coral crown. Linden: small and round, a leaf hat wider than he is, a sapling on his back.
 - **No eyes** on people or small enemies. Giants and the Warden keep one glowing slit.
-- **A giant is its hero grown.** The mane freezes, the gown becomes a thunderhead, the old gardener becomes a hill with crystal trees.
+- **A giant is its hero grown.** Ashka burns down to a small star, Maren stands up out of the deep on a coiled tail, Linden is a walking forest in flower.
 - **Enemies** have one shape per kind, and each element grows its own things on it.
 
 ## Light and lens
 Our own versions of effects film editors use (the kind OpenFX plugins provide), kept to whole pixels so the art stays crisp. Options has a switch, and a slow device turns them off by itself.
 - **Lens** (`scripts/lens.gd`): shockwaves, hot air, moving water, colours that split on the biggest hits. No cost while nothing happens.
 - **Halo** (`scripts/halo.gd`): soft glow on every blow, shot and fire, a flare when a giant arrives, beams of light in each land.
-- **Aura** (`scripts/aura.gd`): what gathers round someone standing still. Fire at Ashka's feet and embers winding up; a ribbon of water circling Maren; flowers and leaves for Linden; frost, sparks and floating crystal for the giants.
+- **Aura** (`scripts/aura.gd`): what gathers round someone standing still. Fire at Ashka's feet and embers winding up; a ribbon of water circling Maren; flowers and leaves for Linden; a crown of fire, turning deep water and a meadow for the giants.
 - **Campfires** (`tools/build_props.py`): a painted fire of 12 frames behind a hanging kettle, with felled trunks to sit on.
 
 ## Flight
@@ -78,7 +75,16 @@ Keep sprinting off the ground and the element carries you, and you can fight the
 Six blows on the ground, four in the air, different for each hero (`combo` and `air` in `scripts/kit.gd`). Some launch; blows struck in the air keep their target up. Blows lean a little toward whoever they are meant for.
 
 ## Shrines at work
-Seven small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles, lightning. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
+Seven small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
 
 ## Who lives here
 Imp, spitter, brute, and now: **moth** (swoops), **drifter** (hangs overhead and drops its element), **toad** (leaps on you), **shell** (blocks the front: go round, go over, or hit it hard).
+
+## Depth
+Figures are posed in 3D and seen from in front, to one side and a little above (`Body` in `tools/build_sprites.py`). Faces, chests, belts and hats are placed on the body, not on the picture, so they turn with it; the far arm and leg are smaller, darker and painted first.
+
+## Impact pictures
+A string's last blow, and a dive that lands, stop the game for three drawings: ink on white, light on black, then the element's own colour, with lines running to the point of the blow. Never more often than every 0.8 s, and off with "Light and heat effects".
+
+## The lands
+Landmarks stand wherever the ground is level (`DECOR` in `tools/build_props.py`): five kinds for each land, some of them lit. Steps have masonry sides, old stones lie in the earth, and two banks of mist drift between the trees.

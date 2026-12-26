@@ -39,7 +39,7 @@ func impact(p: Vector2, elem, dir: float, big: bool) -> void:
 	for i in 7 if big else 4: var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
-func bolt(a: Vector2, b: Vector2, elem := "storm", secs := 0.26) -> void:
+func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
 	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
 	pts.append(b); shapes.append({"kind": "bolt", "pts": pts, "elem": elem, "t": 0.0, "len": secs})
@@ -80,6 +80,9 @@ func _draw() -> void:
 				var c3 := hue(s.elem, 1.0); var k: float = 1 - s.t
 				for i in 8: var a: float = s.a + TAU * i / 8 + (0.2 if i % 2 else 0.0); var L: float = s.r * (1.0 if i % 2 == 0 else 0.55) * (0.5 + s.t * 0.8); var d := Vector2(cos(a) * (1.5 if signf(cos(a)) == s.dir else 0.9), sin(a)); var o := d.orthogonal().normalized() * (4.0 * k); _tri(s.p - o, s.p + d * L, s.p + o, hue(s.elem, 0.7) if i % 2 else c3)
 				draw_circle(s.p, s.r * 0.3 * k, Color.WHITE)
+			"sun":
+				var k: float = minf(1, s.t * 6) * minf(1, (1 - s.t) * 6); for i in 16: var a: float = TAU * i / 16 + s.t * 2; var d := Vector2(cos(a), sin(a)); _tri(s.p + d.rotated(-0.13) * s.r * k, s.p + d * s.r * k * (1.7 if i % 2 else 1.35), s.p + d.rotated(0.13) * s.r * k, Elements.color("sun", 1 if i % 2 else 2))
+				for l in [[1.0, 1], [0.86, 2], [0.66, 3]]: draw_circle(s.p, s.r * k * l[0], Elements.color("sun", l[1]))
 			"beam":
 				var k: float = 1 - s.t; for l in [[13.0, 0, 0.7], [8.0, 1, 0.9], [4.0, 2, 1.0], [2.0, 3, 1.0]]: draw_line(s.p, s.q, Color(Elements.color(s.elem, l[1]), l[2]), maxf(1, l[0] * k))
 			"pillar":

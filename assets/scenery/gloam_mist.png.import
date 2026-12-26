@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnatwev5pkw5b"
-path="res://.godot/imported/titan_storm.png-63764d90f9fadf17813c967163e81bb0.ctex"
+uid="uid://qogvm580j5gy"
+path="res://.godot/imported/gloam_mist.png-cc150637fd94c487b101188c8bce872d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/titan_storm.png"
-dest_files=["res://.godot/imported/titan_storm.png-63764d90f9fadf17813c967163e81bb0.ctex"]
+source_file="res://assets/scenery/gloam_mist.png"
+dest_files=["res://.godot/imported/gloam_mist.png-cc150637fd94c487b101188c8bce872d.ctex"]
 
 [params]
 

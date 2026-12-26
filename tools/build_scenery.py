@@ -72,6 +72,8 @@ def ground(land):
     """Lit cobbles and moss on top, then dark earth with roots and buried things."""
     L = Layer(W, 150); r = np.random.default_rng(land['seed'] + 5); T = 24; st, moss, earth = land['stone'], land['moss'], land['earth']; h = 126; edge = (fbm(W, 1, 60, 1, land['seed'], 3)[0] * 12 + 26).astype(int); yy, xx = np.mgrid[0:h, 0:W]
     n = fbm(W, h, 26, 14, land['seed'] + 1); g = HASH[(yy // 2) % 256, (xx // 2) % 256]; e = np.clip(.62 - yy / 150 + (n - .5) * .5 + (g - .5) * .22, 0, .99); L.c[T:] = earth[(e * len(earth)).astype(int)]; L.a[T:] = True
+    for _ in range(46): # old stones deep in the earth, barely lighter than it
+        cx, cy, rx, ry = r.uniform(0, W), r.uniform(T + 52, 146), r.uniform(5, 15), r.uniform(3, 7); Y, X = np.mgrid[int(cy - ry):int(cy + ry) + 1, int(cx - rx):int(cx + rx) + 1]; m = ((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 <= 1; tone = .5 - (Y - cy) / ry * .4; L.put(X[m], Y[m], (earth[-1] * .8 + st[1] * .45) * (.55 + .5 * tone[m])[:, None])
     s, gap = stones(W, 48, land['seed'], land.get('cob', (25, 14))); y2 = yy[:48]; m = y2 < edge; tone = np.clip(s - y2 / 95 + (g[:48] - .5) * .22, 0, .99); col = st[(tone * len(st)).astype(int)]; col[gap] = earth[0]; L.c[T:T + 48][m] = col[m]; under = (y2 >= edge) & (y2 < edge + 3); L.c[T:T + 48][under] = earth[0]
     for _ in range(34): x = r.uniform(0, W); branch(L, r, (x, T + 40 + r.uniform(0, 30)), r.uniform(120, 240), int(r.integers(3, 8)), 1.3, land['root'], 26, .3)
     hang = fbm(W, 1, 17, 1, land['seed'] + 3, 3)[0]
@@ -80,6 +82,18 @@ def ground(land):
         for y in range(d + 1): k = .85 - y / (d + 2) * .75 + (HASH[(y * 2) % 256, (x * 3) % 256] - .5) * .4; L.put([x], [T + y - 1], moss[int(np.clip(k * len(moss), 0, len(moss) - 1))])
     for _ in range(land.get('tuft', 150)): x = r.uniform(0, W); fern(L, r, x, T, r.uniform(4, 13), moss, 5, .8)
     return L
+
+
+def wall(land):
+    """The side of a step, for as deep as it goes: 24 x 176, lit from the left. Used flipped for the other side."""
+    L = Layer(24, 176); st, earth, moss = land['stone'], land['earth'], land['moss']; s, gap = stones(48, 176, land['seed'] + 7, (17, 13)); yy, xx = np.mgrid[0:176, 0:24]; deep = np.clip(1 - xx / 26 - yy / 420, 0, 1); t = np.clip(s[:, :24] * .8 * (.45 + .6 * deep) + .04, 0, .99); L.c = st[(t * len(st)).astype(int)] * deep[..., None] ** .7 + earth[0] * (1 - deep[..., None] ** .7); L.c[gap[:, :24]] = earth[0]; L.a[:] = xx < 15 + 6 * np.sin(yy / 7.) * np.sin(yy / 3.1); L.c[:, 0] = L.c[:, 0] * .6 + st[-1] * .4; r = np.random.default_rng(3)
+    for y in range(0, 176, 5): k = int(r.uniform(0, 7) * (1 - y / 120)) if y < 100 else 0; L.put([x for x in range(max(0, k))], [y] * max(0, k), moss[min(len(moss) - 1, 2)])
+    return L
+
+
+def mistband(land):
+    """A slow bank of mist, 640 wide, four clear steps from nothing to faint."""
+    n = fbm(640, 120, 150, 34, land['seed'] + 31, 4); y = np.arange(120)[:, None]; a = np.clip((n - .34) * 1.9, 0, 1) * np.clip(y / 46, 0, 1) * np.clip((120 - y) / 40, 0, 1); a = np.floor(a * 5) / 5 * 92; c = np.broadcast_to(rgb(land['mist']) * .7 + 70, (120, 640, 3)); return Image.fromarray(np.dstack([np.clip(c, 0, 255), a]).astype('u1'), 'RGBA')
 
 
 def slab(land):
@@ -178,7 +192,7 @@ LANDS = dict(
 
 
 def build(name):
-    land = LANDS[name]; L = dict(sky=sky(land), **land['make'](land), ground=ground(land), slab=slab(land), fore=fore(land))
+    land = LANDS[name]; L = dict(sky=sky(land), **land['make'](land), ground=ground(land), slab=slab(land), wall=wall(land), fore=fore(land)); mistband(land).save(f'{OUT}/{name}_mist.png', optimize=True)
     for k, v in L.items(): im = v.image(); im.quantize(96, method=Image.Quantize.FASTOCTREE).save(f'{OUT}/{name}_{k}.png', optimize=True) if k != 'sky' else im.convert('RGB').quantize(96).save(f'{OUT}/{name}_{k}.png', optimize=True)
     return name
 
