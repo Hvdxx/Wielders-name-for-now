@@ -36,7 +36,7 @@ const COLORS := {
 	"grass": [Color("2c3a20"), Color("66743a"), Color("a9ae5c"), Color("eef5b4")],
 	"sun": [Color("a8301a"), Color("ff8a2a"), Color("ffd86a"), Color("fffbe0")],
 	"abyss": [Color("0c2444"), Color("1f7a98"), Color("54e0e4"), Color("e8ffff")],
-	"elder": [Color("2c4a1c"), Color("6ca038"), Color("bce46c"), Color("ffe8f0")],
+	"elder": [Color("4a3a30"), Color("8c8246"), Color("f0b0bc"), Color("fff0ee")],
 }
 ## Damage multiplier of `att` against a target of element `def` ("" = none).
 static func matchup(att: String, def: String) -> float:

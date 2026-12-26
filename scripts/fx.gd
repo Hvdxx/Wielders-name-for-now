@@ -38,6 +38,8 @@ func impact(p: Vector2, elem, dir: float, big: bool) -> void:
 	shapes.append({"kind": "hit", "p": p + Vector2(randf_range(-4, 4), randf_range(-5, 5)), "elem": elem, "dir": dir, "r": 34.0 if big else 21.0, "a": randf() * TAU, "t": 0.0, "len": 0.17 if big else 0.13})
 	for i in 7 if big else 4: var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
+## A small tree in flower, up out of the ground and gone again.
+func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: shapes.append({"kind": "tree", "p": p, "elem": "elder", "h": h, "t": 0.0, "len": secs, "s": randf_range(-0.2, 0.2), "n": randi() % 97})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
 func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
@@ -58,6 +60,23 @@ func tick(dt: float) -> void:
 	for s in shapes: s.t += dt / s.len
 	shapes = shapes.filter(func(s): return s.t < 1.0); queue_redraw()
 
+const WOOD := [Color("38271e"), Color("5a4030"), Color("86664a")]
+const LEAF := [Color("3a4628"), Color("596232"), Color("828242"), Color("a8a05c")]
+func _tree(s: Dictionary) -> void:
+	var k: float = 1 - pow(1 - minf(1, s.t * 6), 3); var out: float = clampf((s.t - 0.78) / 0.22, 0, 1); k *= 1 - out * out; var h: float = s.h * k; if h < 3: return
+	var n := int(h / 2)
+	for i in n: # trunk, wide at the foot
+		var u := float(i) / n; var w: float = lerpf(s.h * 0.13, s.h * 0.05, u) + s.h * 0.07 * pow(1 - u, 6); var x: float = s.p.x + s.s * h * u * u; var y: float = s.p.y + 2 - u * h * 0.8
+		draw_rect(Rect2(roundf(x - w / 2), roundf(y - 2), roundf(w), 3), WOOD[0]); draw_rect(Rect2(roundf(x - w / 2), roundf(y - 2), roundf(w * 0.66), 3), WOOD[1]); draw_rect(Rect2(roundf(x - w / 2), roundf(y - 2), maxf(1, roundf(w * 0.24)), 3), WOOD[2])
+	var g: float = clampf(s.t * 7 - 0.5, 0, 1) * (1 - out); var top: Vector2 = s.p + Vector2(s.s * h, -h * 0.82); if g <= 0: return
+	for l in 3: # crown: three tones, light from the upper left
+		for q in [[-0.24, 0.04, 0.2], [0.25, 0.06, 0.19], [0.0, -0.13, 0.25], [-0.11, 0.09, 0.19], [0.14, -0.03, 0.2]]:
+			var r: float = q[2] * s.h * g * (1 - l * 0.27); _disc(top + Vector2(q[0], q[1]) * s.h * g - Vector2(l, l) * s.h * 0.028, r, LEAF[l])
+	for i in 9: var a: float = (s.n + i * 2.4); var at: Vector2 = top + Vector2(cos(a) * 0.36, sin(a) * 0.22 - 0.03) * s.h * g * (0.45 + 0.55 * fmod(a * 0.37, 1.0)); draw_rect(Rect2(at.round(), Vector2(4, 3)), Color("d87c98")); draw_rect(Rect2(at.round(), Vector2(3, 2)), Color("f4b4c4") if i % 3 else Color("fff0ee"))
+
+func _disc(p: Vector2, r: float, c: Color) -> void: # a round thing in 2 px steps
+	var y := -r; while y < r: var w := sqrt(maxf(0, r * r - y * y)); draw_rect(Rect2(roundf(p.x - w), roundf(p.y + y), roundf(w * 2), 3), c); y += 2
+
 func hue(e, k: float) -> Color: # k: 1 = just born, 0 = gone
 	if e is Color: return Color(e, minf(1, k * 2))
 	return Elements.color(e, 3 if k > 0.78 else 2 if k > 0.5 else 1 if k > 0.22 else 0)
@@ -73,6 +92,7 @@ func _draw() -> void:
 				var c := hue(s.elem, 1.0 - s.t * 0.7)
 				if fmod(s.t * 5, 1.0) < 0.75:
 					for w in [[5.0, Color(Elements.color(s.elem, 1), 0.5)], [3.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
+			"tree": _tree(s)
 			"spike":
 				var k: float = minf(1, s.t * 9) * (1.0 if s.t < 0.75 else (1 - s.t) * 4); var h: float = s.h * k; var tip: Vector2 = s.p + Vector2(s.s * h, -h); var w: float = s.w
 				if h > 1: _tri(s.p + Vector2(-w, 3), tip, s.p + Vector2(0, 3), Elements.color(s.elem, 2)); _tri(s.p + Vector2(0, 3), tip, s.p + Vector2(w, 3), Elements.color(s.elem, 1)); draw_line(s.p + Vector2(-w * 0.4, 2), tip, Elements.color(s.elem, 3), 1)

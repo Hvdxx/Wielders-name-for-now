@@ -86,7 +86,7 @@ def ground(land):
 
 def wall(land):
     """The side of a step, for as deep as it goes: 24 x 176, lit from the left. Used flipped for the other side."""
-    L = Layer(24, 176); st, earth, moss = land['stone'], land['earth'], land['moss']; s, gap = stones(48, 176, land['seed'] + 7, (17, 13)); yy, xx = np.mgrid[0:176, 0:24]; deep = np.clip(1 - xx / 26 - yy / 420, 0, 1); t = np.clip(s[:, :24] * .8 * (.45 + .6 * deep) + .04, 0, .99); L.c = st[(t * len(st)).astype(int)] * deep[..., None] ** .7 + earth[0] * (1 - deep[..., None] ** .7); L.c[gap[:, :24]] = earth[0]; L.a[:] = xx < 15 + 6 * np.sin(yy / 7.) * np.sin(yy / 3.1); L.c[:, 0] = L.c[:, 0] * .6 + st[-1] * .4; r = np.random.default_rng(3)
+    L = Layer(24, 176); st, earth, moss = land['stone'], land['earth'], land['moss']; s, gap = stones(48, 176, land['seed'] + 7, (17, 13)); yy, xx = np.mgrid[0:176, 0:24]; deep = np.clip(1 - xx / 26 - yy / 420, 0, 1); t = np.clip(s[:, :24] * .8 * (.45 + .6 * deep) + .04, 0, .99); L.c = st[(t * len(st)).astype(int)] * deep[..., None] ** .7 + earth[0] * (1 - deep[..., None] ** .7); L.c[gap[:, :24]] = earth[0]; L.a[:] = xx < 15 + 6 * np.sin(yy / 7.) * np.sin(yy / 3.1); r = np.random.default_rng(3)
     for y in range(0, 176, 5): k = int(r.uniform(0, 7) * (1 - y / 120)) if y < 100 else 0; L.put([x for x in range(max(0, k))], [y] * max(0, k), moss[min(len(moss) - 1, 2)])
     return L
 

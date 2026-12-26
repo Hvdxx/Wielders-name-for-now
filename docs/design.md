@@ -87,4 +87,4 @@ Figures are posed in 3D and seen from in front, to one side and a little above (
 A string's last blow, and a dive that lands, stop the game for three drawings: ink on white, light on black, then the element's own colour, with lines running to the point of the blow. Never more often than every 0.8 s, and off with "Light and heat effects".
 
 ## The lands
-Landmarks stand wherever the ground is level (`DECOR` in `tools/build_props.py`): five kinds for each land, some of them lit. Steps have masonry sides, old stones lie in the earth, and two banks of mist drift between the trees.
+No colour in the game is a bright green, Elderwood's included: his leaves are olive and his effects are blossom. Landmarks stand only where the ground is level for their whole width (`DECOR` in `tools/build_props.py`): five kinds for each land, some of them lit. Steps have masonry sides, old stones lie in the earth, and two banks of mist drift between the trees.

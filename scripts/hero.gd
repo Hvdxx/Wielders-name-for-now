@@ -264,7 +264,7 @@ func _wake(dt: float) -> void:
 			match elem:
 				"sun": g.pillar(at, "sun", 0.35, 9); g.jet(at, Vector2(-f * 0.3, -1), "sun", 8, 190, 0.4, -40)
 				"abyss": g.jet(at, Vector2(-f * 0.6, -1), "abyss", 12, 230, 0.3, 420)
-				_: g.spikes(at, elem, randf_range(20, 44), 0.7, 7); g.burst(at + Vector2(0, -20), Color("f4b4c4"), 4, 60, 40, 3, 1.0, 40)
+				_: g.tree(at, randf_range(22, 40), 1.1); g.burst(at + Vector2(0, -20), Color("f4b4c4"), 4, 60, 40, 3, 1.0, 40)
 		if rush_t > 0.07: rush_t = 0; g.ghost(spr, elem)
 		return
 	match elem:
@@ -440,7 +440,7 @@ func _titan_skill(dmg: float) -> void:
 		"elder": # what was a seed under every step he took
 			var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + me.max * 0.2); g.number(mid + Vector2(0, -40), "+%d" % int(me.max * 0.2), Color("b9e08a"), 16); game.sfx.hit("roots", 3); game.sfx.hit("bloom")
 			for i in range(1, 9): game.later(i * 0.05, func():
-				for s in [-1, 1]: var x: float = position.x + s * (24 + i * 27); g.spikes(Vector2(x, game.floor_at(x, position.y - 6)), "elder", 46 + 40 * randf(), 1.2, 12); g.burst(Vector2(x, position.y - 40), Color("f4b4c4"), 6, 90, 60, 3, 1.4, 30); game.strike(Rect2(x - 15, position.y - 96, 30, 104), dmg * 0.8, "elder", 40, true, position.x, "hold"))
+				for s in [-1, 1]: var x: float = position.x + s * (24 + i * 27); g.tree(Vector2(x, game.floor_at(x, position.y - 6)), 52 + 40 * randf(), 1.7); g.burst(Vector2(x, position.y - 40), Color("f4b4c4"), 6, 90, 60, 3, 1.4, 30); game.strike(Rect2(x - 15, position.y - 96, 30, 104), dmg * 0.8, "elder", 40, true, position.x, "hold"))
 
 func _grow() -> void:
 	form = Kit.TITAN.time + game.mods.form; game.tips.form = true; state = "free"; spr.setup(kit.titan); spr.squash = -0.3; safe = 1.0; chain = 0; team[now].cd = 0; team[now].hp = minf(team[now].max, team[now].hp + team[now].max * 0.25); game.end_change(self)

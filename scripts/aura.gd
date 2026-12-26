@@ -72,6 +72,6 @@ func _draw() -> void:
 				var x := (i - 12) * 5.0 + (h(i) - 0.5) * 4; if (i % 2 == 0) == front: continue
 				var g := clampf(k * 1.9 - h(i + 20) * 0.8, 0, 1); var H := (7 + 15 * h(i + 5)) * g; if H < 1: continue
 				var b := sin(t * 1.4 + i) * 2; _px(x, -H, 2, H + 1, C[0] if i % 3 else C[1]); _px(x + b - 1, -H, 4, 3, C[1]); if g > 0.7 and i % 3 == 0: var f: Color = [Color("f4b4c4"), Color("ffffff"), Color("f0e0a0")][i % 9 / 3]; _px(x + b - 2, -H - 2, 6, 3, f); _px(x + b - 1, -H - 4, 3, 7, f); _px(x + b, -H - 1, 2, 2, Color("ffd86a"))
-			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 100 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), C[2]][i % 3], sin(q * PI))) # petals
+			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 100 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), Color("d87c98")][i % 3], sin(q * PI))) # petals
 
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())

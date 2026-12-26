@@ -18,6 +18,7 @@ const CAMPS := [0, -1330, -3000, 2040, 3600, 5120]  ## campfires: rest, wake her
 const SHRINE := -4560          ## where the Braided Stone is earned
 ## Small shrines where an element is still at work: fight beside them, and strike them while they wake.
 const ALTARS := [[-4100, "water"], [-2150, "fire"], [-700, "water"], [960, "grass"], [2820, "fire"], [4380, "grass"], [5700, "water"]]
+const WIDTH := [[26, 28, 50, 14, 24], [28, 26, 62, 36, 24], [32, 66, 32, 30, 30], [16, 16, 36, 18, 46]] ## half as wide as each landmark is, by land: none may hang over a step
 var decor := []                ## {x, n, land, flip}: things that stand about
 var altars := []               ## {x, elem, t, heat, spent, braid}
 const THRONE := 6420           ## the Warden
@@ -52,10 +53,12 @@ func build() -> void:
 	altars.append({"x": float(SHRINE), "elem": "fire", "t": 0.0, "heat": 0.0, "spent": 0.0, "braid": true})
 	var q2 := RandomNumberGenerator.new(); q2.seed = 77; x = X0 + 260; var prev := -1
 	while x < X1 - 260: # landmarks, wherever there is level ground and nothing else
-		var w := 0; for k in range(-40, 41, 16): w = maxi(w, absi(ground(x + k) - ground(x)))
-		if w < 2 and CAMPS.all(func(c): return absf(c - x) > 120) and ALTARS.all(func(a): return absf(a[0] - x) > 150) and absf(x - SHRINE) > 130 and absf(x - THRONE) > 90:
-			var which := q2.randi_range(0, 4); if which == prev: which = (which + 1) % 5
-			prev = which; decor.append({"x": x, "n": which, "land": ["gloam", "hollow", "cinder", "spire"].find(region(x).land), "flip": q2.randf() < 0.5}); x += q2.randi_range(130, 260)
+		var land: int = ["gloam", "hollow", "cinder", "spire"].find(region(x).land); var room := 0; while room < 70 and ground(x - room - 4) == ground(x) and ground(x + room + 4) == ground(x) and region(x - room - 4).land == region(x + room + 4).land: room += 4
+		var fits := range(5).filter(func(n): return WIDTH[land][n] <= room and n != prev)
+		if fits.size() and CAMPS.all(func(c): return absf(c - x) > 120) and ALTARS.all(func(a): return absf(a[0] - x) > 150) and absf(x - SHRINE) > 130 and absf(x - THRONE) > 90 and REGIONS.all(func(g): return absf(g.from - x) > 50):
+			var used := func(n): return decor.filter(func(d): return d.land == land and d.n == n).size()
+			fits.sort_custom(func(a, b): return used.call(a) < used.call(b) or used.call(a) == used.call(b) and WIDTH[land][a] > WIDTH[land][b]); prev = fits[0] # whatever has been seen least; a big thing first, since few places hold one
+			decor.append({"x": x, "n": prev, "land": land, "flip": q2.randf() < 0.5}); x += q2.randi_range(120, 230)
 		else: x += 24
 	for prop in ["decor", "decor_glow", "camp", "flame"]: tex[prop] = load("res://assets/scenery/%s.png" % prop)
 	for g in REGIONS: for p in ["ground", "slab", "wall"]: tex[g.land + p] = load("res://assets/scenery/%s_%s.png" % [g.land, p])
@@ -121,6 +124,10 @@ class Chunk extends Node2D:
 			if x < X0 - 700 or x > X1 + 700: x += COL; continue
 			var g := world.region(x); var h := world.ground(x) if x >= X0 and x < X1 else 40; var t: Texture2D = world.tex[g.land + "ground"]; var u := posmod(x, 1280); var L := {"gloam": Color("0a090f"), "hollow": Color("060814"), "cinder": Color("0d080d"), "spire": Color("08060f")}
 			draw_rect(Rect2(x, h + 120, COL, 560), L[g.land]); draw_texture_rect_region(t, Rect2(x, h - 26, COL, 150), Rect2(u, 0, COL, 150))
+			for g2 in REGIONS: # one land runs out into the next over a few steps
+				if g2.from <= X0 or absf(x + COL / 2.0 - g2.from) > 100: continue
+				var far: Dictionary = world.region(g2.from - 4 if x >= g2.from else g2.from + 4)
+				for q in range(0, COL, 4): var a := roundf(clampf(0.5 - absf(x + q + 2 - g2.from) / 200.0, 0, 0.5) * 12) / 12; if a > 0: draw_texture_rect_region(world.tex[far.land + "ground"], Rect2(x + q, h - 26, 4, 150), Rect2(u + q, 0, 4, 150), Color(1, 1, 1, a))
 			for s in [-1, 1]: # the shaded face of a step
 				if x + s * COL >= X0 and x + s * COL < X1 and world.ground(x + s * COL) > h + 7: _side(x, h, world.ground(x + s * COL) - h, s, world.tex[g.land + "wall"])
 			x += COL
