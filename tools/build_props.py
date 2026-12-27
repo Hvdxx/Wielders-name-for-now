@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from pixels import Canvas, auto, ramp
+from fine import Fine, more
 O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'scenery'); N = 12
 RED, ORANGE, GOLD, WHITE = (np.array([ramp(h)[0]] * 2) for h in ('#b8321c', '#f0702a', '#ffb93e', '#fff0b0'))
 
@@ -76,14 +77,32 @@ def d_robed(c, x, y): c.poly(P_(x, y, (-14, 0), (-14, 8), (14, 8), (14, 0)), NIG
 def d_bell(c, x, y): c.poly(P_(x, y, (-24, 2), (-22, 12), (-10, 26), (2, 32), (12, 28), (6, 14), (10, 0)), BRASS, curve=True, base=.5); c.tube(P_(x, y, (-25, 6), (8, -1)), [2.2, 2.2], BRASS, base=.7); c.tube(P_(x, y, (2, 31), (8, 36), (13, 30)), [1.8, 1.8, 1.6], BRASS); c.tube(P_(x, y, (-14, 22), (-9, 13), (-13, 5)), [.8, .8, .5], NIGHT[:2]); [c.poly(P_(x, y, (a - w, 0), (a - w * .6, h), (a + w * .8, h * .8), (a + w, 0)), NIGHT, base=.6) for a, w, h in ((20, 7, 9), (31, 4, 6))]
 def d_banner(c, x, y): c.tube(P_(x, y, (0, 0), (0, 70)), [1.7, 1.2], WOOD); c.tube(P_(x, y, (-15, 66), (15, 66)), [1.2, 1.2], BRASS); c.ball(P_(x, y, (0, 72))[0], 2.4, 2.4, BRASS); c.poly(P_(x, y, (-13, 65), (13, 65), (12, 34), (8, 22), (4, 30), (-1, 18), (-6, 28), (-12, 24)), CLOTH, base=.6); [c.tube(P_(x, y, (q, 60), (q * .4, 50), (q, 40)), [1, 1, 1], BRASS) for q in (-6, 6)]; c.ball(P_(x, y, (0, 50))[0], 2.8, 2.8, BRASS); [c.ball(P_(x, y, (a, 1.4))[0], 4, 3, NIGHT, base=.6) for a in (-5, 5)]
 def d_gate(c, x, y): [c.poly(P_(x, y, *q), NIGHT, base=b) for q, b in ((((-44, 0), (-43, 62), (-39, 72), (-30, 66), (-30, 0)), .6), (((30, 0), (30, 46), (35, 40), (43, 44), (44, 0)), .56), (((-34, 60), (-20, 74), (2, 78), (0, 70), (-16, 66), (-30, 54)), .7))]; [c.tube(P_(x, y, (a, h), (a + 9, h)), [.6, .6], NIGHT[:2]) for a, h in ((-42, 14), (-41, 30), (-42, 46), (32, 14), (32, 30))]; [c.poly(P_(x, y, (a - w, 0), (a - w * .5, h), (a + w * .7, h * .8), (a + w, 0)), NIGHT, base=.62) for a, w, h in ((-10, 8, 9), (6, 6, 6), (18, 7, 10))]; [c.tube(P_(x, y, (-37, 20 + i * 12), (-34, 24 + i * 12), (-37, 28 + i * 12)), [.8, .8, .8], WAX, True) for i in range(3)]
-DECOR = dict(gloam=(d_shrooms, d_face, d_arch, d_lantern, d_stump), hollow=(d_coral, d_clam, d_ship, d_column, d_lamps), cinder=(d_shards, d_bones, d_vent, d_burnt, d_blades), spire=(d_candles, d_robed, d_bell, d_banner, d_gate))
+MARB, GILT, SKYG = W_('#4a4666', '#7c7490', '#b0a4b0', '#dccfc4', '#fbf0dc'), W_('#6a4420', '#a87430', '#e0ac48', '#fbe08c'), W_('#94803e', '#c0a044', '#e4c860', '#f8e898')
+def d_colonnade(c, x, y): [(c.poly(P_(x, y, (a - 6, 0), (a - 5, h), (a + 5, h), (a + 6, 0)), MARB, base=.6), c.poly(P_(x, y, (a - 8, h), (a - 8, h + 5), (a + 8, h + 5), (a + 8, h)), MARB, base=.74), [c.tube(P_(x, y, (a + q, 3), (a + q, h - 3)), [.5, .5], MARB[:2]) for q in (-2, 2)]) for a, h in ((-34, 56), (-8, 56), (20, 30))]; c.poly(P_(x, y, (-44, 61), (-42, 69), (2, 69), (0, 61)), MARB, base=.68); c.poly(P_(x, y, (30, 0), (34, 10), (48, 8), (46, 0)), MARB, base=.6); blades(c, x + 20, y, 8, 12, SKYG)
+def d_goldtree(c, x, y): c.tube(P_(x, y, (0, 0), (-3, 18), (4, 34), (0, 48)), [6, 4.4, 3.4, 1.6], MARB[:4]); [c.tube(P_(x, y, *q), [2.8, 2, .8], MARB[:4]) for q in (((1, 28), (14, 36), (22, 46)), ((0, 24), (-14, 32), (-20, 42)))]; c.cloud([(x + a, y - b, q) for a, b, q in ((-20, 46, 9), (-8, 58, 11), (8, 62, 11), (22, 50, 9), (2, 48, 9))], GILT, .6); [c.ball(P_(x, y, (a, b))[0], 1.3, 1.3, WAX, True) for a, b in ((-18, 50), (-4, 60), (12, 56), (22, 46))]; blades(c, x, y, 9, 9, SKYG)
+def d_birdstone(c, x, y): c.poly(P_(x, y, (-14, 0), (-12, 14), (12, 14), (14, 0)), MARB, base=.6); c.poly(P_(x, y, (-10, 14), (-12, 34), (-4, 48), (6, 46), (10, 30), (8, 14)), MARB, curve=True, base=.64); c.poly(P_(x, y, (-6, 40), (-26, 56), (-34, 44), (-24, 26), (-8, 18)), MARB, base=.56); c.ball(P_(x, y, (6, 50))[0], 6, 6, MARB, base=.7); c.poly(P_(x, y, (10, 53), (20, 48), (10, 47)), GILT); c.tube(P_(x, y, (-7, 8), (7, 8)), [1.4, 1.4], WAX, True)
+def d_chimes(c, x, y): [c.tube(P_(x, y, (a, 0), (a * .9, 52)), [1.8, 1.4], WOOD) for a in (-18, 18)]; c.tube(P_(x, y, (-24, 52), (0, 56), (24, 52)), [2, 2.4, 2], WOOD); [(c.tube(P_(x, y, (a, 52), (a, 52 - l * .4)), [.4, .4], BRASS), c.tube(P_(x, y, (a, 52 - l * .4), (a + 1, 52 - l)), [1.6, 1.6], GILT, base=.7)) for a, l in ((-11, 22), (-4, 30), (4, 26), (11, 19))]; blades(c, x, y, 8, 9, SKYG)
+def d_kite(c, x, y): c.tube(P_(x, y, (-8, 0), (-6, 56)), [1.6, 1.1], WOOD); c.tube(bend_([(x - 6, y - 56), (x + 10, y - 60), (x + 26, y - 70)]), [.4] * 9, BRASS); c.poly(P_(x, y, (26, 58), (36, 72), (28, 84), (16, 72)), CLOTH, base=.6); [c.poly(P_(x, y, (a, b), (a + 5, b + 3), (a + 4, b - 4)), GILT) for a, b in ((22, 52), (17, 44), (20, 35))]; c.poly(P_(x, y, (-6, 54), (16, 48), (8, 42), (17, 35), (-6, 32)), SEA[1:], base=.62); blades(c, x - 6, y, 7, 9, SKYG)
+def bend_(P): P = [np.array(p, float) for p in P]; return [(1 - t) ** 2 * P[0] + 2 * t * (1 - t) * P[1] + t * t * P[2] for t in np.linspace(0, 1, 9)]
+def gate(c, x, y): # stones round a wind that only goes up
+    for s in (-1, 1): c.poly(P_(x, y, (s * 38, 0), (s * 36, 62), (s * 30, 74), (s * 24, 60), (s * 24, 0)), MARB, base=.6); [c.tube(P_(x, y, (s * 30 - 3, 16 + i * 15), (s * 30 + 2, 22 + i * 15), (s * 30 - 3, 27 + i * 15)), [1, 1, 1], WAX, True) for i in range(3)]; c.poly(P_(x, y, (s * 46, 0), (s * 44, 7), (s * 20, 7), (s * 18, 0)), MARB, base=.72); blades(c, x + s * 34, y, 6, 9, MOSS)
+    c.tube(P_(x, y, (-20, 2), (0, 4), (20, 2)), [2, 2.4, 2], MARB)
+class Set(Fine):
+    """The brush the great ones are painted with, which knows by its colours what a thing is made of."""
+    MADE = {'bark': WOOD, 'stone': ROCK, 'scale': SEA, 'flesh': REEF, 'leaf': KELP, 'bone': BONE, 'iron': BRASS, 'cloth': CLOTH, 'moss': MOSS}; MADE_ = [(k, v[0] / v[0].sum()) for k, v in MADE.items()] + [('stone', v[0] / v[0].sum()) for v in (CHAR, NIGHT, MARB)]
+    def _as(self, ram, glow): h = np.asarray(ram)[0]; self.tex = None if glow or len(ram) < 3 else min(self.MADE_, key=lambda q: np.abs(q[1] - h / max(1, h.sum())).sum())[0]; return ram if glow or len(ram) < 3 else more(ram)
+    def tube(self, pts, radii, ram, glow=False, **q): ram = self._as(ram, glow); self.tex = self.tex if max(radii) > 1.6 else None; super().tube(pts, radii, ram, glow, **q)
+    def ball(self, c, rx, ry, ram, glow=False, **q): super().ball(c, rx, ry, self._as(ram, glow), glow, **q)
+    def poly(self, pts, ram, glow=False, **q): super().poly(pts, self._as(ram, glow), glow, **q)
+    def cloud(self, balls, ram, base=.5): r = np.random.default_rng(7); ram = self._as(ram, False); self.tex = 'moss'; Fine.cloud(self, [(x + a * q, y + b * q, q * z) for x, y, q in balls for a, b, z in [(r.uniform(-.7, .7), r.uniform(-.6, .6), r.uniform(.42, .7)) for _ in range(7)]], ram, base)
+DECOR = dict(gloam=(d_shrooms, d_face, d_arch, d_lantern, d_stump), hollow=(d_coral, d_clam, d_ship, d_column, d_lamps), cinder=(d_shards, d_bones, d_vent, d_burnt, d_blades), spire=(d_candles, d_robed, d_bell, d_banner, d_gate), sky=(d_colonnade, d_goldtree, d_birdstone, d_chimes, d_kite))
 
 
 def decor():
     """decor.png: a row for each land, five things to a row in cells of 132 x 88, foot 4 px above the bottom; decor_glow.png holds what shines."""
-    A = Image.new('RGBA', (132 * 5, 88 * 4)); B = A.copy()
+    A = Image.new('RGBA', (132 * 5, 88 * len(DECOR))); B = A.copy()
     for j, land in enumerate(DECOR):
-        for i, fn in enumerate(DECOR[land]): c = Canvas(132, 88); fn(c, 66, 84); c.finish(); A.paste(c.image(), (i * 132, j * 88)); B.paste(c.glow_image(), (i * 132, j * 88))
+        for i, fn in enumerate(DECOR[land]): c = Set(132, 88); fn(c, 66, 84); c.finish(); A.paste(c.image(), (i * 132, j * 88)); B.paste(c.glow_image(), (i * 132, j * 88))
     return A, B
 
 
@@ -101,6 +120,7 @@ def sign(e, n, fine=True):
     elif e == 'grass':
         c.poly(P((14.6, .8), (14.8, 6), (12.4, 11), (7.6, 13), (3.4, 11.6), (2.6, 7.6), (5.4, 3.6), (10, 1.6)), ramp('#4c6a2c', '#7c9a3c', '#a9be58'), curve=False, base=.55); c.poly(P((14.6, .8), (14.8, 6), (12.4, 11), (7.6, 13), (4.4, 12)), F('#5a7a32')); T(((1, 15.6), (4.6, 11.4), (9, 6.6), (12.6, 3)), (1.0, .8, .6, .4), F('#e4ec9c'))
         if n > 8: T(((7.4, 8.4), (6.4, 5.8)), (.45, .4), F('#e4ec9c')); T(((9.6, 6), (12.6, 6.2)), (.45, .4), F('#e4ec9c'))
+    elif e == 'wind': [T(q, (1.1, 1.3, 1.2, .6), F(h)) for q, h in ((((1, 5.6), (8, 5.4), (12.6, 4), (10.6, 1.8)), '#fff4dc'), (((1.6, 8.8), (10, 8.8), (15, 7), (13.4, 4.6)), '#e8d8b8'), (((1, 12), (7, 12.2), (11.4, 13.6), (9, 15.2)), '#fff4dc'))]
     elif e == 'abyss':
         c.ball((8 * u, 8 * u), 7.6 * u, 7.6 * u, F('#0f2f52')); [c.tube(P(*[(8 + math.cos(a + k) * (7.2 - a * .95), 8 + math.sin(a + k) * (7.2 - a * .95)) for a in np.linspace(0, 6.4, 22)]), [max(.4, q * u) for q in np.linspace(1.3, .4, 22)], F(h)) for k, h in ((0, '#2f98b0'), (math.pi, '#54e0e4'))]; c.ball((8 * u, 8 * u), 1.7 * u, 1.7 * u, F('#e8ffff'))
     else:
@@ -113,8 +133,8 @@ def sign(e, n, fine=True):
 SIZES = (8, 15, 24)
 def signs():
     """signs.png: a column for each element, a row for each size, and the same again in grey for what you do not have yet."""
-    S = Image.new('RGBA', (6 * 28, 2 * 28 * 3))
-    for i, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder')):
+    S = Image.new('RGBA', (7 * 28, 2 * 28 * 3))
+    for i, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder', 'wind')):
         for j, n in enumerate(SIZES): im = sign(e, n); S.paste(im, (i * 28, j * 28)); a = np.asarray(im).astype(float).copy(); l = a[..., :3].mean(-1, keepdims=True); a[..., :3] = l * .42 + np.array([20, 18, 28]); S.paste(Image.fromarray(a.clip(0, 255).astype('u1')), (i * 28, (j + 3) * 28))
     return S
 
@@ -135,6 +155,7 @@ def altar(e):
 
 
 if __name__ == '__main__':
+    c = Set(110, 88); gate(c, 55, 84); c.finish(); q = c.image(); q.alpha_composite(c.glow_image()); q.save(f'{O}/gate.png', optimize=True)
     a, b = decor(); a.save(f'{O}/decor.png', optimize=True); b.save(f'{O}/decor_glow.png', optimize=True); signs().save(f'{O}/signs.png', optimize=True)
     for e in ('fire', 'water', 'grass'): a, g_ = altar(e); a.save(f'{O}/altar_{e}.png', optimize=True); g_.save(f'{O}/altar_{e}_glow.png', optimize=True)
     c = camp(); a = c.image(); a.alpha_composite(c.glow_image()); a.save(f'{O}/camp.png', optimize=True); S = Image.new('RGBA', (40 * N, 56))

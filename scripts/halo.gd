@@ -3,7 +3,7 @@ extends Node2D
 ## Light spilling from everything that shines: a soft glow over each blow, shot and fire, a flare
 ## across the picture when a giant arrives, and beams that lean through the wood and the caves.
 var game: Game
-var rays := {"gloam": Color("9fd6c0"), "hollow": Color("5aa8e0"), "cinder": Color("ffb060"), "spire": Color("b08ae0")}
+var rays := {"gloam": Color("9fd6c0"), "hollow": Color("5aa8e0"), "cinder": Color("ffb060"), "spire": Color("b08ae0"), "sky": Color("fff0c8")}
 
 func _ready() -> void: var m := CanvasItemMaterial.new(); m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
 func _hue(e, i := 1) -> Color: return e if e is Color else Elements.color(e, i)
@@ -30,7 +30,7 @@ func _draw() -> void:
 
 ## Five beams that drift slowly, only where there is a sky or a crack for them to come through.
 func _beams() -> void:
-	var land: String = game.world.region(game.cam.x + 320).land; var day := 0.35 + 0.65 * clampf(0.6 - cos(game.day * TAU), 0, 1); var c: Color = rays[land]; var a = {"gloam": 0.2, "hollow": 0.22, "cinder": 0.1, "spire": 0.12}[land] * day
+	var land: String = game.world.region(game.cam.x + 320).land; var day := 0.35 + 0.65 * clampf(0.6 - cos(game.day * TAU), 0, 1); var c: Color = rays[land]; var a = {"gloam": 0.2, "hollow": 0.22, "cinder": 0.1, "spire": 0.12, "sky": 0.1}[land] * day
 	for i in 5:
 		var x := fposmod(i * 197.0 - game.cam.x * 0.45 + sin(game.clock * 0.07 + i) * 24, 900.0) - 130; var w := 26.0 + (i * 37 % 5) * 9; var b = a * (0.65 + 0.35 * sin(game.clock * 0.4 + i * 2.1)); var o := game.cam
 		draw_polygon(PackedVector2Array([o + Vector2(x + 60, -10), o + Vector2(x + 60 + w * 0.6, -10), o + Vector2(x - 60 + w * 1.5, 330), o + Vector2(x - 60, 330)]), PackedColorArray([Color(c, b), Color(c, b * 0.7), Color(c, 0), Color(c, 0)]))

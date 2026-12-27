@@ -152,12 +152,12 @@ func _stalk(r: Dictionary, s: Ride) -> void:
 		for sd in [-1, 1]: _px(b.x + sd * 15 - (6 if sd < 0 else 0), b.y - 12, 6, 3, L[2]); _px(b.x + sd * 15 - (4 if sd < 0 else 0), b.y - 13, 4, 1, L[3])
 	for q in [-1, 1]: # side roots gripping the ground on each side, at the height it has there
 		for i in 11: var x: float = r.x + q * (5 + i * 2.2); var y := float(game.world.ground(x)); if absf(y - r.y) < 12: _px(x, y - 5 * (1 - i / 11.0) * k, 3, 6 * (1 - i / 11.0) * k + 2, B[1])
-		var c: Color = {"gloam": Color("54685f"), "hollow": Color("3c6474"), "cinder": Color("7a4e40"), "spire": Color("5c4e64")}[game.world.region(r.x).land]
+		var c: Color = {"gloam": Color("54685f"), "hollow": Color("3c6474"), "cinder": Color("7a4e40"), "spire": Color("5c4e64"), "sky": Color("bcb0b0")}[game.world.region(r.x).land]
 		for i in 3: var x: float = r.x + q * (11 + i * 6); var y := float(game.world.ground(x)); if absf(y - r.y) < 12: _px(x - 3, y - (4 - i) * k, 7 - i, 4 - i, c.darkened(0.25)); _px(x - 3, y - (4 - i) * k, 7 - i, 1, c.lightened(0.25)) # stones it has lifted
 
 ## The bark takes the colour of the land it grows from.
 func _bark() -> Array:
-	var c: Color = {"gloam": Color(1, 1, 1), "hollow": Color(0.62, 0.8, 1.05), "cinder": Color(1.05, 0.78, 0.68), "spire": Color(0.86, 0.76, 1.05)}[game.world.region(game.cam.x + 320).land]; return BARK.map(func(q): return q * c)
+	var c: Color = {"gloam": Color(1, 1, 1), "hollow": Color(0.62, 0.8, 1.05), "cinder": Color(1.05, 0.78, 0.68), "spire": Color(0.86, 0.76, 1.05), "sky": Color(1.2, 1.12, 1.1)}[game.world.region(game.cam.x + 320).land]; return BARK.map(func(q): return q * c)
 
 func _root(s: Ride) -> void:
 	if under: return

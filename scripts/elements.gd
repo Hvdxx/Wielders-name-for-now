@@ -37,13 +37,14 @@ const COLORS := {
 	"azure": [Color("2430a8"), Color("3f6cff"), Color("a4d0ff"), Color("ffffff")],
 	"abyss": [Color("0c2444"), Color("1f7a98"), Color("54e0e4"), Color("e8ffff")],
 	"elder": [Color("4a3a30"), Color("8c8246"), Color("f0b0bc"), Color("fff0ee")],
+	"wind": [Color("7c7090"), Color("cdbfae"), Color("fbeed2"), Color("ffffff")], ## nobody's yet: only the sky's own
 }
 ## Damage multiplier of `att` against a target of element `def` ("" = none).
 static func matchup(att: String, def: String) -> float:
 	var a: String = FAMILY.get(att, "")
 	if a == "" or def == "": return 1.0
 	if BEATS[a] == def: return STRONG
-	if BEATS[def] == a: return WEAK
+	if BEATS.get(def, "") == a: return WEAK
 	return 1.0
 
 ## What `element` sets off on something carrying `mark`, or "".

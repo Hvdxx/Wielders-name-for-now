@@ -3,7 +3,7 @@ extends Control
 ## Buttons for phones: a stick on the left half, moves on the right. Appears at the first touch.
 ## Everything it presses goes through the same input as the keys.
 
-const BUTTONS := {"attack": [Vector2(574, 300), 27, "HIT"], "jump": [Vector2(516, 324), 21, "JUMP"], "skill": [Vector2(604, 240), 20, "SKILL"], "dash": [Vector2(528, 272), 19, "DASH"], "form": [Vector2(552, 222), 18, "FORM"], "ally": [Vector2(500, 222), 17, "CALL"], "next": [Vector2(612, 186), 17, "SWAP"], "tree": [Vector2(600, 78), 16, "TREE"], "use": [Vector2(466, 296), 17, "USE"], "pause": [Vector2(330, 16), 12, "II"]}
+const BUTTONS := {"attack": [Vector2(574, 300), 27, "HIT"], "jump": [Vector2(516, 324), 21, "JUMP"], "skill": [Vector2(604, 240), 20, "SKILL"], "dash": [Vector2(528, 272), 19, "DASH"], "form": [Vector2(552, 222), 18, "FORM"], "ally": [Vector2(500, 222), 17, "CALL"], "next": [Vector2(612, 186), 17, "SWAP"], "tree": [Vector2(600, 78), 16, "TREE"], "map": [Vector2(560, 78), 16, "MAP"], "use": [Vector2(466, 296), 17, "USE"], "pause": [Vector2(330, 16), 12, "II"]}
 var game: Game
 var on := false
 var fingers := {}  ## finger -> button name, or "stick"
@@ -38,7 +38,7 @@ func shows(b: String) -> bool:
 	match b:
 		"next": return game.hero.team.size() > 1
 		"form": return game.mods.can_form > 0
-		"ally": return game.mods.ally > 0
+		"ally": return game.mods.ally > 0 or game.mods.ward > 0
 		"use": return game.hud.near != ""
 	return true
 

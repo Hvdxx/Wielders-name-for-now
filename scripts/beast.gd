@@ -1,0 +1,114 @@
+class_name Beast
+extends Foe
+## The great ones, one to a land (painted by tools/build_bosses.py, numbers in Kit.BEASTS). Each has
+## three ways to hurt you, shows which is coming, and grows worse at half its strength.
+var angry := false
+var step := 0           ## how far through the present attack it has got
+var from := 0.0
+
+func setup(g: Game, k: String, _e: String, x: float, lv := 1) -> void:
+	game = g; kind = k; cfg = Kit.BEASTS[k]; elem = cfg.elem; level = lv; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup(k); spr.face = 1 if game.hero.position.x > x else -1; spr.modulate.a = 0; t = 0; rest = 1.2; state = "in"
+	game.glow.pillar(Vector2(x, game.world.ground(x)), elem, 1.0, 46); game.glow.burst(mid, elem, 60, 260, 60, 5, 1.0); game.shake(14); spr.play("b", 1.4)
+
+func _dmg() -> float: return cfg.dmg * (1 + (level - 1) * 0.085)
+func _box(x0: float, x1: float, y0: float, y1: float) -> Rect2: return Rect2(position.x + (x0 if spr.face > 0 else -x1), position.y - y1, x1 - x0, y1 - y0)
+
+func _move(dt: float, d: float) -> void:
+	var a := absf(d); spr.face = 1 if d > 0 else -1; var want: float = cfg.near
+	if rest <= 0 and game.hero.state != "down": _attack(a); return
+	var v: float = cfg.speed * (1.3 if angry else 1.0); vel.x = move_toward(vel.x, signf(d) * v if a > want + 20 else -signf(d) * v * 0.7 if a < want - 50 else 0.0, dt * 340)
+	if absf(vel.x) > 8 or cfg.has("fly"): spr.play("run", 0.9 * cfg.speed / maxf(30, absf(vel.x)) if not cfg.has("fly") else 0.8, true, false)
+	else: spr.play("idle", 1.4, true, false)
+
+func _attack(a: float) -> void:
+	var opts := ["a", "b", "c"]; if a > 190: opts = {"antler": ["a", "b"], "lure": ["b", "c"], "kiln": ["b", "a"], "roc": ["a", "c"]}[kind]
+	opts.erase(act); act = opts[randi() % opts.size()]; hit = false; step = 0; from = position.x; _go("strike"); spr.play(act, cfg.secs[act] * (0.84 if angry else 1.0), false); game.sfx.hit("warn", -4); game.glow.number(position + Vector2(0, -cfg.h - 26), "!", Elements.color(elem, 2), 24)
+
+func _strike(_dt: float) -> void:
+	var k := spr.t; var f := spr.face; var g := game.glow; var h := game.hero; var dt := _dt
+	match kind + "_" + act:
+		"antler_a": # lowers its head, and then the head arrives
+			if k < 0.3: vel.x = move_toward(vel.x, -f * 30, 400 * dt); if randf() < dt * 30: game.lit.jet(position + Vector2(-f * 40, -4), Vector2(-f, -0.6), Color("6b6a5e"), 2, 160)
+			elif k < 0.86:
+				vel.x = f * (430 if angry else 370); if step == 0: step = 1; game.sfx.hit("roar", -2); game.shake(6)
+				if randf() < dt * 50: g.burst(position + Vector2(-f * 30, -6), elem, 2, 120, 40, 4, 0.6); game.lit.jet(position + Vector2(-f * 40, -2), Vector2(-f, -0.5), Color("6b6a5e"), 1, 140)
+				if not hit and _bite2(_box(40, 130, 0, 110), _dmg() * 1.2): hit = true
+				if position.x < game.left + 40 and f < 0 or position.x > game.right - 40 and f > 0: vel.x = 0; spr.t = 0.88; game.shake(16); game.sfx.hit("slam", 2); g.ring(mid + Vector2(f * 90, 0), 90, elem, 0.5); if angry: _line(f * -1, 5)
+			else: vel.x = move_toward(vel.x, 0, 1500 * dt)
+		"antler_b": # up, and down, and the ground comes up to meet it
+			vel.x = 0; if step == 0 and k > 0.56: step = 1; game.shake(16); game.sfx.hit("slam", 3); game.sfx.hit("roots", 1); g.ring(position + Vector2(f * 46, 0), 110, elem, 0.5, 0.25); _bite2(_box(10, 110, 0, 80), _dmg() * 1.2); _line(1, 6); _line(-1, 6)
+		"antler_c": # hooks, and lets go everything caught in its antlers
+			vel.x = move_toward(vel.x, 0, 500 * dt); if step == 0 and k > 0.46:
+				step = 1; game.sfx.hit("whoosh", 2, 0.5); g.slash(position + Vector2(f * 70, -90), 96, 1.6 if f > 0 else PI - 1.6, -1.7 if f > 0 else PI + 1.7, elem, 30, 0.34); _bite2(_box(20, 150, 0, 170), _dmg())
+				for i in 9 if angry else 6: var a := -0.95 + i * 0.22; game.shoot({"p": position + Vector2(f * 90, -130), "v": Vector2(f * cos(a), sin(a) * 0.7 + 0.2) * 250, "g": 150.0, "elem": elem, "dmg": _dmg() * 0.6, "mine": false, "r": 8, "life": 3.0})
+		"lure_a": # it does not chew
+			if k < 0.36: vel = vel.move_toward(Vector2(-f * 70, -10), 500 * dt)
+			elif k < 0.6:
+				if step == 0: step = 1; vel = (h.mid - mid).normalized() * (480 if angry else 400); game.sfx.hit("whoosh", 2, 0.5)
+				if not hit and _bite2(_box(0, 92, 40, 140), _dmg() * 1.3): hit = true
+			else: vel = vel.move_toward(Vector2.ZERO, 900 * dt); if step == 1: step = 2; game.shake(8); game.sfx.hit("punch", 2, 0.5)
+		"lure_b": # the light gets very bright
+			vel = vel.move_toward(Vector2.ZERO, 400 * dt); var n := 7 if angry else 5
+			if k > 0.34 and step < n and k > 0.34 + step * 0.07: var p := position + Vector2(f * 96, -160); var a := (h.mid - p).angle() + (step - (n - 1) / 2.0) * 0.17; game.shoot({"p": p, "v": Vector2.from_angle(a) * 235, "elem": elem, "dmg": _dmg() * 0.6, "mine": false, "r": 9, "life": 3.0}); g.ring(p, 26, elem, 0.25); game.sfx.hit("splash", -5, 1.3); step += 1
+		"lure_c": # goes down; look at your feet
+			vel = Vector2.ZERO
+			if k < 0.34: position.y += 330 * dt; spr.modulate.a = clampf(1 - k * 3, 0, 1); if randf() < dt * 60: g.jet(Vector2(position.x + randf_range(-50, 50), game.world.ground(position.x)), Vector2(0, -1), elem, 2, 200, 0.4, 420)
+			elif step == 0: step = 1; position.x = clampf(h.position.x + h.vel.x * 0.3, game.left + 70, game.right - 70); game.warn_at(position.x, 62, 0.42, elem, _dmg() * 0.4); position.y = game.world.ground(position.x) + 150
+			elif k > 0.52:
+				if step == 1: step = 2; game.shake(16); game.sfx.hit("splash", 4, 0.5); game.sfx.hit("roar", -2); for i in range(-4, 5): g.jet(Vector2(position.x + i * 18, game.world.ground(position.x)), Vector2(i * 0.1, -1), elem, 8, 380, 0.2, 420)
+				spr.modulate.a = 1; var want = float(game.world.ground(position.x)) - 70 if k < 0.74 else float(game.world.ground(position.x)) - cfg.fly; position.y = move_toward(position.y, want, 760 * dt if k < 0.74 else 160 * dt)
+				if not hit and k < 0.76 and _bite2(Rect2(position.x - 66, position.y - 150, 132, 150), _dmg() * 1.3): hit = true
+				if angry and step == 2 and k > 0.74: step = 3; game.wave(Vector2(position.x, game.world.ground(position.x)), elem, _dmg() * 0.7)
+		"kiln_a": # both fists
+			vel.x = move_toward(vel.x, f * 40 if k < 0.5 else 0.0, 300 * dt); if step == 0 and k > 0.57: step = 1; game.shake(20); game.sfx.hit("slam", 4); game.lens.shock(2); var x := position.x + f * 40; g.ring(Vector2(x, position.y), 150, elem, 0.5, 0.25); g.pillar(Vector2(x, position.y), elem, 0.5, 40); _bite2(_box(-40, 130, 0, 90), _dmg() * 1.4); game.wave(Vector2(x, position.y), elem, _dmg() * 0.8)
+		"kiln_b": # the chimneys clear
+			vel.x = move_toward(vel.x, 0, 300 * dt); var n := 9 if angry else 6
+			if k > 0.42 and step < n and k > 0.42 + step * 0.055: var p := position + Vector2(-34 if step % 2 else 31, -190); var to := h.position.x + (step - n / 2.0) * 34 + h.vel.x * 0.4; game.shoot({"p": p, "v": Vector2((to - p.x) / 1.25, -300), "g": 620.0, "elem": elem, "dmg": _dmg() * 0.7, "mine": false, "r": 10, "life": 3.0, "burns": true}); g.jet(p, Vector2(0, -1), elem, 12, 260, 0.4, -40); game.sfx.hit("fire", -2, 0.7); game.shake(3); step += 1
+		"kiln_c": # opens the door
+			vel.x = f * 26 if k > 0.42 and k < 0.86 else move_toward(vel.x, 0, 300 * dt)
+			if k > 0.4 and k < 0.88:
+				if step == 0: step = 1; game.sfx.hit("wildfire", 3, 0.7); game.sfx.hit("roar", -1)
+				var L := 215.0 if angry else 175.0; g.jet(position + Vector2(f * 14, -70), Vector2(f, 0.05), elem, 9, L * 2.4, 0.22, -20); game.heat.append([position + Vector2(f * 110, -70), 0.1]); if randf() < dt * 20: game.shake(4)
+				_bite2(_box(20, L, 24, 118), _dmg() * 0.8)
+		"roc_a": # folds, and falls on you
+			if k < 0.32: vel = vel.move_toward(Vector2(-f * 40, -190), 900 * dt)
+			elif k < 0.84:
+				if step == 0: step = 1; var to := Vector2(h.position.x - position.x, h.mid.y - mid.y + 26); vel = to.normalized() * (600 if angry else 520); vel.y = maxf(vel.y, 120); game.sfx.hit("whoosh", 4, 0.6); game.sfx.hit("roar", -4, 1.7)
+				if position.y > game.world.ground(position.x) - 24: position.y = game.world.ground(position.x) - 24; vel.y = -30; if randf() < dt * 60: game.lit.jet(position, Vector2(-f, -0.6), Color("c8bcd0"), 3, 200)
+				if randf() < dt * 60: g.jet(mid, -vel.normalized(), elem, 1, 160, 0.4, 0)
+				if not hit and _bite2(_box(-20, 84, 10, 120), _dmg() * 1.2): hit = true
+			else: vel = vel.move_toward(Vector2(f * 60, -240), 1100 * dt)
+		"roc_b": # beats, and you go where the air goes
+			vel = vel.move_toward(Vector2(-f * 20, 0), 400 * dt)
+			if k > 0.18 and k < 0.92:
+				h.vel.x += f * (900 if angry else 700) * dt * (1.0 if signf(h.position.x - position.x) == f else 0.0); if randf() < dt * 70: g.bits.append([position.x + f * randf_range(20, 90), position.y - randf_range(0, 150), f * randf_range(380, 560), randf_range(-14, 14), 0.8, 0.8, 3.0, elem, 0.0, 0.2])
+				if step < (6 if angry else 4) and k > 0.24 + step * 0.13: step += 1; game.sfx.hit("whoosh", 1, 0.7); game.shoot({"p": mid + Vector2(f * 50, randf_range(-20, 40)), "v": Vector2(f * 320, (h.mid.y - mid.y) * 0.9), "elem": elem, "dmg": _dmg() * 0.6, "mine": false, "r": 10, "life": 2.4})
+		"roc_c": # one beat, and every feather it can spare
+			vel = vel.move_toward(Vector2(0, -60 if k < 0.5 else 0), 500 * dt); if step == 0 and k > 0.5:
+				step = 1; game.shake(8); game.sfx.hit("whoosh", 4, 0.5); var n := 13 if angry else 9
+				for i in n: var a := PI * (0.12 + 0.76 * i / (n - 1.0)); game.shoot({"p": mid + Vector2(0, 10), "v": Vector2(cos(a), sin(a)) * 270, "elem": elem, "dmg": _dmg() * 0.55, "mine": false, "r": 8, "life": 2.6})
+				if angry: for i in range(-2, 3): game.warn_at(h.position.x + i * 74, 26, 0.9, elem, _dmg() * 0.7)
+	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (0.7 if angry else 1.0); spr.modulate.a = 1; _go("move")
+
+## Roots that break the ground in a row, further and further out.
+func _line(way: int, n: int) -> void:
+	for i in range(1, n): var x := position.x + way * (40 + i * 50.0); if x > game.left and x < game.right: game.warn_at(x, 22, 0.24 + i * 0.13, elem, _dmg() * 0.8)
+
+func _bite2(box: Rect2, dmg: float) -> bool:
+	if not box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - game.hero.kit.tall, 18, game.hero.kit.tall)): return false
+	game.hero.hurt(dmg, position.x, elem); return true
+
+func _hover(dt: float) -> void:
+	ground = false
+	if state == "strike" and act == "c" and kind == "lure": return
+	if state != "strike":
+		var want = float(game.world.ground(position.x)) - cfg.fly + sin(t * 2.0) * 7; vel.y = move_toward(vel.y, clampf((want - position.y) * 3, -170, 170), dt * 600)
+	position.x = clampf(position.x + vel.x * dt, game.left + 40, game.right - 40); position.y = clampf(position.y + vel.y * dt, game.world.ground(position.x) - 230.0, game.world.ground(position.x) - 4.0)
+
+func _turn() -> void:
+	if angry or hp > top * 0.5: return
+	angry = true; phase = 1; held = 0; mark = ""; act = "b"; step = 0; hit = false; _go("strike"); spr.play("b", cfg.secs.b); game.shake(16); game.stop(0.12); game.sfx.hit("roar", 3); game.lens.shock(4); game.flash(0.3, Elements.color(elem, 2)); game.glow.ring(mid, 190, elem, 0.7); game.glow.burst(mid, elem, 70, 330, 60, 5, 1.0); game.title_text(cfg.rage, elem)
+func hold(secs: float) -> void:
+	if state == "strike" and act == "c" and kind == "lure": return # nothing to take hold of
+	super(secs)
+	if held > 0: spr.modulate.a = 1

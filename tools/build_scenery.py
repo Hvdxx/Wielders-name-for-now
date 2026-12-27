@@ -149,6 +149,33 @@ def ruins(land):
     return d
 
 
+def puff(L, r, x, y, w, h, ram, n=None):
+    """A bank of cloud: round on top, flat and shaded beneath, in a few clean tones."""
+    n = n or int(w / 9); B = [(x + (i / (n - 1) - .5) * w + r.uniform(-4, 4), y - h * (.18 + .5 * math.sin(math.pi * i / (n - 1)) * r.uniform(.6, 1.1)), h * (.24 + .3 * math.sin(math.pi * i / (n - 1)) * r.uniform(.7, 1.1))) for i in range(n)]; x0, x1 = int(x - w * .62), int(x + w * .62); yy, xx = np.mgrid[int(y - h * 1.3):int(y + 1), x0:x1]; best = np.full(xx.shape, 9e9); lit = np.zeros(xx.shape)
+    for bx, by, br in B: d = np.hypot(xx - bx, (yy - by) * 1.12) / br; k = d < best; best = np.where(k, d, best); lit = np.where(k, (-.45 * (xx - bx) - .85 * (yy - by)) / br, lit)
+    m = (best <= 1) | ((yy > y - h * .2) & (np.abs(xx - x) < w * .46)); t = np.clip(.52 + .4 * np.where(best <= 1, lit, -.8) - (yy - (y - h * .6)) / h * .34, 0, .99); L.put(xx[m], yy[m], ram[(t[m] * len(ram)).astype(int)])
+
+
+def heavens(land):
+    """Islands that never came down, and the temple of whoever lived on them."""
+    r = np.random.default_rng(land['seed']); f, m, n = land['bark']; F, M, N = Layer(), Layer(), Layer(); cl = land['cloud_']
+    def isle(L, ram, x, y, w, h, gr):
+        for q in range(int(-w / 2), int(w / 2)): u = q / (w / 2); d = h * (1 - abs(u) ** 1.6) * (.7 + .3 * math.sin(q * .31 + x)) + 3; ys = np.arange(int(y), int(y + d)); t = np.clip(.62 - u * .26 - (ys - y) / h * .4 + (HASH[(ys // 2 * 2) % 256, int(x + q) // 2 % 256] - .5) * .3, 0, .99); L.put(np.full(len(ys), x + q), ys, ram[(t * len(ram)).astype(int)]); g = int(3 + 3 * abs(math.sin(q * .7 + x))); L.put([x + q] * g, [y - 1 + k for k in range(g)], gr[2 if q % 3 else 3])
+    def column(L, ram, x, y, w, h):
+        for j in range(h): xs = np.arange(int(x - w / 2), int(x + w / 2)); u = (xs - x) / w * 2; t = np.clip(.62 - u * .3 + np.sin(u * 12) * .14 - (j % 30 < 2) * .2, 0, .99); L.put(xs, np.full(len(xs), y - j), ram[(t * len(ram)).astype(int)])
+        for j in range(7): xs = np.arange(int(x - w * .72), int(x + w * .72)); L.put(xs, np.full(len(xs), y - h - j), ram[min(len(ram) - 1, 2 + j // 3)])
+    for i in range(9): puff(F, r, i * W / 9 + r.uniform(-40, 40), 344, r.uniform(170, 260), r.uniform(90, 200), cl * .97)
+    for i in range(7): isle(F, f, i * W / 7 + r.uniform(-50, 50), r.uniform(80, 210), r.uniform(60, 120), r.uniform(24, 50), land['moss'] * .8 + 40)
+    mist(F, land['mist'], 60, 330, .45)
+    for i in range(5):
+        x, y, w = i * W / 5 + r.uniform(-40, 60), r.uniform(150, 235), r.uniform(120, 190); isle(M, m, x, y, w, r.uniform(50, 86), land['moss']); [column(M, m, x + (k - 1) * w * .26, y, r.uniform(11, 15), int(r.uniform(24, 84))) for k in range(3)]
+    for i in range(11): puff(M, r, i * W / 11 + r.uniform(-30, 30), 336, r.uniform(150, 240), r.uniform(44, 80), cl)
+    for i in range(3): x = i * W / 3 + r.uniform(60, 240); column(N, n, x, 330, 30, int(r.uniform(150, 230))); column(N, n, x + 74, 330, 26, int(r.uniform(50, 110)))
+    for i in range(13): puff(N, r, i * W / 13 + r.uniform(-30, 30), 344, r.uniform(130, 220), r.uniform(26, 52), cl * .93)
+    for _ in range(50): fern(N, r, r.uniform(0, W), 322, r.uniform(10, 24), land['fern'][r.integers(0, len(land['fern']))], 7)
+    return dict(far=F, mid=M, near=N)
+
+
 def fore(land):
     L = Layer(W, 90); r = np.random.default_rng(land['seed'] + 20)
     for _ in range(26): x = r.uniform(0, W); fern(L, r, x, 92, r.uniform(26, 62), land['fore'], 13, 1.1); leaves(L, r, x, 90, r.uniform(16, 40), r.uniform(8, 18), land['fore'], size=3)
@@ -164,7 +191,9 @@ LANDS = dict(
     cinder=dict(make=waste, seed=3, sky=['#4a2030', '#8a3a30', '#c8683a', '#e8a050', '#a8583c'], cloud=1.6, mist='#c07848', bark=(ramp('#7a4038', '#91503f', '#a86448', '#c98456'), ramp('#3a1e26', '#50292b', '#6c3a32', '#8e5240', '#b47450'), ramp('#160d14', '#25141a', '#3a2022', '#56302a', '#7a4836')), leaf=None,
         fern=(ramp('#2a1618', '#4a2820', '#74462a', '#a87440'), ramp('#24141a', '#40202a', '#643230', '#8c4c3a')), stone=ramp('#1c1218', '#321e22', '#523230', '#7a4e40', '#a87858', '#d8ae7c'), moss=ramp('#2a181a', '#4a2a22', '#74442c', '#a4683a', '#d09a54'), earth=ramp('#0d080d', '#170e14', '#22141a', '#321e20'), root=ramp('#30181c', '#7a2c1c', '#d8622a'), fore=ramp('#08050a', '#0f080d', '#180d12', '#231418'), tuft=90),
     spire=dict(make=ruins, seed=4, sky=['#14102a', '#2a1e46', '#4a3060', '#744868', '#3c2a4c'], cloud=1.4, mist='#503a62', window='#e8b868', bark=(ramp('#2c2446', '#352b52', '#41345e', '#54426e'), ramp('#171228', '#231b38', '#33284a', '#4a3a5e', '#6a5474'), ramp('#0a0814', '#120e20', '#1d1730', '#2e2542', '#483a58')), leaf=None,
-        fern=(ramp('#1a1428', '#2e2240', '#4c385a', '#755878'), ramp('#201820', '#3c2c30', '#5e4840', '#8a6e54')), stone=ramp('#120f1e', '#221c32', '#3a3048', '#5c4e64', '#8a7a86', '#c0b0a8'), moss=ramp('#1c1628', '#30263c', '#4c3e52', '#73606c', '#a48e88'), earth=ramp('#08060f', '#0e0b18', '#161122', '#211a30'), root=ramp('#201830', '#3a2c4c', '#5a4668'), fore=ramp('#04030a', '#080612', '#0e0a1a', '#151024'), cob=(34, 15), tuft=70))
+        fern=(ramp('#1a1428', '#2e2240', '#4c385a', '#755878'), ramp('#201820', '#3c2c30', '#5e4840', '#8a6e54')), stone=ramp('#120f1e', '#221c32', '#3a3048', '#5c4e64', '#8a7a86', '#c0b0a8'), moss=ramp('#1c1628', '#30263c', '#4c3e52', '#73606c', '#a48e88'), earth=ramp('#08060f', '#0e0b18', '#161122', '#211a30'), root=ramp('#201830', '#3a2c4c', '#5a4668'), fore=ramp('#04030a', '#080612', '#0e0a1a', '#151024'), cob=(34, 15), tuft=70),
+    sky=dict(make=heavens, seed=6, sky=['#4c74a8', '#7ca4c8', '#b8c8d4', '#f0d8bc', '#f4c49c'], cloud=.9, mist='#e8d4c4', cloud_=ramp('#a8a0c0', '#c8bcd0', '#e4d8dc', '#f8ecdf', '#fffaf0'), bark=(ramp('#8c98b8', '#a0a8c0', '#b8b8c8', '#d0c8cc'), ramp('#6a6888', '#86809c', '#a8a0ac', '#ccc0bc', '#ecdcc8'), ramp('#54506e', '#726a84', '#968a98', '#bcaca8', '#e0ccb4')), leaf=None,
+        fern=(ramp('#6a5a48', '#94804e', '#c4a858', '#ecd488'), ramp('#5c5878', '#8078a0', '#b0a0c4', '#dccce0')), stone=ramp('#4a4666', '#6c6684', '#948c9c', '#bcb0b0', '#dcd0c0', '#f8ecd8'), moss=ramp('#6e5c40', '#94803e', '#c0a044', '#e4c860', '#f8e898'), earth=ramp('#c8b8c8', '#d8cad2', '#e8dcdc', '#f4ece4'), root=ramp('#b0a0b8', '#c4b4c0', '#d8c8cc'), fore=ramp('#8c84a4', '#a49cb4', '#c0b4c4', '#d8ccd0'), cob=(28, 15), tuft=130))
 
 
 def build(name):

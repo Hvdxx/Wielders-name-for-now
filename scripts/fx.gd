@@ -36,6 +36,23 @@ func number(p: Vector2, text: String, c: Color, size := 12) -> void:
 	for i in near.size() - 3: shapes.erase(near[i])
 	for i in 2: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
 	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.7 if size < 18 else 1.1})
+## A picture from the called things, seen for a moment: a fist, a head, a wave.
+func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void: shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
+## A line of an element from p to q: fire as a run of tongues, water as a twisting jet, leaves in single file.
+func _stream(s: Dictionary) -> void:
+	var a: Vector2 = s.p; var b: Vector2 = s.q; var L := a.distance_to(b); if L < 2: return
+	var d := (b - a) / L; var o := d.orthogonal(); var fam: String = Elements.FAMILY.get(s.elem, ""); var C: Array = Elements.COLORS[s.elem]; var k: float = 1 - s.t
+	match fam:
+		"fire":
+			for l in 2: for i in int(L / 8) + 1: var p := a + d * i * 8.0; var z: float = (15.0 - l * 7) * k * (0.6 + 0.5 * absf(sin(i * 2.3 + l))) * (0.5 + 0.5 * i * 8 / L); _tri(p - d * 5 , p - d * z * 0.5 + Vector2(0, -z * 1.5) + o * sin(i * 1.7 + s.t * 20) * 3, p + d * 5, C[1 + l]); _tri(p - d * 5, p - d * z * 0.4 + Vector2(0, z * 0.5), p + d * 5, C[1 + l])
+		"water":
+			for i in int(L / 2) + 1: var u := i * 2.0 / L; var p := a + d * i * 2.0 + o * sin(i * 0.33 - s.t * 22) * 3.0; var w := (3.0 + 7.0 * u) * k + 1; draw_rect(Rect2((p - Vector2(w, w) / 2 - Vector2.ONE).round(), Vector2(w + 2, w + 2)), C[0]) if i % 2 else draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, w)), C[1 + int(i % 8 < 4)])
+			for i in 12: var u := fmod(i * 0.618 + s.t, 1.0); draw_circle((a + d * u * L + o * sin(i * 2.4) * (5 + 9 * s.t)).round(), 1.6 * k + 0.5, C[3])
+			for i in 5: var q := (i - 2) * 0.42; draw_line(b, b + d.rotated(q) * 15 * k, C[3], 2)
+		_: for i in int(L / 12) + 1: _mote(a + d * i * 12.0, s.elem, 9 * k + 1, d.angle(), k)
+
+## A whip of water from p to q, with its own weight in it.
+func whip(p: Vector2, q: Vector2, elem: String, secs := 0.32, over := 1.0) -> void: shapes.append({"kind": "whip", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "over": over})
 ## Where a blow lands: a star that is gone almost before you see it.
 func impact(p: Vector2, elem, dir: float, big: bool) -> void:
 	shapes.append({"kind": "hit", "p": p + Vector2(randf_range(-4, 4), randf_range(-5, 5)), "elem": elem, "dir": dir, "r": 34.0 if big else 21.0, "a": randf() * TAU, "t": 0.0, "len": 0.17 if big else 0.13})
@@ -45,7 +62,7 @@ func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> vo
 func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: game.grove.shapes.append({"kind": "tree", "p": p, "elem": "elder", "h": h, "t": 0.0, "len": secs, "s": randf_range(-0.2, 0.2), "n": randi() % 97})
 ## A vine thrown from p to q: out, and back.
 func vine(p: Vector2, q: Vector2, secs := 0.34, elem := "grass", wide := 5.0) -> void: shapes.append({"kind": "vine", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "w": wide, "s": randf_range(-1, 1)})
-func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
+func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randi()})
 func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
 	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
@@ -76,17 +93,9 @@ func _vine(s: Dictionary) -> void:
 
 const WOOD := [Color("38271e"), Color("5a4030"), Color("86664a")]
 const LEAF := [Color("3a4628"), Color("596232"), Color("828242"), Color("a8a05c")]
-func _tree(s: Dictionary) -> void:
-	var k: float = 1 - pow(1 - minf(1, s.t * 6), 3); var out: float = clampf((s.t - 0.78) / 0.22, 0, 1); k *= 1 - out * out; var h: float = s.h * k; if h < 3: return
-	var n := int(h / 2)
-	for i in n: # trunk, wide at the foot
-		var u := float(i) / n; var w: float = lerpf(s.h * 0.13, s.h * 0.05, u) + s.h * 0.07 * pow(1 - u, 6); var x: float = s.p.x + s.s * h * u * u; var y: float = s.p.y + 2 - u * h * 0.8
-		draw_rect(Rect2(roundf(x - w / 2), roundf(y - 2), roundf(w), 3), WOOD[0]); draw_rect(Rect2(roundf(x - w / 2), roundf(y - 2), roundf(w * 0.66), 3), WOOD[1]); draw_rect(Rect2(roundf(x - w / 2), roundf(y - 2), maxf(1, roundf(w * 0.24)), 3), WOOD[2])
-	var g: float = clampf(s.t * 7 - 0.5, 0, 1) * (1 - out); var top: Vector2 = s.p + Vector2(s.s * h, -h * 0.82); if g <= 0: return
-	for l in 3: # crown: three tones, light from the upper left
-		for q in [[-0.24, 0.04, 0.2], [0.25, 0.06, 0.19], [0.0, -0.13, 0.25], [-0.11, 0.09, 0.19], [0.14, -0.03, 0.2]]:
-			var r: float = q[2] * s.h * g * (1 - l * 0.27); _disc(top + Vector2(q[0], q[1]) * s.h * g - Vector2(l, l) * s.h * 0.028, r, LEAF[l])
-	for i in 9: var a: float = (s.n + i * 2.4); var at: Vector2 = top + Vector2(cos(a) * 0.36, sin(a) * 0.22 - 0.03) * s.h * g * (0.45 + 0.55 * fmod(a * 0.37, 1.0)); draw_rect(Rect2(at.round(), Vector2(4, 3)), Color("d87c98")); draw_rect(Rect2(at.round(), Vector2(3, 2)), Color("f4b4c4") if i % 3 else Color("fff0ee"))
+func _tree(s: Dictionary) -> void: # painted by tools/build_rises.py; it shoots up, sways once, and draws back into the ground
+	var k: float = 1 - pow(1 - minf(1, s.t * 6), 3); var out: float = clampf((s.t - 0.78) / 0.22, 0, 1); k *= 1 - out * out; if k < 0.04: return
+	var z: float = s.h / 112.0; draw_set_transform(s.p.round() + Vector2(0, 2), s.s * 0.3, Vector2(z * (0.4 + 0.6 * k * k), z * k)); draw_texture_rect_region(sheet("trees"), Rect2(-72, -133, 144, 136), Rect2(s.n % 4 * 144, 0, 144, 136)); draw_set_transform(Vector2.ZERO)
 
 func _disc(p: Vector2, r: float, c: Color) -> void: # a round thing in 2 px steps
 	var y := -r; while y < r: var w := sqrt(maxf(0, r * r - y * y)); draw_rect(Rect2(roundf(p.x - w), roundf(p.y + y), roundf(w * 2), 3), c); y += 2
@@ -99,24 +108,36 @@ func _draw() -> void:
 	for s in shapes:
 		match s.kind:
 			"slash": _slash(s)
+			"pic": _pic(s)
+			"whip": _whip(s)
 			"ring":
 				var r: float = s.r * (1.0 - pow(1.0 - s.t, 3)); var n := maxi(16, int(r * 0.6)); var w: float = maxf(1, 5.0 * (1 - s.t))
-				for i in n: var a := TAU * i / n; draw_rect(Rect2((s.p + Vector2(cos(a), sin(a) * s.flat) * r).round() - Vector2(w, w) / 2, Vector2(w + 1, w)), hue(s.elem, 1 - s.t))
+				for i in n: var a := TAU * i / n; if s.elem is String and w > 1.6 and i % 2 == 0: _mote(s.p + Vector2(cos(a), sin(a) * s.flat) * r, s.elem, w * 1.5, a, 1 - s.t)
+				else: draw_rect(Rect2((s.p + Vector2(cos(a), sin(a) * s.flat) * r).round() - Vector2(w, w) / 2, Vector2(w + 1, w)), hue(s.elem, 1 - s.t))
 			"bolt":
 				var c := hue(s.elem, 1.0 - s.t * 0.7)
 				if fmod(s.t * 5, 1.0) < 0.75:
 					for w in [[5.0, Color(Elements.color(s.elem, 1), 0.5)], [3.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
 			"tree": _tree(s)
+			"spike" when SHEET.has(s.elem): # the ground breaks open: lava, a splash, briars
+				var i := 0 if s.t < 0.07 else 1 if s.t < 0.16 else 5 if s.t > 0.9 else 4 if s.t > 0.78 else 2 + int(s.t * s.len * 9) % 2; var z: float = clampf(s.h / 44.0, 0.5, 1.3); draw_set_transform(s.p.round() + Vector2(0, 2), s.s * 0.4, Vector2(z if s.s > 0 else -z, z)); draw_texture_rect_region(sheet("bursts"), Rect2(-36, -60, 72, 64), Rect2(i * 72, SHEET.find(s.elem) * 64, 72, 64)); draw_set_transform(Vector2.ZERO)
 			"spike":
 				var k: float = minf(1, s.t * 9) * (1.0 if s.t < 0.75 else (1 - s.t) * 4); var h: float = s.h * k; var tip: Vector2 = s.p + Vector2(s.s * h, -h); var w: float = s.w
 				if h > 1: _tri(s.p + Vector2(-w, 3), tip, s.p + Vector2(0, 3), Elements.color(s.elem, 2)); _tri(s.p + Vector2(0, 3), tip, s.p + Vector2(w, 3), Elements.color(s.elem, 1)); draw_line(s.p + Vector2(-w * 0.4, 2), tip, Elements.color(s.elem, 3), 1)
 			"hit":
-				var c3 := hue(s.elem, 1.0); var k: float = 1 - s.t
-				for i in 8: var a: float = s.a + TAU * i / 8 + (0.2 if i % 2 else 0.0); var L: float = s.r * (1.0 if i % 2 == 0 else 0.55) * (0.5 + s.t * 0.8); var d := Vector2(cos(a) * (1.5 if signf(cos(a)) == s.dir else 0.9), sin(a)); var o := d.orthogonal().normalized() * (4.0 * k); _tri(s.p - o, s.p + d * L, s.p + o, hue(s.elem, 0.7) if i % 2 else c3)
-				draw_circle(s.p, s.r * 0.3 * k, Color.WHITE)
+				var k: float = 1 - s.t; var fam: String = Elements.FAMILY.get(s.elem, "") if s.elem is String else ""
+				for i in 9:
+					var a: float = s.a + TAU * i / 9; var L: float = s.r * (1.1 if i % 2 == 0 else 0.7) * (0.45 + s.t * 0.9); var d := Vector2(cos(a) * (1.5 if signf(cos(a)) == s.dir else 0.9), sin(a)); var o := d.orthogonal().normalized() * (4.2 * k); var q: Vector2 = s.p + d * L
+					match fam:
+						"fire": _tri(s.p - o * 1.5, q + Vector2(0, -7 * k), s.p + o * 1.5, hue(s.elem, 0.4)); _tri(s.p - o, s.p + d * L * 0.66 + Vector2(0, -4 * k), s.p + o, hue(s.elem, 0.95))
+						"water": draw_line(s.p + d * L * 0.4, q, hue(s.elem, 0.6), 3 * k + 1); _mote(q, s.elem, 5 * k + 1, a, k)
+						"grass": _mote(q, s.elem, 9 * k + 2, a, k)
+						_: _tri(s.p - o, q, s.p + o, hue(s.elem, 0.7) if i % 2 else hue(s.elem, 1.0))
+				draw_circle(s.p, s.r * 0.26 * k, Color.WHITE)
 			"vine": _vine(s)
-			"beam":
-				var k: float = 1 - s.t; for l in [[13.0, 0, 0.7], [8.0, 1, 0.9], [4.0, 2, 1.0], [2.0, 3, 1.0]]: draw_line(s.p, s.q, Color(Elements.color(s.elem, l[1]), l[2]), maxf(1, l[0] * k))
+			"beam": _stream(s)
+			"pillar" when SHEET.has(s.elem): # it has a shape of its own: a flame, a geyser, a knot of roots
+				var i := 0 if s.t < 0.08 else 5 if s.t > 0.88 else 4 if s.t > 0.72 else 1 + int(s.t * s.len * 15 + s.s) % 3; var z: float = clampf(s.w / 15.0, 0.5, 1.5) * minf(1, 0.4 + s.t * 9); draw_set_transform(s.p.round(), 0, Vector2(z if s.s % 2 else -z, z)); draw_texture_rect_region(sheet("rises"), Rect2(-36, -122, 72, 128), Rect2(i * 72, SHEET.find(s.elem) * 128, 72, 128), Color(1, 1, 1, minf(1, (1 - s.t) * 6))); draw_set_transform(Vector2.ZERO)
 			"pillar":
 				var w: float = s.w * (1.0 - pow(s.t, 2)) * minf(1, s.t * 8)
 				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:
@@ -126,22 +147,67 @@ func _draw() -> void:
 				draw_string_outline(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, 4, Color(0.05, 0.03, 0.08, a)); draw_string(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, Color(s.c, a))
 			"ghost":
 				draw_set_transform(s.p, 0, Vector2(s.face, 1)); draw_texture_rect_region(s.tex, Rect2(s.off, s.rect.size), s.rect, Color(Elements.color(s.elem, 2), 0.5 * (1 - s.t))); draw_set_transform(Vector2.ZERO)
-	for b in bits: var k: float = b[4] / b[5]; var z: float = ceilf(b[6] * (0.4 + 0.6 * k)); draw_rect(Rect2(roundf(b[0]), roundf(b[1]), z, z), hue(b[7], k))
+	for b in bits:
+		var k: float = b[4] / b[5]; var z: float = ceilf(b[6] * (0.4 + 0.6 * k)); var c := hue(b[7], k); var fam: String = Elements.FAMILY.get(b[7], "") if b[7] is String and z > 2 else ""
+		if b[7] is String and b[7] == "wind": var tail := Vector2(b[2], b[3]) * 0.045; draw_line(Vector2(b[0], b[1]).round(), (Vector2(b[0], b[1]) - tail).round(), Color(c, 0.75 * k), 2 if z > 2 else 1); continue
+		match fam:
+			"grass": var up := sin(b[4] * 14 + b[0] * 0.1) > 0; draw_rect(Rect2(roundf(b[0] - z * 0.3), roundf(b[1]), z * 1.7 if up else z * 0.8, z * 0.7 if up else z * 1.5), c) # leaves turn over as they fall
+			"water": var v := clampf(absf(b[3]) / 90.0, 0, 2.2); draw_rect(Rect2(roundf(b[0]), roundf(b[1] - v), z - 1, z + v * 2), c); draw_rect(Rect2(roundf(b[0]), roundf(b[1] - v), 1, 2), Elements.color(b[7], 3))
+			"fire": draw_rect(Rect2(roundf(b[0]), roundf(b[1]), z, z), c); draw_rect(Rect2(roundf(b[0] + 1), roundf(b[1] - z * 0.7), maxf(1, z - 2), z), c)
+			_: draw_rect(Rect2(roundf(b[0]), roundf(b[1]), z, z), c)
 
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())
 
-## A swing: it sweeps out, then frays away from its tail. Fire licks, water ripples, thorns bite.
+## One small thing made of an element, pointing along a: a flame, a drop or a leaf.
+func _mote(p: Vector2, e: String, z: float, a: float, k: float) -> void:
+	var d := Vector2(cos(a), sin(a)); var o := d.orthogonal()
+	match Elements.FAMILY.get(e, ""):
+		"fire": _tri(p - Vector2(z * 0.5, 0), p + Vector2(0, -z * 1.5), p + Vector2(z * 0.5, 0), hue(e, k * 0.7)); _tri(p - Vector2(z * 0.25, 0), p + Vector2(0, -z * 0.8), p + Vector2(z * 0.25, 0), hue(e, 0.9))
+		"water": draw_circle(p.round(), maxf(1, z * 0.42), hue(e, k * 0.8)); draw_rect(Rect2(p.round() - Vector2(z * 0.3, z * 0.3), Vector2(maxf(1, z * 0.3), maxf(1, z * 0.3))), Elements.color(e, 3))
+		"grass": _tri(p - d * z * 0.8, p + d * z, p + o * z * 0.42, hue(e, k * 0.5)); _tri(p - d * z * 0.8, p + d * z, p - o * z * 0.42, hue(e, 0.72))
+		_: draw_rect(Rect2((p - Vector2(z, z) / 2).round(), Vector2(z, z)), hue(e, k))
+
+const SHEET := ["fire", "water", "grass", "azure", "abyss", "elder", "wind"]  ## the rows of rises.png
+static var sheets := {}
+static func sheet(n: String) -> Texture2D:
+	if not sheets.has(n): sheets[n] = load("res://assets/sprites/%s.png" % n)
+	return sheets[n]
+func _pic(s: Dictionary) -> void:
+	var u: float = s.t; var i := mini(5, int(u * 6)); var blue: bool = s.elem == "azure" and s.row >= 7 and s.row <= 9; var z: float = s.z * (0.7 + 0.3 * minf(1, u * 5)); var a := minf(1, (1 - u) * 3); var c := Color(1, 1, 1, a) if s.elem not in ["abyss", "elder"] else Color(0.8, 1.25, 1.25, a) if s.elem == "abyss" else Color(1.4, 1.1, 1.15, a)
+	draw_set_transform((s.p + s.go * u).round(), s.rot, Vector2(s.face * z, z)); for n in ["calls_blue" if blue else "calls", "calls_blue_glow" if blue else "calls_glow"]: draw_texture_rect_region(sheet(n), Rect2(-66, -46, 132, 92), Rect2(i * 132, s.row * 92, 132, 92), c)
+	draw_set_transform(Vector2.ZERO)
+
+func _whip(s: Dictionary) -> void:
+	var out: float = 1 - pow(1 - minf(1, s.t * 2.6), 2); var fade: float = clampf((s.t - 0.6) * 2.5, 0, 1); var a: Vector2 = s.p; var b: Vector2 = a.lerp(s.q, out); var n := maxi(5, int(a.distance_to(b) / 2.0)); var side: Vector2 = (s.q - a).normalized().orthogonal(); var C: Array = Elements.COLORS[s.elem]; var bow: float = 34 * s.over * (1 - out) + 8 * sin(s.t * 13)
+	for i in n + 1:
+		var u := float(i) / n; if u < fade: continue
+		var p := a.lerp(b, u) + side * (sin(u * PI) * bow + sin(u * 11 - s.t * 17) * 5 * u); var w: float = (3.5 + 6.5 * pow(u, 1.6)) * (1 - fade * 0.6); draw_rect(Rect2((p - Vector2(1, w * 0.5 + 1)).round(), Vector2(3, roundf(w) + 2)), C[0]); draw_rect(Rect2((p - Vector2(1, w * 0.5)).round(), Vector2(3, roundf(w))), C[1]); draw_rect(Rect2((p - Vector2(1, w * 0.5)).round(), Vector2(3, maxf(1, roundf(w * 0.4)))), C[2]); if i % 5 < 2: draw_rect(Rect2((p - Vector2(1, w * 0.5)).round(), Vector2(2, 1)), C[3])
+		if i % 6 == 0 and u > 0.3: draw_circle((p + side * (w * 0.8 + 2 * sin(i + s.t * 20))).round(), 1.6, C[3]) # beads thrown off it
+	for i in 7: var q := i * 0.9 - 2.7; var d = (s.q - a).normalized().rotated(q * 0.5); draw_line(b, b + d * (9 + 13 * out * (1 - fade)) * (1 - absf(q) * 0.12), C[3] if i % 2 else C[2], 2) # and a crown of spray where it breaks
+
+## A swing. Fire is all tongues along its outer edge, water a curling wave with foam on it, and grass a row of blades.
 func _slash(s: Dictionary) -> void:
-	var head: float = 1.0 - pow(1.0 - minf(1, s.t * 2.4), 2); var tail: float = clampf(s.t * 1.7 - 0.62, 0, 1); var n := 22
+	var head: float = 1.0 - pow(1.0 - minf(1, s.t * 2.4), 2); var tail: float = clampf(s.t * 1.7 - 0.62, 0, 1); var fam: String = Elements.FAMILY.get(s.elem, ""); var C: Array = Elements.COLORS[s.elem]; var way := signf(s.a1 - s.a0); var at := func(u: float, r: float) -> Vector2: var a: float = lerpf(s.a0, s.a1, u); return s.p + Vector2(cos(a), sin(a) * 0.82) * r
+	if fam == "grass":
+		var m := maxi(6, int(absf(s.a1 - s.a0) * s.r / 11.0)); var last: Vector2 = at.call(tail, s.r)
+		for i in 15: var q: Vector2 = at.call(lerpf(tail, head, i / 14.0), s.r * 0.96); draw_line(last, q, C[0], 2); last = q
+		for i in m + 1:
+			var u := lerpf(tail, head, float(i) / m); var a: float = lerpf(s.a0, s.a1, u) ; var body: float = sin(pow(float(i) / m, 0.75) * PI) * (1 - s.t * 0.5); var z: float = s.w * (0.5 + 0.75 * body) * (1.0 if i % 2 else 0.72); if z < 2: continue
+			var p: Vector2 = at.call(u, s.r); var d := Vector2(-sin(a), cos(a) * 0.82).normalized() * way; d = (d + Vector2(cos(a), sin(a)) * (0.55 if i % 2 else -0.2)).normalized(); var o := d.orthogonal(); var tip := p + d * z * 1.25; var root := p - d * z * 0.75
+			_tri(root - d * 2, tip + d * 2, p + o * (z * 0.42 + 1.4), Color(0.05, 0.05, 0.04)); _tri(root - d * 2, tip + d * 2, p - o * (z * 0.42 + 1.4), Color(0.05, 0.05, 0.04)); _tri(root, tip, p + o * z * 0.4, C[1]); _tri(root, tip, p - o * z * 0.4, C[2]); draw_line(root, tip, C[3] if s.t < 0.4 else C[0], 1)
+		return
+	var n := 26
 	for l in [[1.0, 1], [0.66, 2], [0.3, 3]]:
 		var last := []
 		for i in n + 1:
-			var u := lerpf(tail, head, float(i) / n); var a: float = lerpf(s.a0, s.a1, u); var body: float = sin(pow(float(i) / n, 0.7) * PI) * (1 - s.t * 0.6); var jag := 0.0
-			match s.elem:
-				"fire": jag = (sin(u * 31 + s.s + s.t * 26) + sin(u * 57 + s.s)) * 0.3
-				"grass": jag = 0.6 if i % 4 == 0 else -0.1
-				_: jag = sin(u * 16 + s.t * 14) * 0.14
-			var w: float = s.w * l[0] * maxf(0, body * (1 + jag)); var d := Vector2(cos(a), sin(a) * 0.82); var q := [s.p + d * (s.r - w * 0.72), s.p + d * (s.r + w * 0.28)]
-			var c := Elements.color(s.elem, l[1])
-			if last.size() and w > 0.6: draw_primitive(PackedVector2Array([last[0], last[1], q[1], q[0]]), PackedColorArray([c, c, c, c]), PackedVector2Array())
+			var u := lerpf(tail, head, float(i) / n); var body: float = sin(pow(float(i) / n, 0.7) * PI) * (1 - s.t * 0.6); var jag: float = sin(u * 16 + s.t * 14) * 0.14 if fam == "water" else (sin(u * 31 + s.s + s.t * 26) + sin(u * 57 + s.s)) * 0.2 if fam == "fire" else 0.0
+			var w: float = s.w * l[0] * maxf(0, body * (1 + jag)); var q := [at.call(u, s.r - w * 0.72), at.call(u, s.r + w * 0.28)]
+			if last.size() and w > 0.6: var c: Color = C[l[1]]; draw_primitive(PackedVector2Array([last[0], last[1], q[1], q[0]]), PackedColorArray([c, c, c, c]), PackedVector2Array())
 			last = q
+	for i in n + 1:
+		var u := lerpf(tail, head, float(i) / n); var body: float = sin(pow(float(i) / n, 0.7) * PI) * (1 - s.t * 0.6); if body < 0.12: continue
+		var a: float = lerpf(s.a0, s.a1, u); var e: Vector2 = at.call(u, s.r + s.w * body * 0.24); var d := Vector2(cos(a), sin(a)); var o := d.orthogonal() * way
+		if fam == "fire": # tongues, leaning back from where it is going
+			var z: float = s.w * body * (0.65 + 0.55 * absf(sin(i * 2.3 + s.s + s.t * 19))); _tri(e - o * 3.4, e + d * z - o * z * 0.7, e + o * 3.4, C[1]); if i % 2: _tri(e - o * 2, e + d * z * 0.6 - o * z * 0.4, e + o * 2, C[2])
+		elif fam == "water": # foam along the lip, and drops off the end of it
+			var z: float = maxf(1, s.w * 0.2 * body * (1 + 0.4 * sin(i * 2.1 + s.t * 12))); draw_circle(e.round(), z + 1, C[2]); draw_circle((e - Vector2(0.6, 0.8)).round(), z, C[3]); if i % 4 == 0: draw_circle((e + d * s.w * body * (0.5 + s.t * 1.3)).round(), maxf(1, z * 0.5), C[3])
