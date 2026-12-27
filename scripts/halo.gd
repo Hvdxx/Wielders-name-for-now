@@ -19,11 +19,12 @@ func _draw() -> void:
 			"slash": var a: float = lerpf(s.a0, s.a1, minf(1, s.t * 2)); spot(s.p + Vector2(cos(a), sin(a) * 0.8) * s.r * 0.8, s.r * 0.9, _hue(s.elem), k * 0.55)
 			"ring": spot(s.p, s.r * (0.6 + s.t * 0.5), _hue(s.elem), k * 0.3, s.flat if s.flat > 0.5 else 0.5)
 			"pillar": spot(s.p - Vector2(0, 60), s.w * 3.6, _hue(s.elem), k * 0.4); if s.w > 40: spot(s.p - Vector2(0, 70), 420 * (0.5 + k * 0.5), _hue(s.elem, 2), k * 0.9, 0.022); spot(s.p - Vector2(0, 70), 230, _hue(s.elem, 3), k * 0.7, 0.012)
-			"sun": spot(s.p, 260, _hue("sun"), 0.8 * minf(1, (1 - s.t) * 4))
 			"hit": spot(s.p, s.r * 1.7, _hue(s.elem), k * 0.7)
 			"beam": spot((s.p + s.q) / 2, 80, _hue(s.elem), k * 0.6, 0.4)
 			"bolt": spot(s.pts[-1], 70, _hue(s.elem), k * 0.8); spot(s.pts[s.pts.size() / 2], 50, _hue(s.elem), k * 0.5)
 	for a in game.world.altars: if a.heat > 0.02 and absf(a.x - game.cam.x - 320) < 520: var y := game.world.ground(a.x); spot(Vector2(a.x, y - 46), 60 + 70 * a.heat, _hue(a.elem), 0.5 * a.heat + 0.05 * sin(t * 7)); spot(Vector2(a.x, y), 190, _hue(a.elem), 0.22 * a.heat, 0.14)
+	for s in game.calls: if s.kind in ["bird", "blue"]: spot(s.position, 54, _hue("fire" if s.kind == "bird" else "azure"), 0.5)
+	if game.hero.form > 0: spot(game.hero.mid, 104, _hue(game.hero.elem), 0.2 + 0.04 * sin(t * 11)); spot(game.hero.position, 110, _hue(game.hero.elem), 0.3, 0.14)
 	for s in game.shots: spot(s.p, 26, _hue(s.elem), 0.6)
 	var r := game.ride; if r.power > 0 and r.way.size(): spot(r.way[0] + Vector2(-r.dir * 30, -20), 90, _hue(r.elem), r.power * (0.45 if r.elem != "grass" else 0.2), 0.6)
 

@@ -26,10 +26,14 @@ func _init() -> void:
 func _more() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
 	for h in Kit.ORDER:
-		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(k.titan), "has a sheet and a giant: " + h)
+		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(h + "_x") and Kit.FORM.has(h) and Kit.ARTS.has(h), "has a sheet, a form and arts: " + h)
 		for m in ["idle", "run", "sprint", "air", "roll", "skid", "land", "dash", "hurt", "fall", "transform", "victory", k.skill.move]: ok(info[h].moves.has(m), h + " can " + m)
 		for c in k.combo: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " combo: " + c.move)
-		for c in Kit.TITAN.combo + [Kit.TITAN.skill]: ok(info[k.titan].moves.has(c.move), k.titan + " can " + c.move)
+		var F: Dictionary = Kit.FORM[h]; for c in F.combo + F.air + [F.skill]: ok(info[h + "_x"].moves.has(c.move) and c.at > 0 and c.at < 1, h + " let loose can " + c.move)
+		for m in info[h].moves: ok(info[h + "_x"].moves.has(m), h + " keeps in the form: " + m)
+		ok(F.speed > 1 and F.rush > 1 and F.combo.any(func(c): return c.has("scar")), h + " is faster in the form, and marks the land")
+		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 2 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
+		for a in ["low", "high", "ally"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_x"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
 		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
 		for c in k.air: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " air string: " + c.move)
@@ -38,8 +42,8 @@ func _more() -> void:
 		ok(k.lore.size() == 2, "has its lore: " + h)
 	for f in Kit.FOES: for e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
 	for l in World.REGIONS:
-		for p in ["sky", "far", "mid", "near", "ground", "slab", "fore", "wall", "mist"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
-		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name)
+		for p in ["sky", "far", "mid", "near", "slab", "fore", "mist"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
+		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name); ok(ResourceLoader.exists("res://assets/type/logo_%s.png" % l.land), "has a sign of its own: " + l.name); for ch in l.name: ok(ch == " " or Hud.RUNES.order.contains(ch), "can be written: " + l.name)
 	# shrines: any other element sets one off, its own only doubles; and flyers fly
 	for a in World.ALTARS:
 		for e in Elements.BASE + Elements.EVOLVED.values():
@@ -57,7 +61,9 @@ func _more() -> void:
 		if not any: lv += 1
 	ok(L.size() == Trees.SHAPE.size() and lv <= Trees.TOP, "a whole tree can be learned, by level %d" % lv)
 	ok(not Trees.can("form", [], 20) and not Trees.can("root", ["root"], 20) and not Trees.can("hit1", ["root"], 1), "order, no repeats, points must be earned")
-	ok(Trees.sum(L).can_form > 0 and Trees.sum([]).can_form == 0, "the giant form has to be learned")
+	ok(Trees.sum(L).can_form > 0 and Trees.sum([]).can_form == 0, "the form has to be learned"); for a in ["low", "high", "ally"]: ok(Trees.sum(L)[a] > 0 and Trees.sum([])[a] == 0, "an art has to be learned: " + a)
+	for id in Trees.SHAPE: ok(id in Hud.ICONS, "has a picture: " + id)
+	for q in Call.ROWS: ok(Call.LIFE.has(q), "a called thing leaves again: " + q)
 	for n in range(1, Trees.TOP): ok(Trees.need(n + 1) > Trees.need(n), "levels cost more each time")
 	# the world: joined up, walkable, and gentle round the fires
 	var w := World.new(); w.build(); ok(World.REGIONS[0].from == World.X0 and World.REGIONS[-1].to == World.X1, "regions cover the world")
@@ -70,6 +76,7 @@ func _more() -> void:
 	ok(worst <= 48, "no step a jump cannot clear: %d" % worst)
 	for a in World.ALTARS: ok(absi(w.ground(a[0] - 60) - w.ground(a[0] + 60)) == 0, "level ground at the shrine at %d" % a[0]); ok(World.CAMPS.all(func(c): return absf(c - a[0]) > 300), "no shrine crowds a fire")
 	for c in World.CAMPS: ok(absi(w.ground(c - 40) - w.ground(c + 40)) == 0, "level ground at the fire at %d" % c)
+	ok(Array(w.heights) == World.PIECES.heights.map(func(q): return int(q)), "the painted ground is the ground you walk on (if not: tools/heights.gd, then build_ground.py)")
 	w.free()
 	ok(Lens.usable(true, 0) and not Lens.usable(false, 0) and not Lens.usable(true, 2.4), "lens effects switch off by choice or on a slow device")
 	for n in ["camp", "flame"]: ok(ResourceLoader.exists("res://assets/scenery/%s.png" % n), "campfire has its " + n)

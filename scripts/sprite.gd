@@ -30,7 +30,7 @@ func setup(name: String) -> void:
 		body.material = ShaderMaterial.new(); body.material.shader = sh
 		var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; shine.material = m
 	body.texture = load("res://assets/sprites/%s.png" % name); shine.texture = load("res://assets/sprites/%s_glow.png" % name)
-	lit = Color(0.92, 0.92, 0.95) if name.begins_with("titan") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; giants bring their own light
+	lit = (Color(1.5, 1.5, 1.5) if name == "maren_x" else Color(1.06, 1.06, 1.08)) if name.ends_with("_x") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; with nothing held back they bring their own light
 	body.self_modulate = lit; move = ""; play("idle", 0.9, true)
 
 func play(m: String, secs: float, loop := false, restart := true) -> void:

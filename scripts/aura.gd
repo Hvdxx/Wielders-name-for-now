@@ -42,8 +42,8 @@ func _draw() -> void:
 			var n := 54 # one ribbon of water that keeps circling
 			for i in n:
 				var u := i / float(n); var a := t * 2.0 - u * 5.4; if not _mine(sin(a)): continue
-				var w := (1 + 5 * sin(u * PI)) * minf(1, k * 1.3); if u > 0.25 + k: break
-				var x := cos(a) * 21; var y := -tall * 0.46 + sin(a) * 5 + sin(t * 1.3 - u * 4) * 8; _px(x - 1, y - w / 2, 3, w, C[1]); _px(x - 1, y - w / 2, 3, w * 0.4, C[2]); if i % 4 == 0: _px(x, y - w / 2, 1, 1, C[3])
+				var w := (1 + 3 * sin(u * PI)) * minf(1, k * 1.3); if u > 0.25 + k: break
+				var x := cos(a) * 21; var y := -tall * 0.62 + u * tall * 0.5 + sin(a) * 6 + cos(a) * 7; _px(x - 1, y - w / 2, 3, w, C[1]); _px(x - 1, y - w / 2, 3, w * 0.4, C[2]); if i % 4 == 0: _px(x, y - w / 2, 1, 1, C[3])
 			for i in 5: var a := t * (1.1 + h(i) * 0.6) + i * 2.4; if _mine(sin(a)) and h(i + 7) < 0.3 + k: var y := -tall * (0.2 + 0.75 * h(i)) + sin(t * 2 + i) * 4; _px(cos(a) * 25, y, 3, 3, C[2]); _px(cos(a) * 25, y, 1, 1, C[3])
 		"grass":
 			for i in 13: # shoots push up where he stands, and the tallest flower
@@ -54,24 +54,29 @@ func _draw() -> void:
 			for i in 8: # leaves that never quite land
 				var a := t * (0.7 + 0.3 * h(i)) + i * 0.8; if not _mine(sin(a)) or h(i + 9) > 0.35 + k: continue
 				var x := cos(a) * (20 + 8 * h(i)); var y := -tall * (0.15 + 0.95 * h(i + 2)) + sin(t * 1.7 + i * 2) * 5; var flip := sin(t * 3 + i) > 0; _px(x, y, 4 if flip else 2, 2 if flip else 3, C[2] if i % 3 else C[3]); _px(x + 1, y + 1, 2, 1, C[1])
-		"sun":
-			for i in 22: # a crown of fire on the ground
-				var a := TAU * i / 22 + t * 0.5; if not _mine(sin(a)): continue
-				var H := (9 + 15 * h(i)) * (0.6 + 0.4 * sin(t * 10 + i * 2.6)) * k; if H < 1.5: continue
-				var x := cos(a) * 40; var y := sin(a) * 6; _px(x - 3, y - H, 6, H, C[1]); _px(x - 2, y - H * 1.3, 3, H, C[2]); _px(x - 1, y - H * 0.6, 2, H * 0.6, C[3])
-			for i in 12: var q := fmod(t * 0.5 + h(i), 1.0); var a := i * 2.4 + t * 0.6; if _mine(sin(a)): _px(cos(a) * (30 + q * 26), -tall * 0.6 - q * 60, 4 - q * 3, 4 - q * 3, C[3 if q < 0.3 else 2 if q < 0.7 else 1])
+		"azure": # it stands all round her, taller than she is, and never still
+			if not front:
+				for i in 25:
+					var x := (i - 12) * 2.0; var u := absf(x) / 25.0; var H: float = tall * 1.34 * pow(1 - u * u, 0.62) * (0.8 + 0.2 * sin(t * 17 + i * 1.9) + 0.14 * sin(t * 29 - i * 2.7)) * k; if H < 3: continue
+					var sway := sin(t * 9 + i) * 2; _px(x + sway - 1, -H, 3, H, Color(C[0], 0.42)); _px(x + sway * 0.6 - 1, -H * 0.8, 3, H * 0.8, Color(C[1], 0.5)); if u < 0.6: _px(x - 1, -H * 0.5, 3, H * 0.5, Color(C[2], 0.42))
+			for i in 7: # sparks that jump off her
+				var n := floorf(t * 9) + i * 31; if h(n) > 0.5 or (i % 2 == 0) == front: continue
+				var a := Vector2((h(n + 1) - 0.5) * 44, -tall * h(n + 2)); var P := PackedVector2Array([a]); for j in 3: P.append(P[-1] + Vector2((h(n + j * 5) - 0.5) * 16, (h(n + j * 7) - 0.5) * 16))
+				draw_polyline(P, C[1], 2); draw_polyline(P, C[3], 1)
+			for i in 14: var q := fmod(t * 0.9 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 3) - 0.5) * 46, -q * tall * 1.5, 3 - q * 2, 5 - q * 3, C[3 if q < 0.3 else 2 if q < 0.7 else 1])
+			if front: for i in 16: var x := (i - 7.5) * 3.4; var H := (3 + 6 * h(i)) * (0.5 + 0.5 * sin(t * 13 + i * 2.6)) * k; if H > 1: _px(x, -H, 3, H, C[1]); _px(x + 1, -H * 0.6, 1, H * 0.6, C[3])
 		"abyss":
-			for i in 3: # the pull of deep water, turning
+			for i in 2: # the pull of deep water, turning
 				var n := 40
 				for j in n:
 					var u := j / float(n); var a := t * (1.5 + i * 0.3) + i * 2.1 - u * 4.6; if not _mine(sin(a)): continue
-					var w := (1 + 6 * sin(u * PI)) * minf(1, k * 1.3); var R := 46.0 - i * 6; _px(cos(a) * R - 2, -10 - i * 30 + sin(a) * 8 + sin(t + u * 5) * 4 - w / 2, 4, w, C[1]); _px(cos(a) * R - 2, -10 - i * 30 + sin(a) * 8 + sin(t + u * 5) * 4 - w / 2, 4, w * 0.3, C[2])
-			for i in 14: var q := fmod(t * 0.22 + h(i), 1.0); if (i % 2 == 0) == front: var z := 2.0 + 2 * h(i + 3); draw_rect(Rect2(roundf((h(i + 4) - 0.5) * 90 + sin(t * 2 + i) * 4), roundf(-q * tall * 1.2), z, z), Color(C[2], sin(q * PI)), i % 3 == 0) # bubbles
+					var w := (1 + (2.4 if front else 5.0) * sin(u * PI)) * minf(1, k * 1.3); var R := 34.0 - i * 5; _px(cos(a) * R - 2, -7 - i * 17 + sin(a) * 8 + sin(t + u * 5) * 4 - w / 2, 4, w, C[1]); _px(cos(a) * R - 2, -7 - i * 17 + sin(a) * 8 + sin(t + u * 5) * 4 - w / 2, 4, w * 0.3, C[2])
+			for i in 14: var q := fmod(t * 0.22 + h(i), 1.0); if (i % 2 == 0) == front: var z := 2.0 + 2 * h(i + 3); draw_rect(Rect2(roundf((h(i + 4) - 0.5) * 60 + sin(t * 2 + i) * 4), roundf(-q * tall * 1.2), z, z), Color(C[2], sin(q * PI)), i % 3 == 0) # bubbles
 		"elder":
 			for i in 25: # a meadow follows him
-				var x := (i - 12) * 5.0 + (h(i) - 0.5) * 4; if (i % 2 == 0) == front: continue
-				var g := clampf(k * 1.9 - h(i + 20) * 0.8, 0, 1); var H := (7 + 15 * h(i + 5)) * g; if H < 1: continue
+				var x := (i - 12) * 3.4 + (h(i) - 0.5) * 4; if (i % 2 == 0) == front: continue
+				var g := clampf(k * 1.9 - h(i + 20) * 0.8, 0, 1); var H := (5 + 11 * h(i + 5)) * g; if H < 1: continue
 				var b := sin(t * 1.4 + i) * 2; _px(x, -H, 2, H + 1, C[0] if i % 3 else C[1]); _px(x + b - 1, -H, 4, 3, C[1]); if g > 0.7 and i % 3 == 0: var f: Color = [Color("f4b4c4"), Color("ffffff"), Color("f0e0a0")][i % 9 / 3]; _px(x + b - 2, -H - 2, 6, 3, f); _px(x + b - 1, -H - 4, 3, 7, f); _px(x + b, -H - 1, 2, 2, Color("ffd86a"))
-			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 100 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), Color("d87c98")][i % 3], sin(q * PI))) # petals
+			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 74 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), Color("d87c98")][i % 3], sin(q * PI))) # petals
 
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())

@@ -1,9 +1,9 @@
 # Wielders (working title)
 
 A 2D side-view pixel-art action roguelite in Godot 4.7: swap between heroes who each wield one
-element, make the elements react, and become a giant of the element's evolved form.
+element, make the elements react, and let your element all the way out.
 Everything in it (art, sound, music, code) is original and built by the scripts in `tools/`,
-except the font (Jersey 15, SIL Open Font License).
+except the shapes of the small font, cut from MedievalSharp (SIL Open Font License).
 
 | To do this | Run |
 |---|---|

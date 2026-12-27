@@ -10,6 +10,7 @@ var power := 0.0       ## 0..1: rises as they set off, sinks away when they stop
 var way := []          ## where the feet have been, newest first: Vector2
 var dir := 1
 var elem := "fire"
+var hue := "fire"      ## whose colours it wears: the element, or what it has become
 var tower := 0.0       ## 0..1: off the ground, and standing on it
 var roots := []        ## where they come out of the earth: {x, y, t: grown 0..1, tip, live}. They stay where they are planted
 var over: Ride = null  ## the part drawn in front of the hero
@@ -79,7 +80,7 @@ func _thrust(P: Vector2, s: Ride, C: Array) -> void:
 			if w >= 1: _px(x - w / 2, y, w, 2, C[1] if k > 0.2 else C[0]); if k > 0.35: _px(x - w * 0.3, y, w * 0.6, 2, C[2]); if k > 0.65: _px(x - w * 0.15, y, maxf(1, w * 0.3), 2, C[3])
 
 func _fire(s: Ride) -> void:
-	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS.fire; var f := s.dir
+	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir
 	if not under and s.tower > 0.1 and absf(game.hero.vel.x) < 170: _thrust(P, s, C)
 	if under: # tongues of it slip off her shoulders and back
 		for n in 5: var q := fmod(t * 3.4 + n * 0.37, 1.0); var y := P.y - 46 + n * 6 + sin(n * 9.0) * 3; var w := roundf(9 * sin(q * PI) * s.power); if w > 1: _px(P.x - f * (3 + q * 22) - (w if f > 0 else 0.0), y - q * 3, w, 2, Color(C[2 if q < 0.6 else 1], 0.9))
@@ -108,14 +109,14 @@ func _wall(P: Vector2, s: Ride, C: Array) -> void:
 	for i in range(-23, 84):
 		var d := i * 2.0; var x := roundf(P.x - f * d); var g := float(game.world.ground(x)); var h := (tall * rise(d) + sin(d * 0.13 + t * 6) * 1.6) * s.tower + (g - P.y - tall) * rise(d); if h < 3: continue
 		var top := g - h; var u := clampf((d + 46) / 214.0, 0, 1) # 0 at the foot of the face, 1 at the end of the back
-		_px(x, top, 2, h + 1, C[0]); _px(x, top, 2, h * (0.84 - u * 0.55 + 0.05 * sin(d * 0.2 - t * 5)), C[1]); if d < 24: _px(x, top, 2, h * (0.34 + 0.06 * sin(d * 0.24 + t * 6)), Color("56a8cc"))
+		_px(x, top, 2, h + 1, C[0]); _px(x, top, 2, h * (0.84 - u * 0.55 + 0.05 * sin(d * 0.2 - t * 5)), C[1]); if d < 24: _px(x, top, 2, h * (0.34 + 0.06 * sin(d * 0.24 + t * 6)), C[1].lightened(0.25))
 		for n in 3: # it draws up the face and runs down the back
 			var q := fmod(t * (1.1 + n * 0.17) + n * 0.34 + d * 0.013 * (1 if d < 18 else -2), 1.0); if fmod(absf(d) + n * 7, 14.0) < 4: _px(x, top + h * (1 - q if d < 18 else q), 2, 4 + 7 * sin(q * PI), Color(C[2], 0.75 * sin(q * PI)))
 		_px(x, top - 1, 2, 3 if d < 24 else 2, C[3]); _px(x, top + 2, 2, 2, C[2])
 		if fmod(absf(d), 6) < 4: var b := absf(sin(d * 0.7 + t * 11)); _px(x - 1, g - 2 - b * 4, 3, 3 + b * 3, C[3]) # foam along the ground
 
 func _water(s: Ride) -> void:
-	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS.water; var f := s.dir; var way_ := s._trail(66)
+	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(66)
 	if not under and s.tower > 0.02: _wall(P, s, C)
 	if s.tower > 0.02: var tall := float(game.world.ground(P.x)) - P.y; for i in way_.size(): way_[i] = lerpf(way_[i], P.y + tall * (1 - rise(i * 2.0)), s.tower) # what trails behind her lies along the back of it
 	for i in range(-15, way_.size()):
@@ -138,7 +139,7 @@ const BARK := [Color("2b1f1a"), Color("4e382a"), Color("74563c"), Color("a08058"
 ## A root standing in the ground he planted it in: paving pushed up round its foot, bark, a vine
 ## winding up it, leaves. Let go of, it bows back down into the earth.
 func _stalk(r: Dictionary, s: Ride) -> void:
-	var L: Array = Elements.COLORS.grass; var t := game.clock; var k: float = r.t; var a := Vector2(r.x, r.y + 3); var tip: Vector2 = r.tip + Vector2(0, -11); var b := a.lerp(tip, k) if r.live else Vector2(lerpf(a.x + (tip.x - a.x) * 1.3, tip.x, k), lerpf(a.y - 6, tip.y, k * k)); var tall := a.y - b.y; if tall < 4: return
+	var L: Array = Elements.COLORS[s.hue]; var t := game.clock; var k: float = r.t; var a := Vector2(r.x, r.y + 3); var tip: Vector2 = r.tip + Vector2(0, -11); var b := a.lerp(tip, k) if r.live else Vector2(lerpf(a.x + (tip.x - a.x) * 1.3, tip.x, k), lerpf(a.y - 6, tip.y, k * k)); var tall := a.y - b.y; if tall < 4: return
 	var m1 := Vector2(a.x + (a.x - b.x) * 0.12, a.y - tall * 0.5); var m2 := Vector2(lerpf(b.x, a.x, 0.45), b.y + tall * 0.12); var n := maxi(8, int(a.distance_to(b) / 2.2)); var last := a; var B := _bark()
 	for i in n + 1:
 		var u := float(i) / n; var p := a.bezier_interpolate(m1, m2, b, u); var w := (lerpf(16, 8, pow(u, 0.7)) + 9 * (1 - smoothstep(0.0, 0.16, u))) * (0.4 + 0.6 * k); var top := minf(p.y, last.y) - 1; var hh := absf(p.y - last.y) + 3
@@ -162,7 +163,7 @@ func _root(s: Ride) -> void:
 	if under: return
 	if s.tower > 0.5: return
 	var BARK := _bark()
-	var P: Vector2 = s.way[0]; var t := game.clock; var L: Array = Elements.COLORS.grass; var f := s.dir; var way_ := s._trail(70)
+	var P: Vector2 = s.way[0]; var t := game.clock; var L: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(70)
 	for strand in 2: # a thin root that winds round the thick one
 		for i in range(-13, way_.size()):
 			var d := i * 2.0; var x := P.x - f * d; var y: float = way_[maxi(0, i)]; var k := 1.0 - maxf(0, d) / 140.0; var u := x * 0.055 * f

@@ -7,14 +7,14 @@ class_name Elements
 const BASE := ["fire", "water", "grass"]
 ## Each element taken as far as it goes. An evolved form is always more of the same thing, never a
 ## different one: ice, lightning, crystal and the rest belong to heroes who are still to come.
-const EVOLVED := {"fire": "sun", "water": "abyss", "grass": "elder"}
-const FAMILY := {"fire": "fire", "water": "water", "grass": "grass", "sun": "fire", "abyss": "water", "elder": "grass"}
+const EVOLVED := {"fire": "azure", "water": "abyss", "grass": "elder"}
+const FAMILY := {"fire": "fire", "water": "water", "grass": "grass", "azure": "fire", "abyss": "water", "elder": "grass"}
 const BEATS := {"fire": "grass", "grass": "water", "water": "fire"}
 const STRONG := 1.5
 const WEAK := 0.7
 
 ## The mark each element leaves, and how long it lasts (seconds).
-const MARK := {"fire": "burning", "water": "wet", "grass": "rooted", "sun": "burning", "abyss": "wet", "elder": "rooted"}
+const MARK := {"fire": "burning", "water": "wet", "grass": "rooted", "azure": "burning", "abyss": "wet", "elder": "rooted"}
 const MARK_TIME := {"burning": 4.0, "wet": 6.0, "rooted": 5.0}
 const DEEPER := 1.5     ## how much more a reaction does when an evolved form sets it off
 
@@ -34,7 +34,7 @@ const COLORS := {
 	"fire": [Color("6e1f1c"), Color("d1481f"), Color("f59a36"), Color("ffe9a0")],
 	"water": [Color("1b3f6e"), Color("3489b4"), Color("7fd6de"), Color("e2fdff")],
 	"grass": [Color("2c3a20"), Color("66743a"), Color("a9ae5c"), Color("eef5b4")],
-	"sun": [Color("a8301a"), Color("ff8a2a"), Color("ffd86a"), Color("fffbe0")],
+	"azure": [Color("2430a8"), Color("3f6cff"), Color("a4d0ff"), Color("ffffff")],
 	"abyss": [Color("0c2444"), Color("1f7a98"), Color("54e0e4"), Color("e8ffff")],
 	"elder": [Color("4a3a30"), Color("8c8246"), Color("f0b0bc"), Color("fff0ee")],
 }

@@ -9,6 +9,7 @@ var foes: Array[Foe] = []
 var world = World.new()
 var lit := Fx.new()
 var glow := Fx.new()
+var grove := Fx.new()   ## what grows up behind everyone
 var sfx = Sfx.new()
 var ride := Ride.new()
 var lens := Lens.new()
@@ -21,6 +22,8 @@ var mode := "title"      ## title, choose, options, help, load, play, paused, tr
 var left := float(World.X0)
 var right := float(World.X1)
 var shots := []
+var calls := []         ## living things the heroes have called up
+var pools := []         ## whirlpools: {p, t, tick, dmg, elem}
 var patches := []
 var warns := []
 var rollers := []
@@ -82,7 +85,7 @@ func _ready() -> void:
 	var foam := Ride.new(); ride.over = foam; foam.under = ride
 	for q in [ride, foam]: q.game = self; q.set_meta("shine", m); q.material = m; stage.add_child(q); q.visible = false
 	foam.z_index = 4
-	stage.add_child(lit); stage.add_child(glow); lit.z_index = 5; glow.z_index = 6; add_child(front); front.z_index = 20
+	grove.game = self; stage.add_child(grove); grove.z_index = 1; var gm := CanvasItemMaterial.new(); gm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; grove.material = gm; stage.add_child(lit); stage.add_child(glow); lit.z_index = 5; glow.z_index = 6; add_child(front); front.z_index = 20
 	panel.game = self; stage.add_child(panel); panel.z_index = 1; panel.visible = false
 	halo.game = self; stage.add_child(halo); halo.z_index = 7; lens.game = self; add_child(lens)
 	var c := CanvasLayer.new(); c.layer = 2; add_child(c); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
@@ -92,21 +95,26 @@ func _ready() -> void:
 
 func _light(l: PointLight2D, c: Color, size: float, e: float) -> void: l.texture = soft; l.texture_scale = size; l.energy = e; l.color = c; l.blend_mode = Light2D.BLEND_MODE_ADD; stage.add_child(l)
 static var soft: ImageTexture = _soft()
+static var haze: ImageTexture = _haze() ## the same, but it fades to nothing rather than to black: for shade and glow on the screen
+static func _haze() -> ImageTexture:
+	var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64: for x in 64: var d := Vector2(x - 31.5, y - 31.5).length() / 32.0; var v := smoothstep(0.0, 1.0, clampf(1 - d, 0, 1)); im.set_pixel(x, y, Color(1, 1, 1, v))
+	return ImageTexture.create_from_image(im)
 static func _soft() -> ImageTexture: # a round light that falls off in steps, to suit the pixels
 	var im := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	for y in 128: for x in 128: var d := Vector2(x - 63.5, y - 63.5).length() / 64.0; var v := floorf(pow(maxf(0, 1 - d), 1.6) * 14) / 14; im.set_pixel(x, y, Color(v, v, v, 1))
 	return ImageTexture.create_from_image(im)
 
-const PRESSES := ["jump", "attack", "skill", "dash", "form", "hero1", "hero2", "hero3", "next", "prev", "ok", "back", "pause", "tree", "use", "menu_up", "menu_down", "menu_left", "menu_right"]
+const PRESSES := ["jump", "attack", "skill", "dash", "form", "ally", "hero1", "hero2", "hero3", "next", "prev", "ok", "back", "pause", "tree", "use", "menu_up", "menu_down", "menu_left", "menu_right"]
 func _keys() -> void:
-	var K := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "down": [KEY_S, KEY_DOWN], "up": [KEY_W, KEY_UP], "jump": [KEY_SPACE, KEY_W, KEY_UP], "attack": [KEY_J], "skill": [KEY_K], "dash": [KEY_L, KEY_SHIFT], "form": [KEY_R, KEY_I], "hero1": [KEY_1], "hero2": [KEY_2], "hero3": [KEY_3], "next": [KEY_E], "prev": [KEY_Q], "ok": [KEY_ENTER, KEY_SPACE, KEY_J], "back": [KEY_ESCAPE, KEY_BACKSPACE], "pause": [KEY_ESCAPE, KEY_P], "tree": [KEY_T, KEY_TAB], "use": [KEY_F], "menu_up": [KEY_W, KEY_UP], "menu_down": [KEY_S, KEY_DOWN], "menu_left": [KEY_A, KEY_LEFT], "menu_right": [KEY_D, KEY_RIGHT]}
-	var B := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "skill": JOY_BUTTON_Y, "dash": JOY_BUTTON_B, "next": JOY_BUTTON_RIGHT_SHOULDER, "prev": JOY_BUTTON_LEFT_SHOULDER, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "down": JOY_BUTTON_DPAD_DOWN, "ok": JOY_BUTTON_A, "back": JOY_BUTTON_B, "pause": JOY_BUTTON_START, "tree": JOY_BUTTON_BACK, "use": JOY_BUTTON_DPAD_UP, "menu_up": JOY_BUTTON_DPAD_UP, "menu_down": JOY_BUTTON_DPAD_DOWN, "menu_left": JOY_BUTTON_DPAD_LEFT, "menu_right": JOY_BUTTON_DPAD_RIGHT}
+	var K := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "down": [KEY_S, KEY_DOWN], "up": [KEY_W, KEY_UP], "jump": [KEY_SPACE, KEY_W, KEY_UP], "attack": [KEY_J], "skill": [KEY_K], "dash": [KEY_L, KEY_SHIFT], "form": [KEY_R, KEY_I], "ally": [KEY_U, KEY_H], "hero1": [KEY_1], "hero2": [KEY_2], "hero3": [KEY_3], "next": [KEY_E], "prev": [KEY_Q], "ok": [KEY_ENTER, KEY_SPACE, KEY_J], "back": [KEY_ESCAPE, KEY_BACKSPACE], "pause": [KEY_ESCAPE, KEY_P], "tree": [KEY_T, KEY_TAB], "use": [KEY_F], "menu_up": [KEY_W, KEY_UP], "menu_down": [KEY_S, KEY_DOWN], "menu_left": [KEY_A, KEY_LEFT], "menu_right": [KEY_D, KEY_RIGHT]}
+	var B := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "skill": JOY_BUTTON_Y, "dash": JOY_BUTTON_B, "next": JOY_BUTTON_RIGHT_SHOULDER, "prev": JOY_BUTTON_LEFT_SHOULDER, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "down": JOY_BUTTON_DPAD_DOWN, "ok": JOY_BUTTON_A, "back": JOY_BUTTON_B, "pause": JOY_BUTTON_START, "tree": JOY_BUTTON_BACK, "use": JOY_BUTTON_DPAD_UP, "ally": JOY_BUTTON_LEFT_STICK, "menu_up": JOY_BUTTON_DPAD_UP, "menu_down": JOY_BUTTON_DPAD_DOWN, "menu_left": JOY_BUTTON_DPAD_LEFT, "menu_right": JOY_BUTTON_DPAD_RIGHT}
 	for a in K:
 		InputMap.add_action(a, 0.4)
 		for k in K[a]: var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a, e)
 		if B.has(a): var j := InputEventJoypadButton.new(); j.button_index = B[a]; InputMap.action_add_event(a, j)
-	for q in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["down", JOY_AXIS_LEFT_Y, 1.0], ["form", JOY_AXIS_TRIGGER_RIGHT, 1.0], ["menu_left", JOY_AXIS_LEFT_X, -1.0], ["menu_right", JOY_AXIS_LEFT_X, 1.0], ["menu_up", JOY_AXIS_LEFT_Y, -1.0], ["menu_down", JOY_AXIS_LEFT_Y, 1.0]]: var e := InputEventJoypadMotion.new(); e.axis = q[1]; e.axis_value = q[2]; InputMap.action_add_event(q[0], e)
-	for q in [["attack", MOUSE_BUTTON_LEFT], ["skill", MOUSE_BUTTON_RIGHT]]: var e := InputEventMouseButton.new(); e.button_index = q[1]; InputMap.action_add_event(q[0], e)
+	for q in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["down", JOY_AXIS_LEFT_Y, 1.0], ["form", JOY_AXIS_TRIGGER_RIGHT, 1.0], ["ally", JOY_AXIS_TRIGGER_LEFT, 1.0], ["menu_left", JOY_AXIS_LEFT_X, -1.0], ["menu_right", JOY_AXIS_LEFT_X, 1.0], ["menu_up", JOY_AXIS_LEFT_Y, -1.0], ["menu_down", JOY_AXIS_LEFT_Y, 1.0]]: var e := InputEventJoypadMotion.new(); e.axis = q[1]; e.axis_value = q[2]; InputMap.action_add_event(q[0], e)
+	for q in [["attack", MOUSE_BUTTON_LEFT], ["skill", MOUSE_BUTTON_RIGHT], ["ally", MOUSE_BUTTON_MIDDLE]]: var e := InputEventMouseButton.new(); e.button_index = q[1]; InputMap.action_add_event(q[0], e)
 
 # ------------------------------------------------------------------ beginnings
 func _hero(who: String) -> void:
@@ -117,8 +125,8 @@ func to_title() -> void:
 	Save.write(); _clear(); mode = "title"; hud.enter("title"); hero.position = Vector2(-9999, 0); hero.visible = false; sfx.music("field"); cam = Vector2(300, 0); left = World.X0; right = World.X1
 
 func _clear() -> void:
-	for f in foes: f.queue_free()
-	foes.clear(); shots = []; patches = []; warns = []; rollers = []; todo = []; trial = -1; boss = null; danger = 0; slow = 1.0; left = World.X0; right = World.X1; here = {}
+	for f in foes + calls: f.queue_free()
+	foes.clear(); calls = []; pools = []; shots = []; patches = []; warns = []; rollers = []; todo = []; trial = -1; boss = null; danger = 0; slow = 1.0; left = World.X0; right = World.X1; here = {}
 
 ## A new journey with the hero you chose, or back to the one you left.
 func start(who := "", level := 1) -> void:
@@ -165,11 +173,14 @@ func slide(p: Vector2, dx: float, half: float) -> float:
 	return p.x + dx if world.ground(p.x + dx + s * half) >= p.y - 17 else p.x
 
 # ------------------------------------------------------------------ the camera and the sky
+const STANDS := [0, -3000, 3600, 5120]  ## the fires the title looks in on, one after another
+var stand := 0
+var stand_t := 0.0
 func _camera(dt: float, snap := false) -> void:
 	var to := cam
 	if mode in ["title", "choose", "options", "help"]:
 		var m := get_viewport().get_mouse_position() / Vector2(640, 360) - Vector2(0.5, 0.5) if not touch.on else Vector2.ZERO
-		lean = lean.lerp(m.clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5)), 1 - exp(-4.0 * dt)); cam.x = -330 + sin(clock * 0.1) * 26 + lean.x * 46; cam.y = world.ground(cam.x + 320) * 0.0 + 6 + lean.y * 12
+		lean = lean.lerp(m.clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5)), 1 - exp(-4.0 * dt)); cam.x = STANDS[stand] - 392 + sin(clock * 0.1) * 26 + lean.x * 46; cam.y = world.ground(cam.x + 320) * 0.0 + 6 + lean.y * 12
 	else:
 		var g := 0.0; for i in 5: g += world.ground(hero.position.x + (i - 2) * 90) / 5.0
 		ahead = lerpf(ahead, hero.spr.face * 30 + hero.vel.x * 0.27, 1 - exp(-3.2 * dt)) if not snap else hero.spr.face * 30.0
@@ -218,10 +229,11 @@ func _pace(real: float) -> void:
 func _process(real: float) -> void:
 	_pace(real)
 	real = minf(real, 1 / 20.0); clock += real; _read(); if bot: _bot(real)
-	veil = move_toward(veil, 1.0 if mode == "load" and load_t > 1.0 or mode == "dead" and clock > hud.end_at + 2.4 else 0.0, real * 2.4); white = maxf(0, white - real * 2.2); hud.tick(real)
+	stand_t += real; if mode == "title" and stand_t > 13.0 and veil >= 0.99: stand = (stand + 1) % STANDS.size(); stand_t = 0; _camera(0, true)
+	veil = move_toward(veil, 1.0 if mode == "title" and stand_t > 13.0 or mode == "load" and load_t > 1.0 or mode == "dead" and clock > hud.end_at + 2.4 else 0.0, real * 2.4); white = maxf(0, white - real * 2.2); hud.tick(real)
 	if opts.has("shots") and fmod(clock, float(opts.get("every", "1"))) < real: _shot()
 	if mode == "load": load_t += real; hero.spr.tick(real); _camera(real); if load_t > hud.LOADING and veil >= 0.99: _arrive()
-	if mode != "play" and mode not in ["dead", "won"]: hud.menu_input(input); if mode != "paused" and mode != "tree": hero.spr.tick(real); lit.tick(real); glow.tick(real); _camera(real); _drift(real); _lights(real)
+	if mode != "play" and mode not in ["dead", "won"]: hud.menu_input(input); if mode != "paused" and mode != "tree": hero.spr.tick(real); lit.tick(real); grove.tick(real); glow.tick(real); _camera(real); _drift(real); _lights(real)
 	if mode not in ["play", "dead", "won"]: _done(); return
 	if mode == "play":
 		if input.get("pause", false): mode = "paused"; hud.enter("paused"); _done(); return
@@ -233,7 +245,8 @@ func _process(real: float) -> void:
 	for q in todo.duplicate(): q[0] -= dt; if q[0] <= 0: todo.erase(q); q[1].call()
 	hero.tick(dt)
 	for f in foes.duplicate(): f.tick(dt); if f.state == "dead" and f.dead_t > 1.1: foes.erase(f); f.queue_free()
-	_shots(dt); _patches(dt); _rollers(dt); lit.tick(dt); glow.tick(dt); _camera(real); _lights(real); _drift(real)
+	for q in calls.duplicate(): q.tick(dt); if q.done: calls.erase(q); q.queue_free()
+	_pools(dt); _shots(dt); _patches(dt); _rollers(dt); lit.tick(dt); grove.tick(dt); glow.tick(dt); _camera(real); _lights(real); _drift(real)
 	_altars(dt)
 	if mode == "play": _roam(dt)
 	_done()
@@ -264,8 +277,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and mode != "play": hud.hover(e.position)
 
 func _lights(dt: float) -> void:
-	lamp.position = hero.mid + Vector2(0, -10); lamp.energy = 0.5 + 0.04 * sin(clock * 5) if hero.visible else 0.0; form_light.position = hero.mid; form_light.color = Elements.color(hero.elem, 2); form_light.texture_scale = 3.6
-	form_light.energy = move_toward(form_light.energy, 0.4 if hero.form > 0 else 1.0 if hero.state == "dash" else 0.75 if hero.sprint else 0.5 if hero.state == "attack" else 0.0, dt * 5)
+	lamp.position = hero.mid + Vector2(0, -10); lamp.energy = 0.5 + 0.04 * sin(clock * 5) if hero.visible else 0.0; form_light.position = hero.mid; form_light.color = Elements.color(hero.elem, 2); form_light.texture_scale = 3.6; lamp.energy *= 0.5 if hero.form > 0 else 1.0
+	form_light.energy = move_toward(form_light.energy, 0.42 if hero.form > 0 else 1.0 if hero.state == "dash" else 0.75 if hero.sprint else 0.5 if hero.state == "attack" else 0.0, dt * 5)
 	for l in fires: l.enabled = absf(l.position.x - cam.x - 320) < 560; l.energy = 0.85 + 0.1 * sin(clock * 9 + l.position.x) + 0.06 * sin(clock * 23)
 	for c in World.CAMPS: if absf(c - cam.x - 320) < 380 and randf() < dt * 7: glow.bits.append([c + randf_range(-8, 8), world.ground(c) - 34.0, randf_range(-14, 14), randf_range(-60, -30), 1.6, 1.6, 2.0, "fire", -14.0, 0.5])
 
@@ -288,8 +301,8 @@ func tip(k: String) -> void: tips[k] = true
 
 # ------------------------------------------------------------------ roaming
 func _roam(dt: float) -> void:
-	var x := hero.position.x; var g = world.region(x); var lv: int = Save.run.level
-	if g != here: here = g; hud.banner(g.name, "Level %d and up" % g.lv if g.lv > lv else "", g.elem)
+	var x = hero.position.x; var g = world.region(x); var lv: int = Save.run.level
+	if g != here and (here.is_empty() or x > g.from + 70 and x < g.to - 70): here = g; hud.land(g, "Level %d and up" % g.lv if g.lv > lv else ""); sfx.hit("gate", -7, 0.8); sfx.hit({"gloam": "leaf", "hollow": "splash", "cinder": "fire", "spire": "crystal"}[g.land], -4, 0.7)
 	# a place you are not ready for: first a warning, then it starts to kill you
 	if g.lv > lv and not god:
 		danger += dt; hud.warn = g
@@ -317,7 +330,7 @@ func _roam(dt: float) -> void:
 	if spawn_t > 0 or opts.has("calm"): return
 	spawn_t = 0.8; var level = world.foe_level(x); var many := 3 + (1 if level > 3 else 0) + (1 if level > 8 else 0) + (1 if cos(day * TAU) > 0.4 else 0)
 	if foes.filter(func(f): return f.state != "dead").size() >= many: return
-	var side := 1.0 if randf() < (0.75 if hero.spr.face > 0 else 0.25) else -1.0; var at := x + side * randf_range(390, 560)
+	var side := 1.0 if randf() < (0.75 if hero.spr.face > 0 else 0.25) else -1.0; var at = x + side * randf_range(390, 560)
 	if at < World.X0 + 60 or at > World.THRONE - 500 or world.near_camp(at, 260) != 99999 or absf(at - World.SHRINE) < 460: return
 	var e: String = world.region(at).elem; if e == "" or randf() < 0.3: e = Elements.BASE.pick_random()
 	var foes_here := foes.filter(func(f): return f.kind == "brute" and f.state != "dead").size(); var r := randf(); spawn("brute" if r < 0.07 + level * 0.012 and foes_here < 2 and level > 1 else _who(level), e, at, maxi(1, world.foe_level(at) + randi_range(-1, 1)))
@@ -354,7 +367,7 @@ func _won() -> void: boss = null; Save.run.won = true; left = World.X0; right = 
 
 # ------------------------------------------------------------------ blows
 func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x: float, extra := "") -> void:
-	var n := 0; struck = []; var from_y := hero.mid.y
+	var n := 0; struck = []; var from_y = hero.mid.y
 	for f in foes.duplicate():
 		if f.nap or f.state in ["dead", "in"] or not box.intersects(Rect2(f.position.x - f.cfg.h * 0.26, f.position.y - f.cfg.h, f.cfg.h * 0.52, f.cfg.h)): continue
 		n += 1
@@ -445,7 +458,7 @@ func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float
 	elif f.mark == "" or f.mark == Elements.MARK[e]: if Elements.MARK[e] != "": f.mark = Elements.MARK[e]; f.mark_t = Elements.MARK_TIME[f.mark]
 	f.take(d, push, heavy, from_x); if r != "": react(r, f.mid, dmg * (Elements.DEEPER if e in Elements.EVOLVED.values() else 1.0), f, 1.25 if e in Elements.EVOLVED.values() else 1.0)
 
-func _fill(v: float) -> void: if hero.form <= 0 and mods.can_form > 0: var was := hero.surge; hero.surge = minf(100, was + v * (1 + mods.surge)); if was < 100 and hero.surge >= 100: sfx.hit("ready")
+func _fill(v: float) -> void: if hero.form <= 0 and mods.can_form > 0: var was = hero.surge; hero.surge = minf(100, was + v * (1 + mods.surge)); if was < 100 and hero.surge >= 100: sfx.hit("ready")
 
 ## Two elements meet at p. `on` is the foe it happened to, if any.
 func react(r: String, p: Vector2, dmg: float, on: Foe = null, wide := 1.0) -> void:
@@ -487,7 +500,27 @@ func _shots(dt: float) -> void:
 				if s.get("last", false) and struck.size(): impact(struck[0].mid, s.elem) # the seeds that end a string
 				break
 		elif Rect2(hero.position.x - 9, hero.position.y - hero.kit.tall, 18, hero.kit.tall).has_point(s.p): hero.hurt(s.dmg, s.p.x - s.v.x, s.elem); gone = hero.state != "dash"
+		if gone and s.has("pod"): # it comes up where it came down
+			sfx.hit("roots", -5, 1.2); var gy := floor_at(s.p.x, s.p.y - 8); for i in range(-1, 2): glow.spikes(Vector2(s.p.x + i * 14, gy), "grass", 40 - absi(i) * 10, 0.8, 8)
+			strike(Rect2(s.p.x - 30, s.p.y - 40, 60, 46), s.dmg * 0.8, s.elem, 50, true, s.p.x); launch(220); patch(Vector2(s.p.x, gy), "rooted", 26)
 		if gone: shots.erase(s); glow.burst(s.p, s.elem, 10, 110, 20, 3, 0.35)
+
+## Whirlpools: whatever is near goes round, and in, and under.
+func _pools(dt: float) -> void:
+	for q in pools.duplicate():
+		q.t -= dt; q.tick -= dt; if q.t <= 0: pools.erase(q); glow.burst(q.p, q.elem, 30, 200, 60, 4, 0.6); continue
+		for i in 2: var a := randf() * TAU; var r := randf_range(30, 78); glow.bits.append([q.p.x + cos(a) * r, q.p.y - 4 + sin(a) * r * 0.2, -sin(a) * 150 - cos(a) * 60, cos(a) * 26, 0.4, 0.4, 3.0, q.elem, 0.0, 0.0])
+		var hit: bool = q.tick <= 0; if hit: q.tick = 0.4; glow.ring(q.p + Vector2(0, -4), 80, q.elem, 0.4, 0.2)
+		for f in foes.duplicate():
+			if f.nap or f.state in ["dead", "in"] or absf(f.position.x - q.p.x) > 120 or absf(f.position.y - q.p.y) > 150: continue
+			if not f.cfg.has("boss"): f.position.x = move_toward(f.position.x, q.p.x, dt * (95 if not f.cfg.has("heavy") else 40)); if f.cfg.has("fly"): f.position.y = move_toward(f.position.y, q.p.y - 24, dt * 80)
+			if hit: hurt(f, q.dmg * might() * (1 + mods.power), q.elem, 0, false, q.p.x)
+
+## Ground that will not forget what stood on it: scorched, flooded or grown wild. It reacts like any
+## other marked ground, but it also hurts, drags or holds, and the wild kind heals you.
+func scar(p: Vector2, e: String, r: float, secs := 9.0) -> void:
+	p.y = floor_at(p.x, p.y - 4); for q in patches: if q.get("deep", "") == e and absf(q.p.x - p.x) < (q.r + r) * 0.6 and absf(q.p.y - p.y) < 14: q.t = maxf(q.t, secs); q.r = maxf(q.r, minf(120, absf(q.p.x - p.x) + r)); return
+	patches.append({"p": p, "kind": Elements.MARK[e], "r": r, "t": secs, "tick": 0.0, "deep": e}); if patches.size() > 14: patches.pop_front()
 
 func patch(p: Vector2, kind: String, r: float) -> void:
 	for q in patches.duplicate(): if absf(q.p.x - p.x) < (q.r + r) * 0.7 and absf(q.p.y - p.y) < 20 and q.kind != kind: _touch(q, {"burning": "fire", "wet": "water", "rooted": "grass"}[kind]); if kind != "burning" or q.kind == "wet": return
@@ -513,12 +546,17 @@ func _patches(dt: float) -> void:
 		if not p.has("wild"): p.t -= dt; if p.t <= 0: patches.erase(p); continue
 		p.tick -= dt
 		if p.kind == "burning":
-			if randf() < dt * (40 if not p.has("wild") else 22): glow.jet(p.p + Vector2(randf_range(-p.r, p.r), 0), Vector2(0, -1), "fire", 1, 90, 0.3, -60)
-		elif randf() < dt * 6: glow.burst(p.p + Vector2(randf_range(-p.r, p.r), -2), "water" if p.kind == "wet" else "grass", 1, 16, 16, 2, 0.6, 20)
+			if randf() < dt * (40 if not p.has("wild") else 22): glow.jet(p.p + Vector2(randf_range(-p.r, p.r), 0), Vector2(0, -1), p.get("deep", "fire"), 1, 90, 0.3, -60)
+		elif randf() < dt * 6: glow.burst(p.p + Vector2(randf_range(-p.r, p.r), -2), p.get("deep", "water" if p.kind == "wet" else "grass"), 1, 16, 16, 2, 0.6, 20)
 		if p.tick > 0: continue
 		p.tick = 0.5
+		if p.get("deep", "") == "elder" and absf(hero.position.x - p.p.x) < p.r: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.01)
 		for f in foes: if not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - p.p.x) < p.r and absf(f.position.y - p.p.y) < 20:
-			if p.kind == "burning" and not p.has("wild"): scratch(f, 3.0, "fire")
+			if p.has("deep"):
+				scratch(f, 6.0 if p.kind == "burning" else 3.5, p.deep); if f.state == "dead": continue
+				if p.kind == "rooted": f.hold(0.35)
+				elif p.kind == "wet": f.vel.x *= 0.3
+			elif p.kind == "burning" and not p.has("wild"): scratch(f, 3.0, "fire")
 			if f.state != "dead" and f.mark == "": f.mark = p.kind; f.mark_t = 3.5
 
 func warn_at(x: float, r: float, secs: float, e: String, dmg: float) -> void: warns.append({"x": x, "r": r, "t": secs, "len": secs, "elem": e, "dmg": dmg})
@@ -537,9 +575,9 @@ func _rollers(dt: float) -> void:
 func begin_change(h: Hero) -> void:
 	slow = 0.35; sfx.hit("transform", 2); lens.wave(h.mid, 190, -7, 0.55); later(0.3, func(): lens.wave(h.mid, 150, -6, 0.4)); if not tips.has("form"): hud.lore(h.kit)
 	var e: String = Elements.EVOLVED[h.kit.elem]
-	for i in 26: later(i * 0.028, func(): var a := randf() * TAU; var d := randf_range(60, 130); var p := h.mid + Vector2(cos(a), sin(a) * 0.7) * d; glow.bits.append([p.x, p.y, -cos(a) * d * 2.4, -sin(a) * d * 1.7, 0.42, 0.42, 3.0, h.kit.elem if i < 14 else e, 0.0, 0.0]))
+	for i in 26: later(i * 0.028, func(): var a := randf() * TAU; var d := randf_range(60, 130); var p = h.mid + Vector2(cos(a), sin(a) * 0.7) * d; glow.bits.append([p.x, p.y, -cos(a) * d * 2.4, -sin(a) * d * 1.7, 0.42, 0.42, 3.0, h.kit.elem if i < 14 else e, 0.0, 0.0]))
 func end_change(h: Hero) -> void:
-	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); glow.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); hud.shout(h.kit.form, h.elem)
+	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); scar(h.position, h.elem, 80, 8.0); glow.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); hud.shout(h.kit.form, h.elem)
 
 # ------------------------------------------------------------------ testing
 var perf := []
@@ -552,7 +590,7 @@ func _perf() -> void: # how long our own work takes, over ten seconds of play
 var glides := []
 var glide_at := Vector2.INF
 func _glide() -> void:
-	var on := hero.position + hero.spr.position - cam
+	var on = hero.position + hero.spr.position - cam
 	if glide_at != Vector2.INF: glides.append((on - glide_at).length())
 	glide_at = on
 	if glides.size() == 400: glides.sort(); print("GLIDE hero across the screen per frame: usual %.2f px, worst 1%% %.2f px" % [glides[200], glides[396]]); get_tree().quit()
@@ -572,15 +610,16 @@ func _flight() -> void:
 	input.hold_dash = t > 0.5 and t < 8.8; input.dash = at.call(0.5); input.jump = at.call(0.95); input.hold_jump = t > 0.95 and t < 2.0 or t > 4.0 and t < 4.6 or t > 9.0
 	input.attack = t > 1.7 and t < 3.4 and fmod(t, 0.16) < 0.02 or t > 6.2 and t < 7.4 and fmod(t, 0.16) < 0.02 or at.call(8.4); input.down = t > 8.3 and t < 8.6
 
-## Stands a while, then every ability in turn, and then as the giant.
+## Every ability in turn, then the form and its string.
 func _recital() -> void:
 	input.hold_jump = false; input.hold_dash = false; input.x = 0.0
 	if mode != "play": return
 	if tour_t == 0: for id in Trees.SHAPE: if not id in Save.run.learned[hero.kit.elem]: Save.run.learned[hero.kit.elem].append(id)
 	if tour_t == 0: refresh(); for i in 3: spawn("brute", Elements.BASE[i], hero.position.x + 100 + i * 40, 6)
 	var t0 := tour_t; tour_t += get_process_delta_time(); var t := tour_t; var at := func(x: float) -> bool: return t0 < x and t >= x
-	input.skill = at.call(2.6) or at.call(7.4); input.attack = at.call(3.9) or at.call(4.3) or at.call(4.7) or at.call(8.6) or at.call(9.1) or at.call(9.6)
-	if at.call(5.2): hero.surge = 100; input.form = true
+	input.down = t > 3.4 and t < 3.6; input.skill = at.call(1.2) or at.call(3.5) or at.call(5.6) or at.call(12.6); input.ally = at.call(2.3); input.jump = at.call(5.2)
+	input.attack = t > 6.6 and t < 8.2 and fmod(t, 0.12) < 0.02 or t > 9.7 and t < 12.4 and fmod(t, 0.12) < 0.02
+	if at.call(8.3): hero.surge = 100; input.form = true
 
 ## Runs through the moves in order: sprint, leap, somersault, hard turn, blow out of a sprint.
 var tour_t := 0.0
@@ -616,10 +655,11 @@ func _bot(dt: float) -> void:
 		input.x = signf(goal - hero.position.x) if absf(goal - hero.position.x) > 20 else 0.0; input.use = absf(hero.position.x - World.SHRINE) < 50 and not Save.run.stone
 		if slide(hero.position, input.x * 12, 7) == hero.position.x and input.x != 0 and hero.ground: input.jump = true
 	else:
-		live.sort_custom(func(a, b): return absf(a.position.x - hero.position.x) < absf(b.position.x - hero.position.x)); var f: Foe = live[0]; var d := f.position.x - hero.position.x; var reach := 40.0 if hero.id == "ashka" else 70.0 if hero.id == "maren" else 170.0; if hero.form > 0: reach = 80
+		live.sort_custom(func(a, b): return absf(a.position.x - hero.position.x) < absf(b.position.x - hero.position.x)); var f: Foe = live[0]; var d = f.position.x - hero.position.x; var reach := 40.0 if hero.id == "ashka" else 70.0 if hero.id == "maren" else 110.0; if hero.form > 0: reach = 60 if hero.id == "ashka" else 100
 		if absf(d) > reach: input.x = signf(d)
 		elif signf(d) != hero.spr.face: input.x = signf(d)
-		else: input.attack = randf() < 0.3
+		else: input.attack = randf() < 0.3; input.down = randf() < 0.2 and mods.low > 0 and hero.team[hero.now].arts.low <= 0; if input.down: input.skill = true; input.attack = false
+		if mods.ally > 0 and hero.team[hero.now].arts.ally <= 0: input.ally = true
 		if input.x != 0 and slide(hero.position, input.x * 12, 7) == hero.position.x and hero.ground or f.position.y < hero.position.y - 50 and randf() < dt * 2: input.jump = true
 		if f.mid.y < hero.mid.y - 34: input.hold_dash = true; if hero.ground and randf() < dt * 5: input.jump = true
 		input.hold_jump = f.mid.y < hero.mid.y - 14

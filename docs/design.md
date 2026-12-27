@@ -6,10 +6,17 @@ need is a button away; and each can take their own element further than anyone h
 **Heroes now** (ten planned): Ashka, fire, fists. Maren, water, long whips. Linden, grass, seeds.
 
 **Evolved elements.** An evolved form is always more of the same element, never another one: ice,
-lightning, crystal, metal and the rest are kept for the heroes still to come. Fire > Sunfire: every
-flame is a small piece of the sun. Water > Abyss: the sea keeps its oldest strength at the bottom.
-Grass > Elderwood: a forest is one seed that never stopped. They leave the same marks and set off the
-same reactions as their element, half as strong again and a quarter wider.
+lightning, crystal, metal and the rest are kept for the heroes still to come. Nobody turns into a
+giant: they stay themselves with nothing held back. Fire > Azure Flame: red is only where a fire
+begins. Water > Abyss: the sea keeps its oldest strength at the bottom. Grass > Full Bloom: a forest
+is one seed that never stopped. In the form (13 s, `Kit.FORM`) they are faster, have a string of their
+own that hits more than twice as hard, take 55% of each blow, and mark the land (`Game.scar`):
+scorched ground burns, flooded ground drags, wild ground holds foes and heals you. Ashka also crosses
+to her target instantly. Same marks and reactions as their element, half as strong again, a quarter wider.
+
+**Arts** (`Kit.ARTS`, learned in the tree). Down and skill: Eruption, Whirlpool, Strangle. Skill in the
+air: Falling Star, Spears of Rain, Seedfall. Call (U): a phoenix, a manta that swallows shots, a sapling
+that spits seeds and heals (`scripts/calls.gd`).
 
 **Rules** (`scripts/elements.gd`). Fire beats grass beats water beats fire: 1.5x, or 0.7x the wrong
 way. Each element leaves a mark; a different element on a marked foe reacts and uses the mark up.
@@ -35,7 +42,7 @@ you trade places at any time.
 
 **Levels and trees** (`scripts/trees.gd`). Up to level 20. Each level gives health, strength and a
 point in every element's tree: ten things to learn in three branches (blows, skill, form). The
-giant form has to be learned, at level 6.
+form has to be learned, at level 6.
 
 **The boss.** The Warden changes element at two thirds and one third health.
 
@@ -52,14 +59,14 @@ for each land; Steam, App Store, Play Store.
 ## How things are drawn
 - **Real pixels, readable shapes.** Art is worked out five times finer, then each pixel takes the single part that fills most of it: hard edges, three or four flat tones, no speckle. A dark seam is drawn wherever one part passes in front of another (`Canvas.finish` in `tools/pixels.py`).
 - **A hero must be known by shadow alone.** Ashka: compact, huge iron gauntlets, a mane of flame. Maren: tall, long gown and wide sleeves, a coral crown. Linden: small and round, a leaf hat wider than he is, a sapling on his back.
-- **No eyes** on people or small enemies. Giants and the Warden keep one glowing slit.
-- **A giant is its hero grown.** Ashka burns down to a small star, Maren stands up out of the deep on a coiled tail, Linden is a walking forest in flower.
+- **No eyes** on people or small enemies. The Warden keeps one glowing slit.
+- **A form is its hero let loose.** Ashka's mane stands up and burns blue, Maren's hair floats and glows over a gown as dark as the deep, Linden's hat opens into flower.
 - **Enemies** have one shape per kind, and each element grows its own things on it.
 
 ## Light and lens
 Our own versions of effects film editors use (the kind OpenFX plugins provide), kept to whole pixels so the art stays crisp. Options has a switch, and a slow device turns them off by itself.
 - **Lens** (`scripts/lens.gd`): shockwaves, hot air, moving water, colours that split on the biggest hits. No cost while nothing happens.
-- **Halo** (`scripts/halo.gd`): soft glow on every blow, shot and fire, a flare when a giant arrives, beams of light in each land.
+- **Halo** (`scripts/halo.gd`): soft glow on every blow, shot and fire, a flare when a form begins, beams of light in each land.
 - **Aura** (`scripts/aura.gd`): what gathers round someone standing still. Fire at Ashka's feet and embers winding up; a ribbon of water circling Maren; flowers and leaves for Linden; a crown of fire, turning deep water and a meadow for the giants.
 - **Campfires** (`tools/build_props.py`): a painted fire of 12 frames behind a hanging kettle, with felled trunks to sit on.
 
@@ -87,4 +94,10 @@ Figures are posed in 3D and seen from in front, to one side and a little above (
 A string's last blow, and a dive that lands, stop the game for three drawings: ink on white, light on black, then the element's own colour, with lines running to the point of the blow. Never more often than every 0.8 s, and off with "Light and heat effects".
 
 ## The lands
-No colour in the game is a bright green, Elderwood's included: his leaves are olive and his effects are blossom. Landmarks stand only where the ground is level for their whole width (`DECOR` in `tools/build_props.py`): five kinds for each land, some of them lit. Steps have masonry sides, old stones lie in the earth, and two banks of mist drift between the trees.
+No colour in the game is a bright green, Linden's form included: his leaves are olive and his effects are blossom. Landmarks stand only where the ground is level for their whole width (`DECOR` in `tools/build_props.py`): five kinds for each land, some of them lit. Steps have masonry sides, old stones lie in the earth, and two banks of mist drift between the trees.
+
+## Lettering
+One alphabet of plain strokes is grown as roots, flames, water, vines or cut stone (`tools/build_type.py`): the title, the headings, the names of moves, and a sign for every land that grows out of the ground whenever you walk in. The small font is cut from MedievalSharp (`tools/build_font.py`), its lower case drawn by hand.
+
+## The ground
+Painted as one piece for the whole world (`tools/heights.gd`, then `tools/build_ground.py`), so a stone is never cut where the land steps. A test fails if the land changes and the painting does not.

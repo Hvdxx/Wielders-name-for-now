@@ -5,9 +5,12 @@ extends Node2D
 
 var bits := []    ## sparks: [x, y, vx, vy, life, max, size, elem or Color, gravity, drag]
 var shapes := []  ## everything else: {kind, t, len, ...}
-static var font: Font = _crisp()
-static func _crisp() -> Font: # hard pixels, no smoothing
-	var f: FontFile = load("res://assets/fonts/Jersey15.ttf"); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
+static var small: Font = _crisp(16)
+static var tall: Font = _crisp(24)
+static func _crisp(n: int) -> Font: # hard pixels, no smoothing (cut by tools/build_font.py)
+	var f: FontFile = load("res://assets/fonts/Runecut%d.ttf" % n); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
+## The cut of the font for a size, and the nearest size at which it lands exactly on the pixels.
+static func cut(s: int) -> Font: return small if s <= 17 or s > 26 and s <= 36 else tall
 var game: Game
 
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
@@ -22,12 +25,12 @@ func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, 
 func slash(p: Vector2, r: float, a0: float, a1: float, elem: String, wide := 13.0, secs := 0.24) -> void: shapes.append({"kind": "slash", "p": p, "r": r, "a0": a0, "a1": a1, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randf() * 99})
 func ring(p: Vector2, r: float, elem, secs := 0.4, flat := 1.0) -> void: shapes.append({"kind": "ring", "p": p, "r": r, "elem": elem, "t": 0.0, "len": secs, "flat": flat})
 ## The sizes at which this font lands exactly on the pixels.
-static func fit(s: int) -> int: return 16 if s <= 15 else 20 if s <= 19 else 30 if s <= 26 else 40 if s <= 34 else 50 if s <= 44 else 70
+static func fit(s: int) -> int: return 16 if s <= 17 else 24 if s <= 26 else 32 if s <= 36 else 48
 
 ## A number or word that floats up. It looks for a clear spot, and never repeats a word already there.
 func number(p: Vector2, text: String, c: Color, size := 12) -> void:
 	size = fit(size)
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p.x += randf_range(-8, 8)
+	var w := cut(size).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p.x += randf_range(-8, 8)
 	for s in shapes: if s.kind == "text" and s.t < 0.5 and s.text == text and text.length() > 5: return
 	var near := shapes.filter(func(s): return s.kind == "text" and absf(s.p.x - p.x) < 44 and absf(s.p.y - p.y) < 90) # never a tower: the oldest makes way
 	for i in near.size() - 3: shapes.erase(near[i])
@@ -39,7 +42,9 @@ func impact(p: Vector2, elem, dir: float, big: bool) -> void:
 	for i in 7 if big else 4: var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
 ## A small tree in flower, up out of the ground and gone again.
-func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: shapes.append({"kind": "tree", "p": p, "elem": "elder", "h": h, "t": 0.0, "len": secs, "s": randf_range(-0.2, 0.2), "n": randi() % 97})
+func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: game.grove.shapes.append({"kind": "tree", "p": p, "elem": "elder", "h": h, "t": 0.0, "len": secs, "s": randf_range(-0.2, 0.2), "n": randi() % 97})
+## A vine thrown from p to q: out, and back.
+func vine(p: Vector2, q: Vector2, secs := 0.34, elem := "grass", wide := 5.0) -> void: shapes.append({"kind": "vine", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "w": wide, "s": randf_range(-1, 1)})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
 func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
@@ -59,6 +64,15 @@ func tick(dt: float) -> void:
 	for s in shapes: if s.kind == "slash" and s.t < 0.4 and randf() < dt * 90: var a: float = lerpf(s.a0, s.a1, minf(1, s.t * 2.4)); var d := Vector2(cos(a), sin(a) * 0.82); bits.append([s.p.x + d.x * s.r, s.p.y + d.y * s.r, d.x * 90 - d.y * 60, d.y * 90 + d.x * 60, 0.35, 0.35, 3.0, s.elem, 60.0, 2.0]) # sparks thrown off the edge
 	for s in shapes: s.t += dt / s.len
 	shapes = shapes.filter(func(s): return s.t < 1.0); queue_redraw()
+
+func _vine(s: Dictionary) -> void:
+	var out: float = minf(1, s.t * 3.4) if s.t < 0.6 else 1 - (s.t - 0.6) * 2.5; if out <= 0.03: return
+	var a: Vector2 = s.p; var b: Vector2 = a.lerp(s.q, out); var L := a.distance_to(b); var side: Vector2 = (s.q - a).normalized().orthogonal(); var bow: float = 22 * s.s * (1 - minf(1, s.t * 3)) + 9 * sin(s.t * 16); var n := maxi(4, int(L / 2)); var C: Array = Elements.COLORS[s.elem]; var V := [Color("34421e"), Color("66743a"), Color("a9ae5c")] if s.elem == "grass" else [Color("5a3c2c"), Color("a07c54"), Color("f0b0bc")]
+	for i in n + 1:
+		var u := float(i) / n; var p: Vector2 = a.lerp(b, u) + side * (sin(u * PI) * bow + sin(u * 13 + s.t * 9) * 3 * u); var w: float = s.w * (1 - u * 0.55); draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, w).round()), V[0]); draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, maxf(1, w * 0.6)).round()), V[1]); draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(maxf(1, w * 0.6), 1).round()), V[2])
+		if i % 7 == 3: var d: Vector2 = side * (1 if i % 2 else -1); _tri(p + Vector2(-2, 0), p + d * 6, p + Vector2(2, 0), C[2]) # thorns
+		elif i % 11 == 6: var d: Vector2 = side * (1 if i % 2 else -1) * 5; draw_rect(Rect2((p + d - Vector2(2, 1)).round(), Vector2(5, 3)), V[1]); draw_rect(Rect2((p + d - Vector2(1, 1)).round(), Vector2(3, 1)), V[2])
+	_tri(b + side * 4, b + (s.q - a).normalized() * 11, b - side * 4, C[3])
 
 const WOOD := [Color("38271e"), Color("5a4030"), Color("86664a")]
 const LEAF := [Color("3a4628"), Color("596232"), Color("828242"), Color("a8a05c")]
@@ -100,9 +114,7 @@ func _draw() -> void:
 				var c3 := hue(s.elem, 1.0); var k: float = 1 - s.t
 				for i in 8: var a: float = s.a + TAU * i / 8 + (0.2 if i % 2 else 0.0); var L: float = s.r * (1.0 if i % 2 == 0 else 0.55) * (0.5 + s.t * 0.8); var d := Vector2(cos(a) * (1.5 if signf(cos(a)) == s.dir else 0.9), sin(a)); var o := d.orthogonal().normalized() * (4.0 * k); _tri(s.p - o, s.p + d * L, s.p + o, hue(s.elem, 0.7) if i % 2 else c3)
 				draw_circle(s.p, s.r * 0.3 * k, Color.WHITE)
-			"sun":
-				var k: float = minf(1, s.t * 6) * minf(1, (1 - s.t) * 6); for i in 16: var a: float = TAU * i / 16 + s.t * 2; var d := Vector2(cos(a), sin(a)); _tri(s.p + d.rotated(-0.13) * s.r * k, s.p + d * s.r * k * (1.7 if i % 2 else 1.35), s.p + d.rotated(0.13) * s.r * k, Elements.color("sun", 1 if i % 2 else 2))
-				for l in [[1.0, 1], [0.86, 2], [0.66, 3]]: draw_circle(s.p, s.r * k * l[0], Elements.color("sun", l[1]))
+			"vine": _vine(s)
 			"beam":
 				var k: float = 1 - s.t; for l in [[13.0, 0, 0.7], [8.0, 1, 0.9], [4.0, 2, 1.0], [2.0, 3, 1.0]]: draw_line(s.p, s.q, Color(Elements.color(s.elem, l[1]), l[2]), maxf(1, l[0] * k))
 			"pillar":
@@ -110,7 +122,7 @@ func _draw() -> void:
 				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:
 					for y in range(0, 330, 5): var ww: float = w * l[0] * (0.86 + 0.1 * sin(y * 0.045 - s.t * 26) + 0.08 * sin(y * 0.19 + s.t * 41) + y * 0.0006); draw_rect(Rect2(roundf(s.p.x - ww), s.p.y - y - 5, roundf(ww * 2), 5), Color(Elements.color(s.elem, l[1]), l[2]))
 			"text":
-				var p: Vector2 = s.p + Vector2(0, -22 * (1 - pow(1 - s.t, 3))); var a := minf(1, (1 - s.t) * 3); var w := font.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size).x; p = (p - Vector2(w / 2, 0)).round()
+				var p: Vector2 = s.p + Vector2(0, -22 * (1 - pow(1 - s.t, 3))); var a := minf(1, (1 - s.t) * 3); var font := cut(s.size); var w := font.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size).x; p = (p - Vector2(w / 2, 0)).round()
 				draw_string_outline(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, 4, Color(0.05, 0.03, 0.08, a)); draw_string(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, Color(s.c, a))
 			"ghost":
 				draw_set_transform(s.p, 0, Vector2(s.face, 1)); draw_texture_rect_region(s.tex, Rect2(s.off, s.rect.size), s.rect, Color(Elements.color(s.elem, 2), 0.5 * (1 - s.t))); draw_set_transform(Vector2.ZERO)

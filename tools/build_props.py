@@ -89,6 +89,7 @@ def decor():
 
 # ---- the signs of the elements
 def sign(e, n, fine=True):
+    if e == 'azure': q = np.asarray(sign('fire', n)).copy(); q[..., :3] = q[..., [2, 1, 0]]; return Image.fromarray(q)  # the same flame, hotter
     """One element's sign, n pixels wide and tall, everything in proportion."""
     c = Canvas(n, n); u = n / 16; P = lambda *q: [(x * u, y * u) for x, y in q]; F = lambda h: np.array([ramp(h)[0]] * 2); T = lambda q, w, r: c.tube(P(*q), [max(.42, v * u) for v in w], r)
     if e == 'fire':
@@ -100,9 +101,6 @@ def sign(e, n, fine=True):
     elif e == 'grass':
         c.poly(P((14.6, .8), (14.8, 6), (12.4, 11), (7.6, 13), (3.4, 11.6), (2.6, 7.6), (5.4, 3.6), (10, 1.6)), ramp('#4c6a2c', '#7c9a3c', '#a9be58'), curve=False, base=.55); c.poly(P((14.6, .8), (14.8, 6), (12.4, 11), (7.6, 13), (4.4, 12)), F('#5a7a32')); T(((1, 15.6), (4.6, 11.4), (9, 6.6), (12.6, 3)), (1.0, .8, .6, .4), F('#e4ec9c'))
         if n > 8: T(((7.4, 8.4), (6.4, 5.8)), (.45, .4), F('#e4ec9c')); T(((9.6, 6), (12.6, 6.2)), (.45, .4), F('#e4ec9c'))
-    elif e == 'sun':
-        for i in range(12 if n > 8 else 8): a = 2 * math.pi * i / (12 if n > 8 else 8); d = np.array([math.sin(a), -math.cos(a)]); v = np.array([-d[1], d[0]]); L = 7.8 if i % 2 == 0 else 6.2; c.poly(P(tuple(np.array([8, 8.]) + d * 3.6 + v * 1.7), tuple(np.array([8, 8.]) + d * L), tuple(np.array([8, 8.]) + d * 3.6 - v * 1.7)), F('#f0702a') if i % 2 else F('#ffb93e'))
-        c.ball((8 * u, 8 * u), 4.7 * u, 4.7 * u, F('#ffd86a')); c.ball((8 * u, 8 * u), 2.9 * u, 2.9 * u, F('#fffbe0'))
     elif e == 'abyss':
         c.ball((8 * u, 8 * u), 7.6 * u, 7.6 * u, F('#0f2f52')); [c.tube(P(*[(8 + math.cos(a + k) * (7.2 - a * .95), 8 + math.sin(a + k) * (7.2 - a * .95)) for a in np.linspace(0, 6.4, 22)]), [max(.4, q * u) for q in np.linspace(1.3, .4, 22)], F(h)) for k, h in ((0, '#2f98b0'), (math.pi, '#54e0e4'))]; c.ball((8 * u, 8 * u), 1.7 * u, 1.7 * u, F('#e8ffff'))
     else:
@@ -116,7 +114,7 @@ SIZES = (8, 15, 24)
 def signs():
     """signs.png: a column for each element, a row for each size, and the same again in grey for what you do not have yet."""
     S = Image.new('RGBA', (6 * 28, 2 * 28 * 3))
-    for i, e in enumerate(('fire', 'water', 'grass', 'sun', 'abyss', 'elder')):
+    for i, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder')):
         for j, n in enumerate(SIZES): im = sign(e, n); S.paste(im, (i * 28, j * 28)); a = np.asarray(im).astype(float).copy(); l = a[..., :3].mean(-1, keepdims=True); a[..., :3] = l * .42 + np.array([20, 18, 28]); S.paste(Image.fromarray(a.clip(0, 255).astype('u1')), (i * 28, (j + 3) * 28))
     return S
 

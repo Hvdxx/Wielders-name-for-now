@@ -10,7 +10,7 @@ ICONS = base64.b64encode(open(f'{R}/../assets/scenery/signs.png', 'rb').read()).
 open(P + '/index.html', 'w').write(f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Wielders</title>
-<meta name="claude:search" content="A side-view pixel art action roguelite. Choose a hero of fire, water or grass, roam a dark open world in both directions, level up, grow a skill tree, earn the other two heroes, combine elements into reactions, turn into a giant elemental form and face a boss. Plays with keys, a controller or touch.">
+<meta name="claude:search" content="A side-view pixel art action roguelite. Choose a hero of fire, water or grass, roam a dark open world in both directions, level up, grow a skill tree, earn the other two heroes, combine elements into reactions, let your element all the way out and face a boss. Plays with keys, a controller or touch.">
 <style>
 html,body{{margin:0;height:100%;background:#0b1013;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}}
 canvas{{display:block;position:absolute;inset:0;outline:0}}
