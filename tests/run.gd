@@ -40,6 +40,18 @@ func _more() -> void:
 		var seen := {}; for c in k.combo: seen[c.move] = 1
 		ok(k.combo.size() >= 6 and seen.size() >= 4, h + " has a long, varied string")
 		ok(k.lore.size() == 2, "has its lore: " + h)
+	for d in Puzzle.HALLS: # every shrine has a hall, every hall an answer, and nothing is solved before you touch it
+		ok(World.ALTARS.any(func(q): return q[0] == d.at and q[1] == d.elem) and Puzzle.BOONS.has(d.boon), "stands behind a shrine: " + d.name)
+		var p := Puzzle.new().setup(d); var way := p.solve(); ok(way.size() > 2 and not p.solved, "has an answer worth finding: " + d.name)
+		for w in way:
+			if w is int: p.hit(w)
+			elif w[0] == "hit": p.hit(w[1])
+		if d.kind == "climb": ok(way[-1] == ["go", 100 + d.goal], "leads to the flower: " + d.name)
+		else: ok(p.solved, "and the answer is right: " + d.name)
+	ok(Puzzle.HALLS.size() == World.ALTARS.size() and Puzzle.HALLS.map(func(d): return d.boon).all(func(b): return Puzzle.HALLS.filter(func(d): return d.boon == b).size() == 1), "each shrine teaches something of its own")
+	var fires := Puzzle.new().setup(Puzzle.HALLS[2]); ok(fires.hit(fires.data.seq[0]) == "right" and fires.hit(fires.data.seq[0]) == "wrong" and fires.step == 0, "a wrong fire starts the round again")
+	var leaf := Puzzle.new().setup(Puzzle.HALLS[1]); leaf.hit(0); leaf.tick(3.0); ok(leaf.state[0] > 0, "a leaf holds a while"); leaf.tick(9.0); ok(leaf.state[0] == 0, "and withers")
+	ok(Puzzle.ends(1, 1) == [2, 3] and Puzzle.ends(0, 1) == [1, 3], "pipes turn by quarters")
 	for k in Kit.BEASTS: # the great ones: painted, placed on level ground, and worth beating
 		var B: Dictionary = Kit.BEASTS[k]; ok(info.has(k) and World.LAIRS.has(k) and Elements.COLORS.has(B.elem), "is somewhere: " + k)
 		for m in ["idle", "run", "a", "b", "c", "stunned", "fall"]: ok(info[k].moves.has(m), k + " can " + m)

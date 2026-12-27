@@ -9,6 +9,9 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from pixels import Canvas, auto, ramp
 from fine import Fine, more
+from crests import crest
+from build_calls import FIRE, WAVE_, FOAM_, GREEN, bend, leaf, lick
+sin, cos, pi = math.sin, math.cos, math.pi
 O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'scenery'); N = 12
 RED, ORANGE, GOLD, WHITE = (np.array([ramp(h)[0]] * 2) for h in ('#b8321c', '#f0702a', '#ffb93e', '#fff0b0'))
 
@@ -107,7 +110,8 @@ def decor():
 
 
 # ---- the signs of the elements
-def sign(e, n, fine=True):
+def sign(e, n):
+    if n > 8: c = Fine(n + 2, n + 2); crest(c, e, n / 2 + 1, n / 2 + 1, n / 2 - .6); c.finish(.2, .2, .5); im = c.image(); im.alpha_composite(c.glow_image()); return edged(im)
     if e == 'azure': q = np.asarray(sign('fire', n)).copy(); q[..., :3] = q[..., [2, 1, 0]]; return Image.fromarray(q)  # the same flame, hotter
     """One element's sign, n pixels wide and tall, everything in proportion."""
     c = Canvas(n, n); u = n / 16; P = lambda *q: [(x * u, y * u) for x, y in q]; F = lambda h: np.array([ramp(h)[0]] * 2); T = lambda q, w, r: c.tube(P(*q), [max(.42, v * u) for v in w], r)
@@ -131,6 +135,10 @@ def sign(e, n, fine=True):
 
 
 SIZES = (8, 15, 24)
+def edged(im): # a dark line round it, whatever it stands on
+    a = np.asarray(im)[..., 3] > 0; g = a.copy()
+    for d, x in ((1, 0), (-1, 0), (1, 1), (-1, 1)): g |= np.roll(a, d, x)
+    q = np.zeros((*a.shape, 4), 'u1'); q[g] = (18, 12, 26, 255); o = Image.fromarray(q); o.alpha_composite(im); return o
 def signs():
     """signs.png: a column for each element, a row for each size, and the same again in grey for what you do not have yet."""
     S = Image.new('RGBA', (7 * 28, 2 * 28 * 3))
@@ -140,24 +148,57 @@ def signs():
 
 
 # ---- the shrines out in the world, each with its element still at work in it
+AL = dict(braid=(more(W_('#16122a', '#2c2444', '#4a3e68', '#786a94', '#b8aac8')), WAVE_), fire=(more(W_('#16101a', '#2c2028', '#4a3438', '#745048', '#a87a62')), FIRE), water=(more(W_('#0e1a30', '#1c3450', '#325878', '#5a88a0', '#a0c8cc')), WAVE_), grass=(more(W_('#181c18', '#2c342a', '#4a5540', '#76805e', '#aeb48a')), GREEN))
 def altar(e):
-    """120 x 100, its foot 4 px above the bottom, its middle at x = 60. Returns (lit, shining)."""
-    c = Canvas(120, 100); y = 96; st = dict(fire=ramp('#241a20', '#40303a', '#664c50', '#94726a', '#c09c88'), water=ramp('#16263c', '#274460', '#40688a', '#6a96b0', '#a4c8d2'), grass=ramp('#222820', '#3c4636', '#5e6a50', '#8a9474', '#b8c09c'), storm=ramp('#1c1830', '#322a4c', '#50466e', '#7a6e98', '#aca2c4'))[e]; g = dict(fire=ramp('#ff9a2e', '#ffc650', '#fff0b0'), water=ramp('#4fc8e0', '#8df0ff', '#e2fdff'), grass=ramp('#a8d860', '#d8f088', '#f6ffd0'), storm=ramp('#9a86f0', '#c8b8ff', '#ffffff'))[e]
-    for x, w, h, z in ((60, 52, 8, 0), (60, 40, 7, 8), (60, 28, 6, 15)): c.poly([(x - w, y - z), (x - w + 2, y - z - h), (x + w - 2, y - z - h), (x + w, y - z)], st, base=.5 + z * .012); c.tube([(x - w + 2.4, y - z - h + .6), (x + w - 2.4, y - z - h + .6)], [.7, .7], st, base=.86)
-    for s in (-1, 1): # two standing stones, one of them broken
-        x = 60 + s * 40; h = 58 if s < 0 else 40; c.poly([(x - 6, y - 8), (x - 5, y - 8 - h), (x - 1, y - 14 - h if s < 0 else y - 5 - h), (x + 5, y - 7 - h), (x + 6, y - 8)], st, base=.5); [c.tube([(x - 1.6, y - 20 - i * 13), (x + 1.8, y - 24 - i * 13), (x - 1.2, y - 27 - i * 13)], [.8, .8, .8], g, True) for i in range(4 if s < 0 else 2)]
-    X, Y = 60, y - 21
-    if e == 'fire': c.tube([(X, Y), (X, Y - 14)], [5, 3.4], st); c.poly([(X - 15, Y - 22), (X + 15, Y - 22), (X + 10, Y - 14), (X + 4, Y - 11), (X - 4, Y - 11), (X - 10, Y - 14)], st, base=.6); c.tube([(X - 15.6, Y - 22), (X + 15.6, Y - 22)], [1.6, 1.6], st, base=.84); [c.poly([(X + q - 1.6, Y - 19), (X + q + 1.6, Y - 19), (X + q, Y - 14)], g, True) for q in (-7, 0, 7)]; [c.ball((X + q, Y - 22.6), 3, 1.6, ramp('#5a2a20', '#a8402a', '#f0702a')) for q in (-8, -2, 4, 9)]
-    elif e == 'water': c.poly([(X - 18, Y - 8), (X + 18, Y - 8), (X + 13, Y - 1), (X - 13, Y - 1)], st, base=.6); c.tube([(X - 18.4, Y - 8), (X + 18.4, Y - 8)], [1.6, 1.6], st, base=.84); c.tube([(X - 15, Y - 9.4), (X + 15, Y - 9.4)], [1, 1], g, True); c.tube([(X - 10, Y - 8), (X - 15, Y - 22), (X - 5, Y - 33), (X + 7, Y - 30), (X + 9, Y - 22)], [3.6, 3.6, 3.4, 3.2, 2.2], st); c.poly([(X + 4, Y - 27), (X + 15, Y - 22), (X + 11, Y - 18), (X + 5, Y - 20)], st, base=.7); [c.tube([(X - 16 + q * 3.4, Y - 22 - q * 6), (X - 20 + q * 3.4, Y - 26 - q * 7)], [1.3, .4], st) for q in range(3)]; c.ball((X + 13, Y - 18), 1.4, 1.4, g, True)
-    elif e == 'grass': c.poly([(X - 12, Y), (X - 13, Y - 20), (X - 6, Y - 31), (X + 5, Y - 32), (X + 13, Y - 21), (X + 12, Y)], st, curve=True, base=.6); bark = ramp('#2b1f1a', '#4e382a', '#74563c', '#a08058'); [c.tube(P_, [2.4, 2.2, 1.8, .8], bark) for P_ in ([(X - 20, Y + 2), (X - 12, Y - 8), (X + 2, Y - 14), (X + 14, Y - 26)], [(X + 21, Y + 2), (X + 12, Y - 6), (X - 4, Y - 20), (X - 11, Y - 32)])]; c.ball((X, Y - 17), 4.6, 5.6, g, True); lf = ramp('#3c5628', '#5f7c34', '#8ca244', '#c0c868'); [c.poly([(X + a, Y + b), (X + a + d, Y + b - 7), (X + a + d * 2.2, Y + b - 6), (X + a + d * 1.4, Y + b - 1)], lf, curve=True, base=.7) for a, b, d in ((14, -26, 4), (-11, -32, -4), (-3, -32, 3), (13, -14, 4), (-13, -12, -4))]
-    else: c.tube([(X, Y), (X, Y - 40)], [4.4, 1.2], st); [c.tube([(X - q, Y - 6 - i * 8), (X, Y - 4 - i * 8), (X + q, Y - 6 - i * 8)], [1.3, 1.5, 1.3], ramp('#5a3c1c', '#96682a', '#cf9c40', '#f4d684')) for i, q in enumerate((10, 8.6, 7, 5.4))]; c.ball((X, Y - 43), 4.4, 4.4, g, True)
+    """176 x 144, its foot 4 px above the bottom, its middle at x = 88: steps, a gate with a way in, and its element at work on it. Returns (lit, shining)."""
+    c = Fine(176, 144); X, Y = 88, 140; st, g = AL[e]; r = np.random.default_rng(len(e) * 7); P = lambda *q: [(X + a, Y - b) for a, b in q]; hot = {'fire': FIRE[2:], 'water': W_('#4fc8e0', '#8df0ff', '#e2fdff'), 'grass': W_('#b8c860', '#e0e890', '#fbffd8'), 'braid': W_('#b8a0f0', '#dcd0ff', '#ffffff')}[e]
+    c.tex = 'stone'
+    for k, (w, h, z) in enumerate(((84, 9, 0), (72, 8, 9), (60, 7, 17))): # steps, each cut stone its own, some of them gone
+        x = -w
+        while x < w - 4:
+            l = min(r.integers(14, 28), w - x); d = r.uniform(0, 2.6) if r.random() < .3 else 0; c.poly(P((x + .5, z), (x + .8, z + h - d), (x + l - 1, z + h - r.uniform(0, .8)), (x + l - .5, z)), st, base=.46 + .05 * k + r.uniform(-.07, .07)); x += l
+    b = 24; c.tex = None; c.poly(P((-21, b), (-21, b + 44), (-13, b + 57), (0, b + 62), (13, b + 57), (21, b + 44), (21, b)), W_('#050408', '#0c0a12', '#14101c'), base=.4); c.tex = 'stone' # the way in
+    for i in range(9): # the arch, stone by stone, and its keystone
+        a0, a1 = pi * i / 9, pi * (i + 1) / 9; m = (a0 + a1) / 2; q = 34 if i == 4 else 31 + r.uniform(-.8, 1); c.poly([(X - cos(t) * R_, Y - b - 42 - sin(t) * R_) for t, R_ in ((a0 + .03, 20), (a1 - .03, 20), (a1 - .03, q), (a0 + .03, q))], st[1:], base=.5 + .1 * (i % 2) - .06 * cos(m))
+    for s in (-1, 1): # what holds it up: blocks, and beyond them two standing stones with writing on them
+        for i in range(4): c.poly(P((s * 20, b + i * 11), (s * 20, b + i * 11 + 10), (s * (32 + r.uniform(-1, 1.4)), b + i * 11 + 10), (s * (32 + r.uniform(-1, 1.4)), b + i * 11)), st, base=.44 + .07 * (i % 2))
+        h = 72 if s < 0 else 50; x = s * 56; c.poly(P((x - 10, 17), (x - 9, 17 + h), (x - 3, 26 + h) if s < 0 else (x - 4, 12 + h), (x + 3, 23 + h) if s < 0 else (x + 1, 20 + h), (x + 8, 15 + h), (x + 10, 17)), st, base=.5); c.poly(P((x - 13, 17), (x - 12, 25), (x + 12, 25), (x + 13, 17)), st[1:], base=.58); [c.poly(P((x - 10, v), (x - 10, v + 3), (x + 10, v + 3), (x + 10, v)), st, base=.4) for v in (30, 14 + h)]
+        c.tex = None; [c.tube(P((x + a, v), (x + a2, v + 1)), [.6, .5], st[:2]) for a, a2, v in ((-8, -3, 40), (3, 8, 52), (-7, -2, 58))]
+        for i in range(5 if s < 0 else 3): v = 36 + i * 9; [c.tube(P(*q), [1, 1], hot, True) for q in ([(x - 3, v), (x + 3, v + 3.4), (x - 3, v + 6.4)], [(x + 4.6, v + .4), (x + 4.6, v + 2)])]
+        c.tex = 'stone'
+    [c.ball((X + a, Y - q * .6), q, q * .72, st, base=.5) for a, q in ((-80, 4), (-73, 2.6), (76, 5), (83, 3), (40, 3), (46, 2))]; c.tex = None
+    if e == 'braid': # three cords, one of each, plaited over the gate into one knot
+        CO = (more(W_('#4a0e10', '#9c2a1c', '#e0602a', '#ffb060')), more(W_('#0c2444', '#1c5484', '#3c98c0', '#a0e4e8')), more(W_('#1e2c18', '#46602a', '#84983c', '#d0d480'))); c.tex = 'bark'
+        for s in (-1, 1):
+            for lay in range(24): u = lay / 24; [c.tube([(X + s * (np.interp(q, [0, .5, .8, 1], [66, 40, 22, 6]) + 6 * sin(q * 19 + k * 2.094)), Y - np.interp(q, [0, .5, .8, 1], [2, 60, 94, 102])) for q in (u, u + 1 / 24 + .01)], [3.6, 3.6], CO[k], base=.54) for k in sorted(range(3), key=lambda k: cos(u * 19 + k * 2.094))]
+        c.tex = 'stone'; c.ball((X, Y - 106), 13, 13, st, base=.6); c.tex = None; [c.tube([(X + cos(t) * 9, Y - 106 + sin(t) * 9) for t in np.linspace(k * 2.094, k * 2.094 + 2.6, 12)], np.linspace(2.4, .8, 12), CO[k], base=.6) for k in range(3)]; c.ball((X, Y - 106), 4, 4, hot, True)
+        for k, (n, a, v) in enumerate((('fire', -34, 122), ('water', 0, 132), ('grass', 34, 122))): crest(c, n, X + a, Y - v if n != 'water' else Y - 130, 9)
+        c.tex = None; [c.ball((X + 15 * sin(k * 2.4), Y - b - 6 - k * 6), 1, 1, hot, True) for k in range(8)]
+    elif e == 'fire':
+        [c.tube(P(*q), [w, w * .8, w * .4], FIRE[1:5], True) for q, w in ((((-70, 1), (-58, 8), (-62, 15)), 1.1), (((24, 26), (29, 38), (24, 52)), 1), (((-28, 24), (-24, 40), (-30, 56)), 1), (((58, 2), (50, 10), (60, 18)), 1), (((-60, 30), (-64, 44), (-60, 54)), .8), (((62, 34), (58, 46), (64, 58)), .8))]
+        c.tex = 'flame'; [lick(c, (X + u * 15, Y - b), -pi / 2 + u * .1, 30 - 12 * abs(u), 5, u * 4, FIRE[:4]) for u in (-1, -.5, 0, .5, 1)]; [lick(c, (X + u * 10, Y - b), -pi / 2, 16 - 6 * abs(u), 3.4, u * 3 + 1, FIRE[3:]) for u in (-1, 0, 1)]
+        c.tex = 'bone'; B_ = more(BONE); hx, hy = X, Y - b - 78; [c.tube(bend_([(hx + s * 7, hy + 2), (hx + s * 24, hy - 1), (hx + s * 27, hy - 21)]), np.linspace(4.4, .6, 10), more(W_('#2a1c1c', '#5a4034', '#947054', '#ccb088'))) for s in (-1, 1)]; c.poly([(hx - 10, hy - 6), (hx + 10, hy - 6), (hx + 11, hy + 3), (hx + 6, hy + 9), (hx + 5, hy + 19), (hx - 5, hy + 19), (hx - 6, hy + 9), (hx - 11, hy + 3)], B_, base=.6); c.tex = None; [c.poly([(hx + s * 3, hy + 2), (hx + s * 8, hy), (hx + s * 7, hy + 6), (hx + s * 4, hy + 6)], FIRE[1:5], True) for s in (-1, 1)]; c.tube([(hx, hy - 5), (hx - 1, hy + 4)], [.6, .4], B_[:2]); [c.tube([(hx + a, hy + 18), (hx + a, hy + 23)], [1.3, .5], B_[1:]) for a in (-3.6, -1.2, 1.2, 3.6)]
+        c.tex = 'iron'; IR = more(W_('#14141c', '#2c2c3a', '#4c4c5e', '#767688', '#a8a8b8')); [(c.poly(P((x - 12, v + 9), (x + 12, v + 9), (x + 7, v), (x - 7, v)), IR), [lick(c, (X + x + u * 7, Y - v - 9), -pi / 2 + u * .2, 22 - 8 * abs(u), 4.2, u * 3 + v, FIRE[1:]) for u in (-1, 1, -.4, .5, 0)]) for x, v in ((-57, 98), (57, 68))]
+    elif e == 'water':
+        c.tex = 'water'; [c.tube([(X + u * 17, Y - b - 56 + abs(u) * 10), (X + u * 17 + 1.4 * sin(u * 9), Y - b - 26), (X + u * 18, Y - b)], [3.2] * 3, WAVE_[1 + k % 2:5 + k % 2], base=.46 + .1 * (k % 3)) for k, u in enumerate(np.linspace(-1, 1, 9))]; c.tex = 'moss'; c.cloud([(X - 22 + z * 5, Y - b + 1, 4 + sin(z * 2)) for z in range(10)], FOAM_, .56)
+        S_ = more(W_('#0a2434', '#14465c', '#2a7484', '#5cb0ac', '#b0e8d4')); c.tex = 'scale'; q = bend_([(X + 40, Y - 26), (X + 48, Y - 74), (X + 14, Y - 96)]) + bend_([(X + 14, Y - 96), (X - 26, Y - 118), (X - 40, Y - 88)]); c.tube(q, np.interp(np.linspace(0, 1, len(q)), [0, .3, 1], [3, 7, 7.6]), S_, base=.54); c.tex = None
+        for z in range(3, len(q) - 2, 2): p = np.array(q[z]); d = p - np.array(q[z - 1]); d = d / (np.hypot(*d) or 1); m = np.array([-d[1], d[0]]) * -1; m = m if m[1] < .4 else -m; c.poly([p + m * 5 - d * 3, p + m * 14 - d * 3, p + m * 5 + d * 3], S_[2:], base=.6)
+        hx, hy = X - 41, Y - 82; c.tex = 'scale'; c.poly([(hx + 9, hy - 11), (hx - 4, hy - 9), (hx - 21, hy + 3), (hx - 22, hy + 8), (hx - 8, hy + 7), (hx + 8, hy + 9)], S_[1:], base=.6); c.poly([(hx + 7, hy + 8), (hx - 8, hy + 9), (hx - 17, hy + 15), (hx - 6, hy + 16), (hx + 6, hy + 13)], S_, base=.46); c.tex = None; [c.tube([(hx - a, hy + 7), (hx - a - .6, hy + 12)], [1.2, .3], BONE) for a in (4, 8, 12, 16, 20)]; c.ball((hx - 3, hy - 2), 2.2, 1.6, W_('#8df0ff', '#ffffff'), True); [c.tube([(hx + 6, hy - 8 + k * 5), (hx + 18, hy - 16 + k * 6)], [2, .4], S_[2:]) for k in range(3)]
+        c.tex = 'flesh'; [c.tube([(X + a, Y - v), (X + a + d, Y - v - h)], [1.8, 1.2], more(REEF)) for a, v, d, h in ((-46, 24, -5, 10), (-46, 24, 2, 14), (-45, 24, 7, 8), (46, 16, 5, 11), (45, 16, -3, 8))]; [c.ball((X + a, Y - v), 2.4, 2.4, more(REEF), base=.66) for a, v in ((-51, 35), (-44, 39), (-38, 33), (51, 28), (42, 25))]; c.tex = 'leaf'; [c.tube(bend_([(X + a, Y - 9), (X + a + 5, Y - 18), (X + a - 2, Y - 9 - h)]), np.linspace(1.6, .4, 10), more(KELP)) for a, h in ((-68, 24), (-76, 16), (70, 28), (76, 18), (30, 16))]; c.tex = None; [c.ball((X + a, Y - v), 1.8, 1.6, more(BONE)) for a, v in ((-60, 60), (-53, 66), (60, 44), (28, 62), (-29, 40), (-26, 30))]
+    else:
+        BK = more(W_('#1c1410', '#3a281e', '#5e432f', '#8a6846', '#c0a078')); c.tex = 'bark'
+        for q, w in (([(-76, 0), (-50, 30), (-30, 74), (4, 98)], 8), ([(78, 0), (48, 24), (36, 74), (-2, 102)], 7.4), ([(-54, 0), (-34, 20), (-44, 60), (-14, 92)], 4.6), ([(56, 0), (30, 18), (46, 58), (16, 94)], 4.6), ([(-10, 92), (-40, 108), (-62, 84), (-72, 112)], 4), ([(8, 94), (38, 112), (58, 92), (72, 104)], 3.6)): b_ = bend([(X + a, Y - v) for a, v in q], 9); c.tube(b_, np.linspace(w, w * .3, len(b_)), BK, base=.52)
+        c.tex = 'moss'; [c.cloud([(X + a + r.uniform(-1, 1) * q, Y - v + r.uniform(-.6, .6) * q, q * r.uniform(.36, .6)) for _ in range(8)], R_, bs) for a, v, q, R_, bs in ((0, 106, 17, GREEN[:4], .44), (-26, 104, 13, GREEN[1:5], .5), (28, 106, 13, GREEN[1:5], .5), (-68, 112, 12, GREEN[:5], .5), (72, 108, 12, GREEN[:5], .5), (4, 114, 13, GREEN[2:], .6), (-56, 26, 8, GREEN[1:], .5), (58, 20, 8, GREEN[1:], .5))]
+        c.tex = 'leaf'; [c.tube(bend_([(X + a, Y - v), (X + a + 3, Y - v + h * .5), (X + a - 2, Y - v + h)]), np.linspace(1.5, .5, 10), GREEN[1:5]) for a, v, h in ((-15, 82, 24), (-7, 84, 15), (9, 84, 28), (16, 80, 14), (-44, 96, 26), (-34, 100, 16), (46, 98, 30), (54, 96, 18))]; [leaf(c, (X + a, Y - v), t, 12, 4, GREEN[1:]) for a, v, t in ((-15, 58, 100), (9, 56, 80), (-44, 70, 95), (46, 68, 85), (-74, 118, -120), (78, 114, -50), (-12, 120, -110), (18, 122, -60))]
+        c.tex = 'flesh'; [mush(c, X + a, Y - v, h, q, more(REEF), LIME) for a, v, h, q in ((-38, 24, 12, 7), (-30, 24, 7, 4.6), (40, 24, 9, 6), (-80, 0, 9, 5), (82, 0, 12, 7))]; c.tex = None; [c.ball((X, Y - 92), q, q * 1.2, R_, gl) for q, R_, gl in ((9, BK, False), (6.4, W_('#6a8030', '#a8c050', '#e0ec90'), True), (3, W_('#fbffd8', '#ffffff'), True))]; [c.tube(P((s * 9, 84), (s * 11, 93), (s * 5, 102)), [1.8, 1.6, .8], BK) for s in (-1, 1)]
+        [c.ball((X + a, Y - b - v), .9, .9, W_('#c8dc70', '#f4ffc0'), True) for a, v in ((-9, 12), (6, 24), (-3, 38), (11, 40), (3, 8))]
     c.finish(); return c.image(), c.glow_image()
 
 
 if __name__ == '__main__':
     c = Set(110, 88); gate(c, 55, 84); c.finish(); q = c.image(); q.alpha_composite(c.glow_image()); q.save(f'{O}/gate.png', optimize=True)
     a, b = decor(); a.save(f'{O}/decor.png', optimize=True); b.save(f'{O}/decor_glow.png', optimize=True); signs().save(f'{O}/signs.png', optimize=True)
-    for e in ('fire', 'water', 'grass'): a, g_ = altar(e); a.save(f'{O}/altar_{e}.png', optimize=True); g_.save(f'{O}/altar_{e}_glow.png', optimize=True)
+    for e in ('fire', 'water', 'grass', 'braid'): a, g_ = altar(e); a.save(f'{O}/altar_{e}.png', optimize=True); g_.save(f'{O}/altar_{e}_glow.png', optimize=True)
     c = camp(); a = c.image(); a.alpha_composite(c.glow_image()); a.save(f'{O}/camp.png', optimize=True); S = Image.new('RGBA', (40 * N, 56))
     for f in range(N): c = Canvas(40, 56); flame(c, 20, 55, f, N, .86); c.finish(); S.paste(c.glow_image(), (40 * f, 0))
     S.save(f'{O}/flame.png', optimize=True)

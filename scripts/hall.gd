@@ -1,0 +1,142 @@
+class_name Hall
+extends Node2D
+## A room inside a shrine (painted by tools/build_halls.py, rules in Puzzle). It lies far past the end of the
+## world; the camera holds still on it, nobody can fly in here, and nothing in it can hurt you.
+const X := 20000.0
+const DOOR := 50.0
+var game: Game
+var puz: Puzzle
+var data := {}
+var back_to := 0.0
+var t := 0.0
+var show_t := -1.2        ## order: where the showing has got to
+var flare := []           ## how brightly each thing answers just now
+var turn := []            ## pipes: how far the picture of each piece still has to swing
+var lock := 0.0
+var near_ := -1
+var won_t := -1.0
+var level := []           ## tide: the water as it is drawn
+var bot_i := 0
+var bot_t := 0.0
+var plan := []
+var back: Texture2D       ## kept, because a drawing does not hold on to its picture
+static var bits: Texture2D = load("res://assets/scenery/hall.png")
+static var slabs: Texture2D = load("res://assets/scenery/hall_slabs.png")
+
+func begin(g: Game, d: Dictionary) -> Hall:
+	back = load("res://assets/scenery/hall_%s.png" % d.elem); game = g; data = d; back_to = float(d.at); puz = Puzzle.new().setup(d); position = Vector2(X, 0); z_index = 0; flare = range(puz.count()).map(func(_i): return 0.0); turn = flare.duplicate(); level = puz.state.map(func(v): return float(v)) if puz.kind == "tide" else []; plan = puz.solve()
+	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
+	if data.boon in Save.run.boons: won_t = 99.0; puz.solved = true; if puz.kind == "tide": puz.state = data.goal.duplicate(); level = data.goal.map(func(v): return float(v))
+	return self
+
+## Where the nth thing is, in the room.
+func spot(n: int) -> Vector2:
+	match puz.kind:
+		"pipes": return Vector2(_px() + (n % data.cols) * 72.0, 262.0 - (data.rows - 1 - n / data.cols) * 72.0)
+		"climb": return Vector2(data.pods[n].x, data.pods[n].y - 30)
+		"tide": return Vector2(176 + n * 100, 270)
+	return Vector2(170 + n * 84, 268)
+func _px() -> float: return 338.0 - (data.cols - 1) * 36.0
+func there(n: int) -> bool: return puz.kind != "climb" or data.pods[n].on < 0 or data.pods[n].on >= 100 or puz.state[data.pods[n].on] > 0
+
+## The thing in front of you, or -1.
+func pick() -> int:
+	var h := game.hero; var p: Vector2 = h.mid - position + Vector2(h.spr.face * 14, 0); var best := -1; var d0 := 62.0
+	for n in puz.count():
+		if not there(n) or puz.kind == "climb" and absf(data.pods[n].y - h.position.y) > 26: continue
+		var d := ((spot(n) - p) * Vector2(1, 0.8)).length(); if d < d0: d0 = d; best = n
+	return best
+
+func strike() -> void:
+	if lock > 0 or puz.solved or puz.kind == "order" and show_t < 90: return
+	var n := pick(); if n < 0: return
+	lock = 0.3; flare[n] = 1.0; var p := spot(n) + position; var e: String = data.elem; var r := puz.hit(n)
+	match puz.kind:
+		"pipes": turn[n] = 1.0; game.sfx.hit("gate", -6, 1.5); game.glow.burst(p, e, 6, 90, 20, 3, 0.4)
+		"tide": game.sfx.hit("splash", -4, 0.9 + n * 0.1); turn[n] = 1.0; game.glow.jet(p, Vector2(0, -1), e, 8, 180, 0.4, 420)
+		"climb": game.sfx.hit("bloom", 0, 1.0 + n * 0.08); game.glow.burst(p, e, 16, 150, 40, 4, 0.7); for i in data.pods[n].grow: var l: Array = data.leaves[i]; game.glow.burst(Vector2(l[0] + l[2] / 2.0, l[1]) + position, e, 18, 120, 20, 3, 0.7)
+		_: game.sfx.hit("fire", -3, 0.8 + n * 0.1); game.glow.jet(p + Vector2(0, -14), Vector2(0, -1), e, 14, 220, 0.4, -40)
+	if puz.kind == "climb": for i in data.pods[n].kill: var l: Array = data.leaves[i]; game.glow.burst(Vector2(l[0] + l[2] / 2.0, l[1]) + position, Color("8a6c4a"), 12, 90, 0, 3, 0.7)
+	match r:
+		"wrong": game.sfx.hit("select", 2, 0.45); game.shake(5); show_t = -0.8; for i in flare.size(): flare[i] = 0.0
+		"turn": if puz.kind == "order": show_t = -0.9; game.sfx.hit("ready", -2)
+		"done": _done()
+
+func _done() -> void:
+	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It is yours, whoever you walk as"}, "t": -0.6}
+	for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
+	game._heal_all()
+
+func tick(dt: float) -> void:
+	t += dt; lock -= dt; puz.tick(dt); near_ = pick() if not puz.solved else -1; if won_t >= 0: won_t += dt
+	for i in flare.size(): flare[i] = move_toward(flare[i], 0.0, dt * 2.2); turn[i] = move_toward(turn[i], 0.0, dt * 6)
+	for i in level.size(): level[i] = move_toward(level[i], float(puz.state[i]), dt * 5)
+	if puz.kind == "order" and not puz.solved and show_t < 90: # the fires go through it, one after another
+		var was := int(floor(show_t / 0.55)); show_t += dt; var now := int(floor(show_t / 0.55))
+		if now != was and now >= 0 and now < puz.long: flare[data.seq[now]] = 1.0; game.sfx.hit("fire", -5, 0.8 + data.seq[now] * 0.1)
+		if now > puz.long: show_t = 99.0; puz.fresh = false
+	game.world.extra = []
+	for s in data.get("stones", []): game.world.extra.append([X + s[0], s[1], float(s[2])])
+	if puz.kind == "climb": for i in data.leaves.size(): if puz.state[i] > 0: var l: Array = data.leaves[i]; game.world.extra.append([X + l[0], l[1], float(l[2])])
+	var h := game.hero; var p := h.position - position
+	if puz.kind == "climb" and not puz.solved: var g: Array = data.stones[data.goal]; if h.ground and absf(p.y - g[1]) < 3 and absf(p.x - g[0] - g[2] / 2.0) < 30: puz.reach_goal(); _done()
+	var use: bool = game.input.get("use", false); game.hud.near = "door" if p.x < DOOR + 34 and p.y > 290 else "work" if near_ >= 0 else ""
+	if use and game.hud.near == "door": game.leave_hall(); return
+	if use: strike()
+	if randf() < dt * 14: # the air of the place
+		var c := Vector2(randf_range(0, 640), randf_range(0, 300)) + position
+		match data.elem:
+			"fire": game.glow.bits.append([c.x, 300.0, randf_range(-10, 10), randf_range(-60, -20), 3.0, 3.0, 2.0, "fire", -6.0, 0.2])
+			"water": game.glow.bits.append([c.x, 6.0, 0.0, 150.0, 1.5, 1.5, 2.0, "water", 200.0, 0.0])
+			_: game.glow.bits.append([c.x, c.y, randf_range(-16, 16), randf_range(6, 20), 4.0, 4.0, 3.0, "grass", 0.0, 0.0])
+	queue_redraw()
+
+func _cell(i: int, p: Vector2, c := Color.WHITE, z := 1.0, rot := 0.0) -> void: draw_set_transform(p.round(), rot, Vector2(z, z)); draw_texture_rect_region(bits, Rect2(-36, -66, 72, 72) if rot == 0.0 and z <= 1.0 and i not in [2, 3, 4, 5, 6, 7, 8] else Rect2(-36, -36, 72, 72), Rect2(i * 72, 0, 72, 72), c); draw_set_transform(Vector2.ZERO)
+func _slab(l: Array, leaf: bool, k := 1.0) -> void: var w: float = l[2] + 8; draw_texture_rect_region(slabs, Rect2(l[0] - 4 + w * (1 - k) / 2, l[1] - 4, w * k, 30), Rect2(96 if leaf else 0, 0, 96, 30))
+func _draw() -> void:
+	draw_rect(Rect2(-60, -60, 760, 480), Color("050408")); draw_texture(back, Vector2.ZERO); var e: String = data.elem; var done := puz.solved; var F := puz.kind
+	var glow_ := 0.5 + 0.5 * sin(t * 1.6); draw_texture_rect(Game.haze, Rect2(230, 24, 200, 200), false, Color(Elements.color(e, 2), 0.1 + 0.05 * glow_ + (0.25 if done else 0.0)))
+	for l in data.get("stones", []): _slab(l, false)
+	match F:
+		"order", "flip":
+			for n in data.n:
+				var p := Vector2(170 + n * 84, 300); var lit: bool = done or (puz.state[n] == 1 if F == "flip" else flare[n] > 0.12)
+				if lit: draw_texture_rect(Game.haze, Rect2(p + Vector2(-46, -92), Vector2(92, 92)), false, Color(1, 0.6, 0.2, 0.42)); _cell(1, p); var i = 1 + (int(t * 13) + n) % 3; draw_texture_rect_region(Fx.sheet("rises"), Rect2(p + Vector2(-16, -90), Vector2(32, 57)), Rect2(i * 72, 0, 72, 128))
+				else: _cell(0, p)
+			if F == "order": for i in puz.long if not done else 0: draw_circle(Vector2(338 + (i - (puz.long - 1) / 2.0) * 16, 206), 5, Color("140a0c")); draw_circle(Vector2(338 + (i - (puz.long - 1) / 2.0) * 16, 206), 3.5, Color("ffc84a") if i < puz.step else Color("5c2a20"))
+		"pipes":
+			var wet: Array = puz.flow().wet; var x0 := _px(); var y0 := 262.0; _cell(6, Vector2(x0 - 72, y0 - (data.rows - 1 - data["in"]) * 72.0)); _cell(8 if done else 7, Vector2(x0 + data.cols * 72.0, y0 - (data.rows - 1 - data.out) * 72.0 + 8))
+			for n in data.types.size(): _cell(data.types[n] + (4 if n in wet and turn[n] <= 0 else 2), spot(n), Color(1, 1, 1) if n in wet else Color(0.8, 0.8, 0.86), 1.0, (puz.state[n] - turn[n]) * PI / 2 + (0.0001))
+		"tide":
+			for n in data.n:
+				var p := spot(n); var x: float = p.x + 34; var h: float = level[n] * 31.0 + 6; var C: Array = Elements.COLORS.water; draw_rect(Rect2(x - 15, 158, 30, 128), Color(0.02, 0.06, 0.12, 0.8))
+				for q in 15: var y: float = 286 - h + sin(t * 3 + q * 0.8 + n) * 1.6; draw_rect(Rect2(x - 15 + q * 2, y, 2, 286 - y), C[0].lerp(C[1], 0.5)); draw_rect(Rect2(x - 15 + q * 2, y, 2, 3), C[3]); draw_rect(Rect2(x - 15 + q * 2, y + 3, 2, 5), C[2])
+				var gy: float = 286 - data.goal[n] * 31.0 - 6; draw_texture_rect_region(slabs, Rect2(x - 24, 148, 48, 150), Rect2(192, 0, 48, 150)); var ok: bool = puz.state[n] == data.goal[n]; draw_rect(Rect2(x - 22, gy - 1, 44, 3), Color("3a2412")); draw_rect(Rect2(x - 21, gy, 42, 1), Color("fff0b8") if ok else Color("e8a43a")); for s in [-1, 1]: draw_circle(Vector2(x + s * 22, gy), 3.5, Color("fff0b8") if ok else Color("b87a28"))
+				_cell(9 + int(turn[n] * 5) % 3, p + Vector2(-18, 30))
+		"climb":
+			for i in data.leaves.size(): if puz.state[i] > 0 or done: var left: float = puz.state[i]; var l: Array = data.leaves[i]; if left > 1.6 or done or fmod(left, 0.2) > 0.08: _slab(l, true, minf(1, (left if left < 9000 else 9.0) * 4) if not done else 1.0)
+			for n in data.pods.size(): if there(n) or done: _cell(13 if flare[n] > 0.05 else 12, Vector2(data.pods[n].x, data.pods[n].y + 1), Color.WHITE)
+			var g: Array = data.stones[data.goal]; var at := Vector2(g[0] + g[2] / 2.0, g[1] + 1); draw_texture_rect(Game.haze, Rect2(at + Vector2(-40, -72), Vector2(80, 80)), false, Color(1, 0.85, 0.4, 0.3 + 0.15 * glow_)); _cell(15 if done else 14, at)
+	if near_ >= 0 and not (F == "order" and show_t < 90): var p := spot(near_); var c := Elements.color(e, 3); for q in 4: var d: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][q] * (31 + sin(t * 6) * 1.5); draw_rect(Rect2((p + d - Vector2(7 if d.x > 0 else 0, 1)).round(), Vector2(8, 2)), c); draw_rect(Rect2((p + d - Vector2(1, 7 if d.y > 0 else 0)).round(), Vector2(2, 8)), c)
+	if won_t >= 0 and won_t < 6: # what it taught you, coming down into your hands
+		var k := minf(1, won_t / 1.6); var p := Vector2(330, 120).lerp(game.hero.mid - position, k * k * (3 - 2 * k)); var a := 1 - clampf(won_t - 1.6, 0, 1); draw_texture_rect(Game.haze, Rect2(p - Vector2(50, 50), Vector2(100, 100)), false, Color(Elements.color(e, 2), 0.7 * a)); draw_circle(p, 6 * a, Elements.color(e, 3))
+
+## The bot's way through: walk to the next thing, and work it. Climbs one leaf at a time.
+func play(dt: float) -> void:
+	var I := game.input; var h := game.hero; var p := h.position - position; bot_t -= dt; I.hold_jump = true
+	if game.opts.has("log") and fmod(t, 1.0) < dt: print("t=%.0f at %s step %d of %s" % [t, p.round(), bot_i, plan])
+	if puz.solved: I.x = -1.0 if won_t > 3.0 else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
+	if puz.kind == "order" and show_t < 90: return
+	if bot_i >= plan.size(): plan = puz.solve(); bot_i = 0; if plan.is_empty(): return
+	var a = plan[bot_i]
+	if a is Array and a[0] == "go":
+		var l := puz.place(a[1]); var x: float = clampf(p.x, l[0] + 20, l[0] + l[2] - 20) if a[1] < 100 else l[0] + l[2] / 2.0
+		if absf(p.y - l[1]) < 3 and h.ground and absf(p.x - x) < 8: bot_i += 1; return
+		if a[1] >= 0 and a[1] < 100 and puz.state[a[1]] <= 0 or h.ground and p.y - l[1] > Puzzle.RISE + 2: plan = []; return # it withered, or we fell
+		I.x = signf(x - p.x) if absf(x - p.x) > 4 and (bot_t <= 0 or not h.ground) else 0.0
+		var gap: float = maxf(l[0] - p.x, p.x - l[0] - l[2]); if h.ground and (p.y > l[1] + 6 or a[1] >= 0 and gap > 0) and bot_t <= 0 and gap < 56: I.jump = true; bot_t = 0.3
+		return
+	var n: int = a[1] if a is Array else a; var q := spot(n)
+	if absf(q.x - p.x) > 22: I.x = signf(q.x - p.x); return
+	if q.y < p.y - 70 and h.ground and bot_t <= 0: I.jump = true; bot_t = 0.3; return
+	if near_ == n and lock <= 0 and (h.ground or h.vel.y > -60): I.use = true; bot_i += 1; bot_t = 0.35

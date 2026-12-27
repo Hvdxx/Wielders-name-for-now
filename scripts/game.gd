@@ -125,8 +125,9 @@ func to_title() -> void:
 	Save.write(); _clear(); mode = "title"; hud.enter("title"); hero.position = Vector2(-9999, 0); hero.visible = false; sfx.music("field"); cam = Vector2(300, 0); _open(0)
 
 func _clear() -> void:
+	if hall: hall.queue_free(); hall = null
 	for f in foes + calls: f.queue_free()
-	foes.clear(); calls = []; pools = []; shots = []; patches = []; warns = []; rollers = []; todo = []; trial = -1; boss = null; danger = 0; slow = 1.0; _open(0); here = {}
+	foes.clear(); calls = []; pools = []; shots = []; patches = []; warns = []; rollers = []; todo = []; trial = -1; boss = null; danger = 0; slow = 1.0; world.extra = []; _open(0); here = {}
 
 ## All of this world to walk in: the one below, or the one above.
 func _open(x := INF) -> void: var b: Vector2 = world.bounds(hero.position.x if x == INF else x); left = b.x; right = b.y
@@ -135,6 +136,7 @@ func _open(x := INF) -> void: var b: Vector2 = world.bounds(hero.position.x if x
 func start(who := "", level := 1) -> void:
 	if who != "": Save.new_run(who); Save.run.level = level
 	if opts.has("stone"): Save.run.stone = true
+	if opts.has("boons"): Save.run.boons = Puzzle.BOONS.keys()
 	if opts.has("all"): Save.run.seen = World.LANDS.duplicate(); Save.run.fires = World.CAMPS.duplicate(); Save.run.beasts = ["antler"]
 	_clear(); _hero(Save.run.hero)
 	if Save.run.stone: _braid()
@@ -153,7 +155,9 @@ func refresh() -> void:
 	for m in hero.team: var k: Dictionary = Kit.HEROES[m.id]; var top: float = k.hp + (Save.run.level - 1) * 9 + Trees.sum(Save.run.learned[k.elem]).hp + gift; m.hp += maxf(0, top - m.max); m.max = top; m.hp = minf(m.hp, m.max)
 func _heal_all() -> void:
 	for m in hero.team: m.hp = m.max; m.down = false
-func might() -> float: return 1.0 + (Save.run.level - 1) * 0.085
+var hush := 0.0        ## Still Water: how much longer the world waits
+var warm := 0.0        ## Afterglow: how much longer it lasts
+func might() -> float: return (1.0 + (Save.run.level - 1) * 0.085) * (1.25 if warm > 0 else 1.0)
 
 func gain(xp: int) -> void:
 	if Save.run.level >= Trees.TOP: return
@@ -171,6 +175,7 @@ func learn(e: String, id: String) -> bool:
 func floor_at(x: float, y: float, through := false) -> float:
 	var best := float(world.ground(x))
 	if not through: for l in world.ledges: if x > l[0] and x < l[0] + l[2] and y <= l[1] + 2 and l[1] < best: best = l[1]
+	if not through: for l in world.extra: if x > l[0] and x < l[0] + l[2] and y <= l[1] + 2 and l[1] < best: best = l[1]
 	return best
 
 ## Move sideways by dx, stopped by steps too high to walk up.
@@ -192,6 +197,8 @@ func _camera(dt: float, snap := false) -> void:
 		ahead = lerpf(ahead, hero.spr.face * 30 + hero.vel.x * 0.27, 1 - exp(-3.2 * dt)) if not snap else hero.spr.face * 30.0
 		to = Vector2(clampf(hero.position.x - 320 + ahead, left, right - 640), minf(g - 300, hero.position.y - (170 if hero.aloft else 118))); to.y = maxf(to.y, hero.position.y - 312)
 		cam = to if snap else Vector2(lerpf(cam.x + hero.vel.x * dt * 0.9 * float(mode == "play"), to.x, 1 - exp(-6.0 * dt)), lerpf(cam.y, to.y, 1 - exp(-(3.6 + maxf(0, hero.vel.y) * 0.016) * dt)))
+	if hall: cam = Vector2(Hall.X, 0)
+	front.visible = hall == null; halo.visible = hall == null
 	quake = maxf(0, quake - dt * (14 + quake * 5)); var q: float = quake * Save.options.shake; var c := (cam + Vector2(randf_range(-q, q), randf_range(-q, q) * 0.7) + kick); kick = kick.lerp(Vector2.ZERO, 1 - exp(-16 * dt)); c = (c * fine).round() / fine; stage.position = -c; world.show_near(c.x)
 	if snap: for i in 4: world.show_near(c.x)
 	# the skies of the lands you are near, one fading into the next over a border
@@ -208,7 +215,7 @@ func _camera(dt: float, snap := false) -> void:
 		var a: float = want[g.land]; tint_ += g.tint * a; sum += a
 		for l in skies[g.land]: l[0].modulate.a = a; l[0].region_rect.position.x = roundf((c.x * l[1] + clock * l[3] + lean.x * 30 * l[1]) * fine) / fine; if l[0].has_meta("up"): l[0].get_meta("up").region_rect.position.x = l[0].region_rect.position.x
 		for l in skies[g.land]: l[0].position.y = l[2] - roundf((c.y * l[4] if c.y < 0 else c.y * l[1] * 0.3) * fine) / fine
-	var night := smoothstep(0.0, 1.0, clampf(cos(day * TAU) * 1.6 - 0.3, 0, 1)); sun.color = (tint_ / maxf(sum, 0.01)).lerp((tint_ / maxf(sum, 0.01)) * Color(0.58, 0.64, 0.92), night * 0.8); sun.color.a = 1
+	var night := smoothstep(0.0, 1.0, clampf(cos(day * TAU) * 1.6 - 0.3, 0, 1)); sun.color = (tint_ / maxf(sum, 0.01)).lerp((tint_ / maxf(sum, 0.01)) * Color(0.58, 0.64, 0.92), night * 0.8); sun.color.a = 1; if hall: sun.color = Color(0.9, 0.88, 0.92)
 
 func _sky(land: String) -> void:
 	var L := []
@@ -247,15 +254,18 @@ func _process(real: float) -> void:
 		if input.get("map", false): mode = "map"; hud.enter("map"); _done(); return
 	elif mode == "dead" and veil >= 0.99: _wake()
 	elif mode == "won" and clock > hud.end_at + 2.0 and (input.get("ok", false) or bot): mode = "play"
-	freeze -= real; var dt := real * slow * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); day = fmod(day + dt / 480.0, 1.0); Save.run.time += dt
+	freeze -= real; var dt := real * slow * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); hush -= real; if hush > 0: slow = 0.22 # Still Water: everything but you
+	day = fmod(day + dt / 480.0, 1.0); Save.run.time += dt
 	run_t -= dt; if run_t <= 0: run_n = 0
 	for q in todo.duplicate(): q[0] -= dt; if q[0] <= 0: todo.erase(q); q[1].call()
-	hero.tick(dt)
+	hero.tick(dt if hush <= 0 else minf(real, dt * 4)); warm = maxf(0, warm - dt); if warm > 0 and randf() < dt * 26: glow.jet(hero.mid + Vector2(randf_range(-9, 9), 10), Vector2(0, -1), "fire", 1, 60, 0.4, -30)
 	for f in foes.duplicate(): f.tick(dt); if f.state == "dead" and f.dead_t > 1.1: foes.erase(f); f.queue_free()
 	for q in calls.duplicate(): q.tick(dt); if q.done: calls.erase(q); q.queue_free()
 	_pools(dt); _shots(dt); _patches(dt); _rollers(dt); lit.tick(dt); grove.tick(dt); glow.tick(dt); _camera(real); _lights(real); _drift(real)
 	_altars(dt); _winds(dt)
-	if mode == "play": _roam(dt)
+	if mode == "play":
+		if hall: hall.tick(dt)
+		else: _roam(dt)
 	_done()
 
 ## The wind at the gate, and in the sky where it lifts you.
@@ -277,7 +287,9 @@ func _done() -> void:
 	if opts.has("glide") and mode == "play" and hero.sprint: _glide()
 	else: glide_at = Vector2.INF
 	for k in PRESSES: input[k] = false
-func _arrive() -> void: mode = "play"; hud.enter("play"); here = {}; hud.note("Hold the dash to ride your element. Jump, and it carries you into the air"); sfx.hit("ready")
+func _arrive() -> void:
+	mode = "play"; hud.enter("play"); here = {}; if opts.has("hall"): enter_hall(Puzzle.HALLS[int(opts.hall)].at); return
+	hud.note("Hold the dash to ride your element. Jump, and it carries you into the air"); sfx.hit("ready")
 
 func _read() -> void:
 	if bot: return
@@ -298,7 +310,7 @@ func _lights(dt: float) -> void:
 
 ## What hangs in the air of each land: fireflies, bubbles, embers, ash.
 func _drift(dt: float) -> void:
-	if randf() > dt * 16: return
+	if hall or randf() > dt * 16: return
 	var p := cam + Vector2(randf_range(0, 640), randf_range(40, 300))
 	match world.region(p.x).land:
 		"gloam": glow.bits.append([p.x, p.y, randf_range(-14, 14), randf_range(-10, 4), 2.6, 2.6, 1.6, "grass", 0.0, 0.0])
@@ -331,8 +343,10 @@ func _roam(dt: float) -> void:
 		if c not in Save.run.fires: Save.run.fires.append(c); Save.write(); hud.note("This fire is on your map now")
 		if Save.run.camp != c: Save.run.camp = c; Save.write(); hud.note("You will wake at this fire"); sfx.hit("ready", -4)
 		for m in hero.team: m.down = false; m.hp = minf(m.max, m.hp + m.max * dt * 0.3)
-	hud.near = "camp" if c != 99999 else "shrine" if absf(x - World.SHRINE) < 60 and trial < 0 and not Save.run.stone else "gate" if minf(absf(x - World.GATE), absf(x - World.PERCH)) < 34 and boss == null else ""
+	var door = world.altars.filter(func(a): return not a.braid and absf(a.x - x) < 40)
+	hud.near = "camp" if c != 99999 else "hall" if door.size() and boss == null and trial < 0 else "shrine" if absf(x - World.SHRINE) < 60 and trial < 0 and not Save.run.stone else "gate" if minf(absf(x - World.GATE), absf(x - World.PERCH)) < 34 and boss == null else ""
 	if hud.near == "gate" and input.get("use", false): go_to(World.PERCH if x < World.X1 else World.GATE); return
+	if hud.near == "hall" and input.get("use", false): enter_hall(int(door[0].x)); return
 	if hud.near == "camp" and input.get("use", false): mode = "tree"; hud.enter("tree"); return
 	if hud.near == "shrine" and input.get("use", false):
 		if lv >= 5: _trial()
@@ -376,6 +390,18 @@ func _lair(x: float, lv: int) -> bool:
 
 func _tamed() -> void:
 	var k: String = boss.kind; var B: Dictionary = Kit.BEASTS[k]; boss = null; Save.run.beasts.append(k); _open(); refresh(); _heal_all(); hero.team.map(func(m): m.down = false); Save.write(); sfx.music("field"); sfx.hit("win", 2); shake(14); flash(0.4, Elements.color(B.elem, 2)); hud.prize = {"b": B, "t": 0.0}
+
+## Through the door of a shrine, and out again.
+var hall: Hall = null
+func has(b: String) -> bool: return b in Save.run.boons
+func enter_hall(at: int) -> void:
+	var d: Array = Puzzle.HALLS.filter(func(h): return h.at == at); if d.is_empty(): return
+	_away(d[0].elem); hall = Hall.new().begin(self, d[0]); stage.add_child(hall); hero.position = Vector2(Hall.X + 92, 300); hero.spr.face = 1; hero.form = 0.0 if hero.form <= 0 else 0.001; _open(); hall.tick(0.0); _camera(0, true); hud.banner(d[0].name, d[0].hint, d[0].elem); hud.warn = {}; hud.asleep = {}; glow.burst(hero.mid, d[0].elem, 30, 220, 60, 4, 0.8)
+func leave_hall() -> void:
+	var x := hall.back_to; var e: String = hall.data.elem; hall.queue_free(); hall = null; world.extra = []; _away(e); hero.position = Vector2(x + 46, world.ground(x + 46)); _open(); here = world.region(x); _camera(0, true); glow.burst(hero.mid, e, 30, 220, 60, 4, 0.8)
+func _away(e: String) -> void:
+	sfx.hit("gate", 0, 0.8); flash(1.0, Elements.color(e, 0).darkened(0.5)); for f in foes + calls: f.queue_free()
+	foes.clear(); calls = []; shots = []; pools = []; patches = []; warns = []; rollers = []; danger = 0; hero.shield = 0; hero.vel = Vector2.ZERO; hero.state = "free"; hero.aloft = false; hero.sprint = false; hero.safe = 1.0; spawn_t = 2.0; glow.shapes = []; lit.shapes = []
 
 ## From one place to another without walking: the wind does it, or a fire you have sat at.
 func go_to(x: float) -> void:
@@ -424,8 +450,9 @@ func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x:
 			continue
 		struck.append(f); glow.impact(f.mid, e, signf(f.position.x - from_x), heavy); hurt(f, dmg, e, push, heavy, from_x)
 		if extra == "hold" and f.state != "dead": f.hold(1.8)
-	_strike_altars(box, e)
+	_strike_altars(box, e); if hall: hall.strike()
 	if n:
+		if has("gleaning") and (run_n + n) / 12 > run_n / 12: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.06); glow.burst(hero.mid, "grass", 12, 90, 50, 3, 0.7); lit.number(hero.mid + Vector2(0, -20), "+%d" % ceil(me.max * 0.06), Color("b8d47c"), 12)
 		run_n += n; run_t = 2.2; if hero.aloft: hero.fuel = minf(1, hero.fuel + 0.07)
 		kick += Vector2(signf(hero.position.x - from_x) if absf(hero.position.x - from_x) > 1 else hero.spr.face, 0) * (5.0 if heavy else 1.6)
 		stop(0.075 if heavy else 0.04); shake(6 if heavy else 2.5); sfx.hit("punch" if heavy else "foehit", 0 if heavy else -3)
@@ -529,6 +556,7 @@ func scratch(f: Foe, d: float, e: String) -> void:
 	if f.hp <= 0: f.die(1)
 
 func slain(f: Foe) -> void:
+	if has("afterglow"): warm = 5.0
 	Save.run.kills += 1; stop(0.08); shake(5); _fill(4); var xp := int(f.cfg.xp * (1 + (f.level - 1) * 0.3)); gain(xp); lit.number(f.mid + Vector2(0, -14), "+%d xp" % xp, Color("d8ccb4"), 12)
 	if mods.feed > 0: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + mods.feed)
 func may_attack(f: Foe) -> bool: return mode == "play" and foes.filter(func(q): return q != f and q.state in ["wind", "strike"]).size() < (2 if f.level < 7 else 3)
@@ -665,6 +693,7 @@ func _recital() -> void:
 	if mode != "play": return
 	if tour_t == 0: for id in Trees.SHAPE: if not id in Save.run.learned[hero.kit.elem]: Save.run.learned[hero.kit.elem].append(id)
 	if tour_t == 0: refresh(); for i in 3: spawn("brute", Elements.BASE[i], hero.position.x + 100 + i * 40, 6)
+	if tour_t == 0 and float(opts.cast) > 1: tour_t = float(opts.cast) # straight to a later part of it
 	var t0 := tour_t; tour_t += get_process_delta_time(); var t := tour_t; var at := func(x: float) -> bool: return t0 < x and t >= x
 	input.down = t > 3.4 and t < 3.6; input.skill = at.call(1.2) or at.call(3.5) or at.call(5.6) or at.call(12.6); input.ally = at.call(2.3); input.jump = at.call(5.2)
 	input.attack = t > 6.6 and t < 8.2 and fmod(t, 0.12) < 0.02 or t > 9.7 and t < 12.4 and fmod(t, 0.12) < 0.02
@@ -688,6 +717,8 @@ func _tour() -> void:
 func _bot(dt: float) -> void:
 	for k in PRESSES: input[k] = false
 	input.x = 0.0; input.hold_jump = true; input.hold_dash = opts.has("rush") or absf(hero.vel.x) > 100 and fmod(clock, 7.0) < 5.0; bot_t -= dt
+	if hall: input.hold_dash = false; hall.play(dt); if opts.has("hall") and hall.won_t > 4.0: print("HALL %s %s solved in %.0f" % [opts.hall, Save.run.hero, hall.t]); get_tree().quit()
+	if hall: return
 	if opts.has("show"): _tour(); return
 	if opts.has("cast"): _recital(); return
 	if opts.has("string"): # only the plain blows, for looking at

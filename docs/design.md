@@ -63,6 +63,8 @@ for each land; Steam, App Store, Play Store.
 - **A form is its hero let loose.** Ashka's mane stands up and burns blue, Maren's hair floats and glows over a gown as dark as the deep, Linden's hat opens into flower.
 - **Enemies** have one shape per kind, and each element grows its own things on it.
 
+Everything big is painted with `tools/fine.py`: few colours pushed far apart, a grain for each material, a dark line wherever one part passes another. Straight beams of light are kept for a light element that does not exist yet: fire comes up as flame, water as a geyser, grass as thorns (`tools/build_rises.py`).
+
 ## Light and lens
 Our own versions of effects film editors use (the kind OpenFX plugins provide), kept to whole pixels so the art stays crisp. Options has a switch, and a slow device turns them off by itself.
 - **Lens** (`scripts/lens.gd`): shockwaves, hot air, moving water, colours that split on the biggest hits. No cost while nothing happens.
@@ -82,7 +84,17 @@ Keep sprinting off the ground and the element carries you, and you can fight the
 Six blows on the ground, four in the air, different for each hero (`combo` and `air` in `scripts/kit.gd`). Some launch; blows struck in the air keep their target up. Blows lean a little toward whoever they are meant for.
 
 ## Shrines at work
-Seven small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
+Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
+
+**Every shrine has a door.** Inside is one still room with a riddle (`scripts/puzzle.gd` holds the rules, the answers and the eight halls; `scripts/hall.gd` the room; `tools/build_halls.py` the pictures). Five kinds: *order* (fires to repeat), *flip* (a blow turns a brazier and its neighbours), *pipes* (turn the pieces until the water runs), *tide* (each wheel lifts its own column and the next), *climb* (seeds grow leaves that wither, or pull others down). Nothing in there can hurt you; nobody flies, and there is one jump, so every step is at most 56 up and 58 across. `Puzzle.solve()` finds an answer: the tests use it on every hall, and the bot plays them (`hall=0..7 bot`).
+
+Each teaches something no tree has, for all three heroes: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
+
+## The great ones
+One to a land (`Kit.BEASTS`, `scripts/beast.gd`, painted by `tools/build_bosses.py`): Old Antler, the Lure, the Kiln, the Roc. They lie asleep until someone strong enough comes near. Three attacks each, worse at half health, and a trophy: a lasting gift and one more point to learn.
+
+## The High Aerie, and the map
+The wind gate in the Gloamwood carries you up. Columns of air lift you there. The map (M) shows what you have seen; from beside a fire you can travel to any other you have lit.
 
 ## Who lives here
 Imp, spitter, brute, and now: **moth** (swoops), **drifter** (hangs overhead and drops its element), **toad** (leaps on you), **shell** (blocks the front: go round, go over, or hit it hard).

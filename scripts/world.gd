@@ -73,7 +73,7 @@ func build() -> void:
 			fits.sort_custom(func(a, b): return used.call(a) < used.call(b) or used.call(a) == used.call(b) and WIDTH[land][a] > WIDTH[land][b]); prev = fits[0] # whatever has been seen least; a big thing first, since few places hold one
 			decor.append({"x": x, "n": prev, "land": land, "flip": q2.randf() < 0.5}); x += q2.randi_range(120, 230)
 		else: x += 24
-	for prop in ["decor", "decor_glow", "camp", "flame", "gate"]: tex[prop] = load("res://assets/scenery/%s.png" % prop)
+	for prop in ["decor", "decor_glow", "camp", "flame", "gate", "altar_braid", "altar_braid_glow"]: tex[prop] = load("res://assets/scenery/%s.png" % prop)
 	for g in REGIONS: for p in ["slab"]: tex[g.land + p] = load("res://assets/scenery/%s_%s.png" % [g.land, p])
 
 func _flat(x: float) -> bool:
@@ -82,12 +82,17 @@ func _flat(x: float) -> bool:
 	for l in LAIRS.values(): if absf(x - l[0]) < 330: return true
 	return absf(x - SHRINE) < 420 or x > THRONE - 480 and x < X1 or absf(x - GATE) < 90 or absf(x - PERCH) < 120
 
-func ground(x: float) -> int: return heights[clampi(int((x - X0) / COL), 0, heights.size() - 1)]
+var extra := []                ## what there is to stand on inside a shrine: [x, y, width]
+func ground(x: float) -> int:
+	if x > END + 2000: return 300 # inside a shrine
+	return heights[clampi(int((x - X0) / COL), 0, heights.size() - 1)]
 func region(x: float) -> Dictionary:
 	for g in REGIONS: if x < g.to: return g
 	return REGIONS[-1]
 ## The two worlds do not touch: how far you can go from x, either way.
-func bounds(x: float) -> Vector2: return Vector2(X0, X1) if x < (X1 + SKY0) / 2.0 else Vector2(SKY0, SKY1)
+func bounds(x: float) -> Vector2:
+	if x > END + 2000: return Vector2(Hall.X, Hall.X + 640)
+	return Vector2(X0, X1) if x < (X1 + SKY0) / 2.0 else Vector2(SKY0, SKY1)
 ## How strong foes are at x: stronger the further from home.
 func foe_level(x: float) -> int:
 	var g := region(x); var k := inverse_lerp(g.from, g.to, x); if g.to <= 0: k = 1 - k
@@ -135,7 +140,7 @@ class Chunk extends Node2D:
 		for c in CAMPS: if c >= k * WIDE and c < k * WIDE + WIDE: var f := Flame.new(); f.position = Vector2(c, world.ground(c) - 2); f.texture = world.tex.flame; f.show_behind_parent = true; add_child(f)
 	func _enter_tree() -> void:
 		for d in world.decor: if d.x >= k * WIDE and d.x < k * WIDE + WIDE: var s := Glim.new(); s.texture = world.tex.decor_glow; s.region_enabled = true; s.region_rect = Rect2(d.n * 132, d.land * 88, 132, 88); s.flip_h = d.flip; s.position = Vector2(d.x, world.ground(d.x) - 39); add_child(s)
-		for a in world.altars: if not a.braid and a.x >= k * WIDE and a.x < k * WIDE + WIDE: var s := Ember.new(); s.a = a; s.texture = world.tex["altar_" + a.elem + "_glow"]; s.position = Vector2(a.x, world.ground(a.x) - 46); add_child(s)
+		for a in world.altars: if a.x >= k * WIDE and a.x < k * WIDE + WIDE: var s := Ember.new(); s.a = a; s.texture = world.tex["altar_" + (a.elem if not a.braid else "braid") + "_glow"]; s.position = Vector2(a.x, world.ground(a.x) - 68); add_child(s)
 	func _draw() -> void: # drawn once, then kept
 		var x0 := k * WIDE; var x := x0
 		for d in world.decor: if d.x >= x0 and d.x < x0 + WIDE: draw_texture_rect_region(world.tex.decor, Rect2(d.x - 66, world.ground(d.x) - 83, -132 if d.flip else 132, 88), Rect2(d.n * 132, d.land * 88, 132, 88))
@@ -147,12 +152,8 @@ class Chunk extends Node2D:
 		for l in world.ledges: if l[0] >= x0 and l[0] < x0 + WIDE: draw_texture(world.tex[l[3] + "slab"], Vector2(l[0] - 2, l[1] - 17))
 		for g in REGIONS: if g.from >= x0 and g.from < x0 + WIDE and g.from > X0 and g.from != X1: _post(Vector2(g.from, world.ground(g.from)))
 		for c in CAMPS: if c >= x0 and c < x0 + WIDE: draw_texture(world.tex.camp, Vector2(c - 64, world.ground(c) - 53))
-		for a in world.altars: if not a.braid and a.x >= x0 and a.x < x0 + WIDE: draw_texture(world.tex["altar_" + a.elem], Vector2(a.x - 60, world.ground(a.x) - 96))
+		for a in world.altars: if not a.braid and a.x >= x0 and a.x < x0 + WIDE: draw_texture(world.tex["altar_" + a.elem], Vector2(a.x - 88, world.ground(a.x) - 140))
 		for q in [GATE, PERCH]: if q >= x0 and q < x0 + WIDE: draw_texture(world.tex.gate, Vector2(q - 55, world.ground(q) - 84))
-		if SHRINE >= x0 and SHRINE < x0 + WIDE: _shrine(Vector2(SHRINE, world.ground(SHRINE)))
+		if SHRINE >= x0 and SHRINE < x0 + WIDE: draw_texture(world.tex.altar_braid, Vector2(SHRINE - 88, world.ground(SHRINE) - 140))
 	func _r(p: Vector2, x: int, y: int, w: int, h: int, c: String) -> void: draw_rect(Rect2(p + Vector2(x, y), Vector2(w, h)), Color(c))
 	func _post(p: Vector2) -> void: _r(p, -2, -44, 4, 46, "3a2a22"); _r(p, -2, -44, 1, 46, "6a4e38"); _r(p, -17, -42, 34, 13, "4a3528"); _r(p, -17, -42, 34, 1, "8a6a4a"); _r(p, -17, -30, 34, 1, "2a1c18"); _r(p, -4, -39, 8, 6, "d8c8a0"); _r(p, -2, -37, 1, 2, "2a1c18"); _r(p, 1, -37, 1, 2, "2a1c18"); _r(p, -1, -34, 2, 1, "2a1c18")
-	func _shrine(p: Vector2) -> void:
-		for s in [[-46, -6, 92, 8, "2c3e58"], [-36, -13, 72, 8, "38506c"], [-26, -20, 52, 8, "466482"]]: _r(p, s[0], s[1], s[2], s[3], s[4]); _r(p, s[0], s[1], s[2], 1, "86aabc")
-		for s in [-40, 32]: _r(p, s, -92, 9, 87, "34496a"); _r(p, s, -92, 2, 87, "6c90ac"); _r(p, s - 3, -97, 15, 6, "4a6888")
-		_r(p, -46, -104, 92, 8, "3c5474"); _r(p, -46, -104, 92, 1, "86aabc"); _r(p, -5, -46, 10, 27, "4e6e8e"); _r(p, -5, -46, 2, 27, "86aabc")

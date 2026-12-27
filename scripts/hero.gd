@@ -83,7 +83,7 @@ func _gait(dt: float, move: float) -> void:
 	if move == 0 and not aloft: latch = false
 	elif game.input.get("dash", false) and game.touch.on: latch = not (latch and aloft)
 	was_x = move
-	var carry: bool = latch or game.input.get("hold_dash", false); var on := false
+	var carry: bool = game.hall == null and (latch or game.input.get("hold_dash", false)); var on := false
 	if carry and state in ["free", "dash", "attack"] and not spent and not act_dive():
 		on = move != 0 or not ground and (kin != "water" or aloft and (state == "attack" or slack < 0.4)) # her wave dies when she stops; fire and root do not
 	if on and not sprint and state == "free": _ignite()
@@ -112,7 +112,7 @@ func _fly(dt: float, move: float) -> void:
 		"fire":
 			vel.x = move_toward(vel.x, move * _pace() * (0.78 if busy else 1.0), dt * 1500); var want_y := -240.0 if up else 290.0 if down else sin(game.clock * 4.2) * 12
 			if g - position.y > 178: want_y = maxf(want_y, 0)
-			vel.y = move_toward(vel.y, want_y, dt * 1500); fuel -= dt / (5.5 + 2.5 * game.mods.leap) * (0.35 if busy else 1.0)
+			vel.y = move_toward(vel.y, want_y, dt * 1500); fuel -= dt / (5.5 + 2.5 * game.mods.leap) * (0.5 if game.has("wings") else 1.0) * (0.35 if busy else 1.0)
 			if fuel <= 0: fuel = 0; spent = true; sprint = false; aloft = false; latch = false; game.lit.burst(position + Vector2(0, -20), Color("6b6a6e"), 22, 90, 20, 6, 0.9, -40); game.sfx.hit("steam", -8, 1.3)
 		"water":
 			var goal := 156.0 if up else 12.0 if down else 84.0
@@ -145,7 +145,7 @@ func _ignite() -> void:
 func tick(dt: float) -> void:
 	for m in team:
 		m.cd = maxf(0, m.cd - dt); for a in m.arts: m.arts[a] = maxf(0, m.arts[a] - dt)
-	edge_t -= dt; turning -= dt; dash_cd -= dt; swap_cd -= dt; safe -= dt; chain_t -= dt; queue_t -= dt; drop -= dt
+	still_t -= dt; spring_t -= dt; edge_t -= dt; turning -= dt; dash_cd -= dt; swap_cd -= dt; safe -= dt; chain_t -= dt; queue_t -= dt; drop -= dt
 	if chain_t <= 0: chain = 0
 	var inp: Dictionary = game.input; var move: float = inp.x
 	for k in ["jump", "attack", "skill", "dash", "form", "ally"]:
@@ -287,10 +287,11 @@ func _skid(to: float) -> void: state = "skid"; act_t = 0; spr.face = 1 if to < 0
 
 func _begin(what: String) -> void:
 	queue_t = 0
+	if game.hall and what in ["skill", "ally", "form"]: return # it is a place for thinking
 	match what:
 		"jump":
 			if game.input.get("down", false) and ground and position.y < game.world.ground(position.x) - 4: drop = 0.22; return
-			if ground or coyote > 0 or jumps < 1 + int(game.mods.leap):
+			if ground or coyote > 0 or jumps < 1 + int(game.mods.leap) and game.hall == null:
 				if not ground and coyote <= 0: jumps += 1; tumble = 0.4; game.glow.ring(position, 20, elem, 0.25, 0.4); game.glow.jet(position, Vector2(0, 1), elem, 8, 140, 0.8)
 				_dust(6); vel.y = -372; ground = false; hopping = false; coyote = 0; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
 		"attack":
@@ -310,11 +311,17 @@ func _begin(what: String) -> void:
 			if game.input.x != 0: spr.face = 1 if game.input.x > 0 else -1
 			state = "dash"; act_t = 0; dash_cd = 0.55 / (1 + game.mods.dash); safe = maxf(safe, 0.26); game.sfx.hit("dash", -3)
 			spr.play("dash", 0.2)
+			if game.has("cinder"): _cinder(); game.later(0.2, _cinder)
 			_dust(8); game.glow.jet(mid, Vector2(-spr.face, 0), elem, 14, 190, 0.35, 0)
 		"form":
 			if form > 0 or surge < 100: return
 			if game.mods.can_form <= 0: hint_form(); return
 			state = "change"; act_t = 0; sprint = false; safe = 2.4; surge = 0; spr.play("transform", 1.15); game.begin_change(self)
+
+## Cinder Step: a dash that burns at both ends.
+func _cinder() -> void: game.glow.spikes(position, "fire", 40, 0.5); game.glow.ring(position, 34, "fire", 0.3, 0.4); game.sfx.hit("fire", -5, 1.2); if game.hall == null: game.strike(Rect2(position.x - 40, position.y - 54, 80, 60), 11 * game.might(), "fire", 60, false, position.x)
+## Echo: what you did a moment ago, again, at half strength.
+func _echo(what: Callable) -> void: var who := kin; if game.has("echo"): game.later(0.5, func(): if kin == who and state != "down" and game.hall == null: game.glow.ghost(spr, elem); game.glow.ring(mid, 34, elem, 0.3); what.call())
 
 func hint_form() -> void: game.title_text("LEARN " + kit.form + " FIRST", Elements.EVOLVED[kit.elem])
 
@@ -368,9 +375,10 @@ func _land() -> void:
 	var f := spr.face; var e := elem; var dmg: float = act.dmg * (1 + game.mods.dmg) * game.might(); var g := game.glow; if act.get("skill", false): dmg *= 1 + game.mods.power
 	if act.get("skill", false):
 		if form > 0: _power(dmg)
-		else: _skill(dmg)
+		else: _skill(dmg); _echo(_skill.bind(dmg * 0.5))
 		return
-	if act.has("art"): _cast(act.art, dmg * (1 + game.mods.power)); return
+	if act.has("art"): _cast(act.art, dmg * (1 + game.mods.power)); if act.art not in ["ally", "ward"]: _echo(_cast.bind(act.art, dmg * 0.5 * (1 + game.mods.power)))
+	if act.has("art"): return
 	if act.has("rush"): _rush(dmg); return
 	if act.has("call"): _call(dmg); return
 	if act.has("seeds"):
@@ -512,6 +520,7 @@ func _power(dmg: float) -> void:
 
 ## What the tree adds to the end of a string: an explosion, a second wave, or five blades.
 func _edge(p: Vector2, dmg: float) -> void:
+	if game.has("riptide"): game.glow.ring(p, 90, "water", 0.35, 0.4); for q in game.foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("boss") and absf(q.position.x - p.x) < 190: q.vel.x = (p.x - q.position.x) * 3.2; q.vel.y = minf(q.vel.y, -60)
 	if game.mods.edge <= 0 or edge_t > 0: return
 	edge_t = 0.9; var f := spr.face; var g := game.glow; var e := elem; p.y = game.floor_at(p.x, position.y - 6)
 	match kin:
@@ -581,11 +590,16 @@ func swap(i: int, forced := false) -> void:
 	game.sfx.hit("swap", -2); game.glow.ring(mid, 44, elem, 0.35); game.glow.burst(mid, elem, 24, 170, 20, 3, 0.5); game.tip("swap")
 	if not forced: game.strike(Rect2(position.x - 48, position.y - 62, 96, 72), 8.0 * (1 + game.mods.dmg) * game.might(), elem, 90, false, position.x)
 
+var still_t := 0.0     ## until Still Water can happen again
+var spring_t := 0.0    ## and Second Spring
 func hurt(dmg: float, from_x: float, e: String) -> void:
+	if state == "dash" and still_t <= 0 and game.has("still"): still_t = 5.0; game.hush = 1.1; game.lens.wave(mid, 260, 7, 0.9); game.glow.ring(mid, 80, "water", 0.6); game.sfx.hit("splash", 1, 0.5); game.title_text("STILL WATER", "water"); safe = 0.5
 	if safe > 0 or state in ["down", "change", "dash"] or game.god: return
 	if shield > 0: shield -= dmg; safe = 0.3; game.glow.ring(mid, 46, elem, 0.3); game.sfx.hit("splash", -3, 1.5); return # the bubble has it
 	var m := Elements.matchup(e, kit.elem); dmg *= m * (Kit.GUARD if form > 0 else 1.0); var me: Dictionary = team[now]; me.hp -= dmg; game.stats.hurt += dmg; safe = 0.7; spr.flash = 1; game.sfx.hit("hurt"); game.shake(5); game.stop(0.07); game.lit.number(mid + Vector2(0, -24), str(int(ceil(dmg))), Color("ff8a78"), 12); game.glow.burst(mid, e, 10, 130)
 	if form <= 0: state = "hurt"; act_t = 0; sprint = false; aloft = false; turning = 0; latch = false; spr.play("hurt", 0.3); vel = Vector2(signf(position.x - from_x) * 170, -120)
+	if me.hp > 0: return
+	if game.has("spring") and spring_t <= 0: spring_t = 120.0; me.hp = me.max * 0.4; safe = 2.0; game.title_text("SECOND SPRING", "grass"); game.sfx.hit("bloom", 3); game.flash(0.4, Color("d8e8a0")); game.glow.tree(position + Vector2(-20, 0), 90, 1.8); for i in range(-2, 3): game.glow.spikes(position + Vector2(i * 20, 0), "elder", 40, 1.2)
 	if me.hp > 0: return
 	me.hp = 0; me.down = true
 	if form > 0: form = 0; spr.setup(id)
