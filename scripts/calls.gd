@@ -24,6 +24,9 @@ var dive := 0.0
 var row := 0
 var parts := []
 var size := 1.0
+## What strikes does not fade: it comes apart along its length, and what is left goes on.
+const APART := "shader_type canvas_item; %s uniform float gone = 0.0; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void fragment(){ vec2 q = floor(UV / TEXTURE_PIXEL_SIZE); vec2 at = q - vec2(floor(gone * 14.0 * h(vec2(floor(q.y / 3.0), 3.0))), 0.0); vec4 c = texture(TEXTURE, mix(UV, (at + 0.5) * TEXTURE_PIXEL_SIZE, step(0.001, gone))); float n = 0.6 * h(floor(q / vec2(9.0, 3.0))) + 0.4 * h(floor(q / vec2(3.0, 2.0)) + 7.0); if (gone > 0.0 && n < gone * 1.05) c.a = 0.0; COLOR = c * COLOR; }"
+var apart: Array[ShaderMaterial] = []
 const FOOT := ["jaw", "fist", "sapling", "shark", "tentacle", "breaker", "hedge"]  ## these stand on the ground
 
 ## Whether it keeps someone company, rather than striking once.
@@ -34,6 +37,9 @@ func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	for n in ["calls_blue", "calls_blue_glow"] if hot else ["calls", "calls_glow"]:
 		var s := Sprite2D.new(); s.texture = load("res://assets/sprites/%s.png" % n); s.region_enabled = true; s.centered = false; s.offset = Vector2(-W / 2.0, -88 if k in FOOT else -46); s.visible = not bare; add_child(s); parts.append(s)
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; parts[1].material = m
+	if not bare and not stays():
+		for i in 2: var sh := Shader.new(); sh.code = APART % ("render_mode unshaded;" if i else ""); var am := ShaderMaterial.new(); am.shader = sh; parts[i].material = am; apart.append(am)
+		g.blaze(p + Vector2(0, -30), e, 1.3)
 	if e in ["azure", "abyss", "elder", "gale"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0), "gale": Color(0.86, 0.74, 1.25)}[e]
 	else: parts[0].self_modulate = Color(0.98, 0.98, 1.0)
 	if bare: material = m
@@ -51,8 +57,10 @@ func _foe(far: float) -> Foe:
 	return best
 
 func tick(dt: float) -> void:
+	if bit and not stays(): dt *= 1.3 # it has done what it came for
 	t += dt; beat -= dt; var life: float = LIFE[kind]; if t >= life: done = true; _leave(); return
 	if row < 0: queue_redraw()
+	for m in apart: m.set_shader_parameter("gone", clampf((t / life - 0.66) / 0.34, 0, 1))
 	match kind:
 		"lion": # one bite, and it is mostly mouth
 			_show(mini(5, int(t / 0.55 * 6))); position.x += face * dt * 130 * (1 - t); if randf() < dt * 60: game.glow.jet(position + Vector2(-face * 20, randf_range(-24, 24)), Vector2(-face, -0.5), elem, 1, 130, 0.6, -40)
@@ -60,7 +68,7 @@ func tick(dt: float) -> void:
 		"wyrm":
 			_show(int(t * 14) % 6); position.x += face * 440 * dt; var gy := float(game.world.ground(position.x + face * 40)); position.y = lerpf(position.y, gy - 34 + sin(t * 12) * 9, 1 - exp(-9 * dt)); rotation = 0.1 * cos(t * 12) * face; beat -= dt * 8
 			if beat <= 0: beat = 0.8; game.glow.jet(Vector2(position.x, gy), Vector2(0, -1), elem, 10, 230, 0.4, -30); game.patch(Vector2(position.x, gy), "burning", 26)
-			_through(38, 68, 260); modulate.a = minf(1, (life - t) * 5)
+			_through(38, 68, 260)
 		"shark":
 			_show(mini(5, int(t / 0.72 * 6))); if beat < 0.72 and beat + dt >= 0.72: game.shake(7); game.sfx.hit("splash", 3, 0.7)
 			if not bit and t > 0.22: bit = true; game.sfx.hit("punch", 1, 0.6); game.strike(Rect2(position.x - 52, position.y - 86, 104, 92), dmg, elem, 90, true, position.x - face * 30); game.launch(240); if game.struck.size(): game.impact(position + Vector2(face * 14, -46), elem)
@@ -73,7 +81,6 @@ func tick(dt: float) -> void:
 			for f in game.foes: if not f.nap and f.state not in ["dead", "in"] and not f.cfg.has("boss") and (f.position.x - position.x) * face > -30 * size and (f.position.x - position.x) * face < 62 * size and f.position.y > position.y - 110 * size: f.position.x = clampf(position.x + face * 50 * size, game.left + 12, game.right - 12); f.vel.y = minf(f.vel.y, -40)
 			_through(54 * size, 90 * size, 200); if randf() < dt * 60: game.glow.jet(position + Vector2(randf_range(-50, 50) * size, 0), Vector2(-face * 0.4, -1), elem, 2, 190, 0.4, 420)
 			if t > life - 0.12 and not bit: bit = true; game.shake(9); game.sfx.hit("splash", 3, 0.7); for i in range(-3, 4): game.glow.jet(position + Vector2(i * 14, 0), Vector2(i * 0.15, -1), elem, 7, 300, 0.2, 420)
-			modulate.a = minf(1, (life - t) * 6)
 		"hedge": # nothing gets by
 			_show(mini(2, int(t * 14)) if t < 0.3 else 2 + int(t * 3) % 4 if t < life - 0.3 else maxi(0, int((life - t) * 8)))
 			for s in game.shots.duplicate(): if not s.mine and absf(s.p.x - position.x) < 24 and s.p.y > position.y - 84: game.shots.erase(s); game.glow.burst(s.p, elem, 10, 110)
@@ -105,7 +112,6 @@ func tick(dt: float) -> void:
 			_show(int(t * 14) % 6); position.x += face * 400 * dt; position.y = lerpf(position.y, game.world.ground(position.x + face * 40) - 34 + sin(t * 11) * 10, 1 - exp(-9 * dt)); rotation = 0.12 * cos(t * 11) * face
 			for i in 2: game.glow.jet(position + Vector2(-face * randf_range(0, 60), randf_range(0, 16)), Vector2(-face * 0.5, -0.6), elem, 1, 160, 0.6, 420)
 			for f in game.foes.duplicate(): if f not in hits and not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - position.x - face * 30) < 34 and absf(f.mid.y - position.y) < 62: hits.append(f); game.strike(Rect2(f.position.x - 4, f.position.y - 20, 8, 20), dmg, elem, 300, true, position.x); if game.struck.size(): game.impact(f.mid, elem)
-			modulate.a = minf(1, (life - t) * 5)
 		"bird", "blue", "falcon":
 			_show(int(t * 11) % 6); var h := game.hero
 			if dive <= 0:

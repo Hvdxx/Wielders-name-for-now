@@ -63,6 +63,12 @@ func _more() -> void:
 	for e in Elements.ALL: ok(fr_().learned.has(e), "a new game has a tree for " + e)
 	ok(Fx.small.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x == roundf(Fx.small.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x) and Fx.tall.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x == roundf(Fx.tall.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x), "letters sit on the pixels")
 	for k in Tells.ALL: ok(Fx.small.get_string_size("Next time: " + Tells.ALL[k].do, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < 310 and Fx.small.get_string_size(Tells.ALL[k].say + ":  " + Tells.ALL[k].do, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < 330, "fits on the screen: " + k)
+	for e in Elements.COLORS:
+		var sh: Texture2D = load("res://assets/sprites/strokes_%s.png" % e); ok(sh != null and sh.get_size() == Vector2(240 * 6, 176 * Fx.STROKES.size()), "strokes are painted for " + e)
+		var im := sh.get_image(); if im.is_compressed(): im.decompress()
+		for r in Fx.STROKES.size():
+			var full := im.get_region(Rect2i(240, r * 176, 240, 176)).get_used_rect(); var first := im.get_region(Rect2i(0, r * 176, 240, 176)).get_used_rect(); ok(first.get_area() > full.get_area() * 0.85, "a blow is there whole at once: %s %s" % [e, Fx.STROKES[r]])
+	for k in Fx.AS_STROKE.values(): ok(k in Fx.STROKES, "a stroke that exists: " + k)
 	var fr := Save.FRESH; ok(fr.allies.is_empty() and not fr.stone, "you begin with one hero")
 	for d in Puzzle.HALLS: # every shrine has a hall, every hall an answer, and nothing is solved before you touch it
 		ok(World.ALTARS.any(func(q): return q[0] == d.at and q[1] == d.elem) and Puzzle.BOONS.has(d.boon), "stands behind a shrine: " + d.name)

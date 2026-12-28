@@ -156,3 +156,15 @@ Kestrel fights with two fans and is won over in the High Aerie. Wind takes no si
 ## Falling
 
 `Game.lose()` keeps what beat you, how much of it was left and which blow landed. The last screen shows them with the same advice the fight gave, and lets you face it again at once, rise at the fire, or leave. Nothing earned is ever lost.
+
+## The mark a blow leaves
+
+`tools/build_strokes.py` paints six strokes (overhead, rising, thrust, turn, uppercut, slam) in the stuff of each element: tongues of flame, rolling water with foam on its leading edge, overlapping leaves, threads of air. The rules, learned from watching how good action games do it:
+
+- It never grows. It is whole in the first picture, brightest then, and gone in about a third of a second.
+- Flat colours, hard edges, thin tail, thick head, a dark twin behind it. No outline.
+- It does not fade. It comes apart into pieces of what it is made of, and they keep going the way the blow went.
+- For an instant it lights the place in its own colour (`Game.blaze`).
+- Few loose sparks, and it reaches exactly as far as it hits, so both fighters can be seen.
+- Creatures are for the end of a string. They come apart too (`Call.APART`).
+- What you throw is a bare dart; what is thrown at you keeps a dark line and a red ring.

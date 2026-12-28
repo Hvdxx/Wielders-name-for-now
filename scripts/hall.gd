@@ -73,7 +73,7 @@ func _duel(dt: float) -> void:
 	if rival and rival.state == "dead" and won_t < 0:
 		won_t = 0.0; game.boss = null; Save.run.allies.append(data.who); game.hero.join(data.who); game.refresh(); game._heal_all(); Save.write(); game.sfx.music("field"); game.sfx.hit("win", 2); game.flash(0.5, Elements.color(data.elem, 2)); game.shots = []; game.warns = []; game.rollers = []
 		game.hud.prize = {"b": {"gift": data.name, "elem": data.elem, "name": "", "gives": "\"%s\"" % Kit.RIVALS[data.who].won, "more": "%s walks with you. Q and E to trade places" % data.name.capitalize()}, "t": -1.0}
-	var p := game.hero.position - position; game.hud.near = "door" if won_t > 0.5 and p.x < DOOR + 34 and p.y > 290 else ""
+	var p := game.hero.position - position; game.hud.near = "door" if won_t > 0.5 and p.x < DOOR + 34 and p.y > 110 else "" # even up on stilts, or on the wing
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
 
 func _done() -> void:
@@ -140,7 +140,7 @@ func _draw() -> void:
 func play(dt: float) -> void:
 	var I := game.input; var h := game.hero; var p := h.position - position; bot_t -= dt; I.hold_jump = true
 	if game.opts.has("log") and fmod(t, 1.0) < dt: print("t=%.0f at %s step %d of %s" % [t, p.round(), bot_i, plan])
-	if puz.solved or duel: I.x = -1.0 if won_t > 3.0 else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
+	if puz.solved or duel: I.hold_jump = false; I.x = -1.0 if won_t > 3.0 else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
 	if puz.kind == "order" and show_t < 90: return
 	if bot_i >= plan.size(): plan = puz.solve(); bot_i = 0; if plan.is_empty(): return
 	var a = plan[bot_i]

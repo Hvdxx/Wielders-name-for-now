@@ -1,0 +1,109 @@
+"""
+The mark a blow leaves in the air: assets/sprites/strokes_<element>.png, one row a kind of blow, six pictures each.
+A stroke is there whole in the first picture, never growing; then its tail goes, then it comes apart into pieces of
+what it is made of: tongues of flame, drops, leaves, ribbons of air. Flat colours, hard edges, a dark twin behind.
+Usage: python tools/build_strokes.py
+"""
+import math, os
+from multiprocessing import Pool
+import numpy as np
+from PIL import Image
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites'); W, H, OX, OY, F = 240, 176, 104, 104, 3
+KINDS = ['over', 'under', 'thrust', 'turn', 'rise', 'fall']
+PAL = { # the dark twin, deep, middle, light, the core
+    'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#163a78', '#2470b8', '#48b4dc', '#a8ecf4', '#ffffff'),
+    'grass': ('#28341e', '#56662e', '#8f9a44', '#d4d47c', '#fbf6cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
+    'azure': ('#1c2280', '#3558f0', '#6c9cff', '#c4e0ff', '#ffffff'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
+    'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#34205e', '#7650c0', '#a88cec', '#dccaff', '#ffffff')}
+R = np.random.default_rng(5); T = R.random((97, 97)); YY, XX = np.mgrid[0:H * F, 0:W * F].astype(np.float32); XX = (XX + .5) / F - OX; YY = (YY + .5) / F - OY
+def soft(a, b):
+    i, j = np.floor(a).astype(int), np.floor(b).astype(int); u, v = a - i, b - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); t = lambda p, q: T[q % 97, p % 97]
+    return (t(i, j) * (1 - u) + t(i + 1, j) * u) * (1 - v) + (t(i, j + 1) * (1 - u) + t(i + 1, j + 1) * u) * v
+
+
+class Path:
+    """A line with a thickness: every pixel knows how far along it is (u), and how far across (v, + is the leading side)."""
+    def __init__(self, fn, wide, head=.35, flip=1, tail=1.1, n=130):
+        self.fn, self.wide, self.head, self.tail, self.flip = fn, wide, head, tail, flip; u = np.linspace(0, 1, n); P = np.array([fn(q) for q in u]); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1)[:, None]; self.P, self.D = P, D
+        best = np.full(XX.shape, 1e9, np.float32); self.u = np.zeros_like(XX); self.o = np.zeros_like(XX)
+        for k in range(n):
+            dx, dy = XX - P[k, 0], YY - P[k, 1]; d = dx * dx + dy * dy; m = d < best; best[m] = d[m]; self.u[m] = u[k]; self.o[m] = (dx * D[k, 1] - dy * D[k, 0])[m]
+        self.w = self.thick(self.u); self.v = flip * self.o / np.maximum(self.w, .01); self.v[(self.u <= 0) | (self.u >= 1)] = 9
+    def thick(self, u): m = self.tail / (self.tail + self.head); return self.wide * np.power(np.clip(u, 0, 1), self.tail) * np.power(np.clip(1 - u, 0, 1), self.head) / (m ** self.tail * (1 - m) ** self.head)
+    def at(self, u): k = int(np.clip(u, 0, 1) * (len(self.P) - 1)); return self.P[k], self.D[k]
+
+
+def arc(a0, a1, rx, ry, cx=0, cy=0, lean=0.):
+    c, s = math.cos(lean), math.sin(lean)
+    def f(u): a = math.radians(a0 + (a1 - a0) * u); x, y = math.cos(a) * rx, math.sin(a) * ry; return cx + x * c - y * s, cy + x * s + y * c
+    return f
+def line(a, b, bow=0): return lambda u: (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + bow * math.sin(u * math.pi))
+SHAPES = { # (path, how thick, blunt or sharp at the head)
+    'over': [(arc(-168, 38, 82, 72, 6, 4), 18, .4)],
+    'under': [(arc(150, -62, 80, 58, 8, -8), 17, .4, -1)],
+    'thrust': [(line((-14, 4), (118, -3), -6), 11, .5), (line((10, 17), (84, 11), 4), 4.5, .8, -1), (line((26, -17), (96, -14), -3), 3.5, .8)],
+    'turn': [(arc(186, 352, 92, 22, 0, -18, -.10), 8, .7), (arc(172, -8, 98, 27, 0, 4, -.10), 14, .5, -1)],
+    'rise': [(arc(158, -40, 50 - i * 5, 17, 27 + i * 2, 24 - i * 30, -.42), 13 - i * 1.7, .5, -1) for i in range(4)],
+    'fall': [(arc(-160, 42, 84, 66, 4, -10), 25, .3)]}
+
+
+def body(fam, p, t, k):
+    """The stuff of it, as tones 1..5. t: how much of it has gone."""
+    u, v = p.u, p.v; o = np.zeros(XX.shape, np.uint8); n = soft(u * 13 + k * 7, v * 2.6 + 20 + k); live = (.62 * u + .38 * n > t * 1.02) if t > 0 else np.ones(XX.shape, bool)
+    if fam == 'fire': # long tongues on the side it came from, hot where it is going
+        saw = (u * 7.5 + v * .9 + .7 * soft(u * 5, v * 0 + k)) % 1; tooth = -.30 - 1.15 * np.power(saw, 1.3); m = (v < 1) & (v > tooth); q = v + (n - .5) * .5; o[m] = 2; o[m & (q > -.42)] = 3; o[m & (q > .1)] = 4; o[m & (q > .5) & (u > .3)] = 5
+    elif fam == 'water': # it rolls: foam along the edge that leads, lines of current inside
+        lip = 1 + .16 * np.abs(np.sin(u * 34 + k)) * (u > .25); m = (v < lip) & (v > -1); cur = np.sin(v * 9 + soft(u * 6 + k, v * 1.5) * 7); o[m] = 2; o[m & (v > -.45)] = 3; o[m & (cur > .82)] = 4; o[m & (v > .42 + .16 * np.sin(u * 17 + k))] = 4; o[m & (v > .74)] = 5
+    elif fam == 'wind': # threads of it, side by side, none as long as the next
+        m = np.zeros(XX.shape, bool)
+        for c, h, a, b, z in ((-.95, .11, .30, .80, 2), (-.52, .15, .12, .93, 3), (-.02, .13, .36, .97, 4), (.40, .12, .02, .90, 3), (.82, .25, .10, 1., 5)):
+            e = (u > a) & (u < b); h = h * np.clip(np.minimum(u - a, b - u) * 9, 0, 1); s = e & (np.abs(v - c) < h); o[s] = z; m |= s
+        s = (v > -.7) & (v < .82) & (u > .42) & (u < .96) & (n > .52); o[s & (o == 0)] = 1
+    o[~live] = 0; return o
+
+
+def leaf(o, x, y, a, L, w, tone): # one leaf, sharp both ends, light on one side of the rib
+    dx, dy = XX - x, YY - y; s = (dx * math.cos(a) + dy * math.sin(a)) / L + .5; q = (-dx * math.sin(a) + dy * math.cos(a)); inn = (s > 0) & (s < 1); h = w * np.sin(np.pi * np.power(np.clip(s, 0, 1), .75)); m = inn & (np.abs(q) < h); o[m] = np.where(q[m] < -h[m] * .1, tone + 1, tone); o[m & (np.abs(q) < .55) & (s < .85)] = min(5, tone + 2)
+def leaves(o, p, t, k, go):
+    n = max(5, int(np.linalg.norm(np.diff(p.P, axis=0), axis=1).sum() / 11)); r = np.random.default_rng(40 + k)
+    for lay in (0, 1):
+        for i in range(n):
+            u = (i + .4 + lay * .45) / n; gone = r.random() * .5 + u * .62; j = r.random(3)
+            if gone < t: continue
+            (x, y), (dx, dy) = p.at(u); w = float(p.thick(np.array(u))); a = math.atan2(dy, dx) + (j[0] - .5) * .5 + (-.42 if lay == 0 else .30) + go * (j[1] - .5) * 2.4; side = (-.42 if lay == 0 else .3) * w
+            x += dy * side + dx * go * 16 * j[2] + dy * go * 14 * (j[0] - .2); y += -dx * side + dy * go * 14 * j[2] + go * go * 14 * j[1]
+            leaf(o, x, y, a, (16 + w * 1.3) * (1 - .42 * go), max(1.8, w * .36) * (1 - .3 * go), 2 if lay == 0 else 3)
+def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
+    r = np.random.default_rng(90 + k)
+    for i in range(n):
+        u = .3 + .7 * r.random(); (x, y), (dx, dy) = p.at(u); w = float(p.thick(np.array(u))); s = (r.random() * 2 - 1) * w; j = r.random(4); d = 6 + 26 * go * (.4 + j[0]); x += dy * s + dx * d; y += -dx * s + dy * d; z = (1.2 - go) * (2.2 + 4.6 * j[1] ** 2)
+        if z < .5: continue
+        if fam == 'fire': y -= go * 22 * j[2]; leaf(o, x, y, math.atan2(dy - .6 * go, dx), z * 4.2, z * .62, 2 + (j[3] > .5))
+        elif fam == 'water': y += go * go * 34 * j[2]; q = np.hypot(XX - x, (YY - y) * .86); o[q < z] = 3; o[(q < z * .62)] = 4; o[np.hypot(XX - x + z * .3, YY - y + z * .35) < z * .3] = 5
+        elif fam == 'wind': leaf(o, x + dx * 8, y, math.atan2(dy, dx), z * 6.5, z * .26, 3)
+
+
+def picture(fam, kind, f):
+    o = np.zeros(XX.shape, np.uint8); P = PATHS[kind]; t = (0, 0, .26, .50, .73, 2)[f]; go = (0, 0, .10, .32, .58, .86)[f]
+    if f in (1, 2, 3) and fam != 'wind': # the twin: a little behind, a little further out
+        for k, p in enumerate(P):
+            m = (np.abs(p.v) < 1.0) & (p.u < .93) & (.62 * p.u + .38 * soft(p.u * 13 + k * 7, p.v * 2.6 + 9) > .08 + t * 1.25); s = int(3.2 * F); d = np.zeros_like(o); d[m] = 1; o = np.maximum(o, np.roll(np.roll(d, -s, 1), s if kind != 'under' else -s, 0))
+    for k, p in enumerate(P):
+        if fam == 'grass': q = np.zeros_like(o); leaves(q, p, min(t, .98) if f < 5 else .8, k, go)
+        else: q = body(fam, p, t, k + KINDS.index(kind) * 3) if f < 5 else np.zeros_like(o)
+        if go and fam != 'grass': pieces(q, fam, p, go, k + KINDS.index(kind) * 9, int((7 if len(P) > 2 else 15) * (.5 + .7 * go)))
+        o = np.where(q > 0, q, o)
+    if f == 0: o = np.where(o > 0, np.where(o >= 4, 5, 4), 0)
+    c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
+
+
+PATHS = {k: [Path(*q) for q in v] for k, v in SHAPES.items()}
+def make(elems):
+    A = np.zeros((H * len(KINDS), W * 6), np.uint8)
+    for r, k in enumerate(KINDS):
+        for f in range(6): A[r * H:r * H + H, f * W:f * W + W] = picture(elems[0], k, f)
+    for e in elems: im = Image.fromarray(A, 'P'); im.putpalette([0, 0, 0] + [int(h[i:i + 2], 16) for h in PAL[e] for i in (1, 3, 5)]); im.save(f'{OUT}/strokes_{e}.png', transparency=0, optimize=True)
+    return elems, os.path.getsize(f'{OUT}/strokes_{elems[0]}.png') // 1024, 'KB', 'touches an edge:', [(KINDS[r], f) for r in range(6) for f in range(6) if (lambda q: q[0].any() or q[-1].any() or q[:, 0].any() or q[:, -1].any())(A[r * H:r * H + H, f * W:f * W + W])]
+if __name__ == '__main__':
+    with Pool(4) as pool:
+        for q in pool.imap(make, (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'))): print(*q)

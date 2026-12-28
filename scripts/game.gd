@@ -53,6 +53,7 @@ var skies := {}          ## land -> its layers
 var sun := CanvasModulate.new()
 var lamp := PointLight2D.new()
 var form_light := PointLight2D.new()
+var blaze_ := PointLight2D.new() ## the light a blow throws round the place
 var fires := []
 var back := Node2D.new()
 var stage := Node2D.new()
@@ -81,7 +82,7 @@ func _ready() -> void:
 	if not opts.has("hero"): Save.load_all()
 	add_child(sfx); add_child(back); add_child(stage); add_child(sun); world.build(); stage.add_child(world); lit.game = self; glow.game = self
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; glow.material = m
-	for l in [lamp, form_light]: _light(l, Color("ffe6c0"), 2.6, 0.55)
+	for l in [lamp, form_light, blaze_]: _light(l, Color("ffe6c0"), 2.6, 0.55)
 	for c in World.CAMPS: var l := PointLight2D.new(); _light(l, Color("ff9a4a"), 3.0, 0.9); l.position = Vector2(c, world.ground(c) - 14); fires.append(l)
 	var s := PointLight2D.new(); _light(s, Color("8df0ff"), 3.0, 0.8); s.position = Vector2(World.SHRINE, world.ground(World.SHRINE) - 60); fires.append(s)
 	var foam := Ride.new(); ride.over = foam; foam.under = ride
@@ -325,9 +326,13 @@ func _unhandled_input(e: InputEvent) -> void:
 func _lights(dt: float) -> void:
 	lamp.position = hero.mid + Vector2(0, -10); lamp.energy = 0.5 + 0.04 * sin(clock * 5) if hero.visible else 0.0; form_light.position = hero.mid; form_light.color = Elements.color(hero.elem, 2); form_light.texture_scale = 3.6; lamp.energy *= 0.5 if hero.form > 0 else 1.0
 	form_light.energy = move_toward(form_light.energy, 0.42 if hero.form > 0 else 1.0 if hero.state == "dash" else 0.75 if hero.sprint else 0.5 if hero.state == "attack" else 0.0, dt * 5)
+	blaze_.energy = move_toward(blaze_.energy, 0.0, dt * 6.0)
 	var day := 0.24 if world.region(hero.position.x).land == "sky" else 1.0; lamp.energy *= day; form_light.energy = minf(form_light.energy, 0.3) if day < 1 else form_light.energy # it is daylight up there
 	for l in fires: l.enabled = absf(l.position.x - cam.x - 320) < 560; l.energy = 0.85 + 0.1 * sin(clock * 9 + l.position.x) + 0.06 * sin(clock * 23); l.energy *= day
 	for c in World.CAMPS: if absf(c - cam.x - 320) < 380 and randf() < dt * 7: glow.bits.append([c + randf_range(-8, 8), world.ground(c) - 34.0, randf_range(-14, 14), randf_range(-60, -30), 1.6, 1.6, 2.0, "fire", -14.0, 0.5])
+
+## A blow lights the place in its own colour, and is gone.
+func blaze(p: Vector2, e: String, a: float) -> void: blaze_.position = p; blaze_.color = Elements.color(e, 1).lerp(Elements.color(e, 2), 0.4); blaze_.texture_scale = 5.5; blaze_.energy = maxf(blaze_.energy, a * (0.4 if world.region(p.x).land == "sky" and hall == null else 1.0))
 
 ## What hangs in the air of each land: fireflies, bubbles, embers, ash.
 func _drift(dt: float) -> void:
@@ -618,7 +623,8 @@ func react(r: String, p: Vector2, dmg: float, on: Foe = null, wide := 1.0) -> vo
 		"steam": for i in 34: var a := randf() * TAU; var v := randf_range(30, 150); lit.bits.append([p.x, p.y, cos(a) * v, sin(a) * v - 30, 0.9, 0.9, randf_range(4, 9), Color("dfe8ea"), -40.0, 2.5])
 		"wildfire": glow.burst(p, "fire", 60, 260, 60, 5, 0.8, -30); patch(Vector2(p.x, floor_at(p.x, p.y)), "burning", 46)
 		"firestorm", "squall", "seedstorm": # the wind takes it and does not give it back
-			var e_: String = {"firestorm": "fire", "squall": "water", "seedstorm": "grass"}[r]; grove.sweep("cyclone", p + Vector2(0, -6), 1, "wind", 1.35 * wide, 0.5); for i in 16: var a := TAU * i / 16; glow.jet(p, Vector2(cos(a), sin(a) * 0.5 - 0.2), e_, 3, 330, 0.2, 0 if e_ == "fire" else 160)
+			var e_: String = {"firestorm": "fire", "squall": "water", "seedstorm": "grass"}[r]; for i in 3: later(i * 0.05, func(): glow.stroke("turn", p + Vector2(0, 22 - i * 30), 1 if i % 2 else -1, "wind", minf(1.0, wide) * (0.62 + i * 0.13), 0.32));
+			for i in 16: var a := TAU * i / 16; glow.jet(p, Vector2(cos(a), sin(a) * 0.5 - 0.2), e_, 3, 330, 0.2, 0 if e_ == "fire" else 160)
 		"bloom": for i in 9: var x := p.x + (i - 4) * rad / 4.5; glow.spikes(Vector2(x, floor_at(x, p.y)), "grass", randf_range(26, 52), 1.3)
 	for f in foes.duplicate():
 		if f.nap or f.state in ["dead", "in"] or f.mid.distance_to(p) > rad + f.cfg.h * 0.3: continue
@@ -830,6 +836,7 @@ func _bot(dt: float) -> void:
 			if goal > World.X1 and hero.position.x < World.X1: goal = World.GATE; input.use = hud.near == "gate"
 			elif goal < World.X1 and hero.position.x > World.X1: goal = World.PERCH; input.use = hud.near == "gate"
 		elif lv >= 5 and not Save.run.stone: goal = World.SHRINE
+		elif lairs_.size() and hero.position.x > World.X1: goal = World.PERCH; input.use = hud.near == "gate" # what it wants is down there
 		elif lairs_.size(): goal = World.LAIRS[lairs_[0]][0]; input.use = hud.near == "beast"
 		elif hero.position.x > World.X1: goal = World.LAIRS.roc[0] if "roc" not in Save.run.beasts else World.PERCH; input.use = hud.near == "gate" and "roc" in Save.run.beasts or hud.near == "beast"
 		elif lv >= 11 and "roc" not in Save.run.beasts: goal = World.GATE; input.use = hud.near == "gate"

@@ -46,9 +46,29 @@ func _great(s: Dictionary) -> void:
 	if s.row == 2: i = 0 if u < 0.08 else 1 if u < 0.16 else 2 if u < 0.42 else 3 if u < 0.62 else 4 if u < 0.84 else 5
 	else: i = 0 if u < 0.09 else 1 if u < 0.18 else 2 if u < 0.44 else 3 if u < 0.5 else 4 if u < 0.86 else 5
 	c.a = minf(1, (1 - u) * 9); var k: float = clampf((u - 0.44) / 0.07, 0, 1); _planted(sheet("greats"), Rect2(i * 176, s.row * 176, 176, 176), s.p + Vector2(s.go * k * k, 0), Vector2(s.z, s.z), s.face < 0, c, true)
-func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void: _back().shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
+## The mark a blow leaves (painted by tools/build_strokes.py): there whole at once, then it comes apart. p: the chest of whoever strikes.
+const STROKES := ["over", "under", "thrust", "turn", "rise", "fall"]
+const STROKE_AT := [0.1, 0.34, 0.52, 0.69, 0.85] ## when each picture gives way to the next
+func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.32, rot := 0.0, go := Vector2.ZERO) -> void:
+	var s := {"kind": "stroke", "row": STROKES.find(kind), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "rot": rot, "go": go, "part": 0}
+	if game == null: shapes.append(s); return
+	game.glow.shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
+func _stroke(s: Dictionary) -> void:
+	var i := 0; for q in STROKE_AT: if s.t >= q: i += 1
+	if s.part == 1: # what it throws on the air behind, and the far side of a turn
+		if i < 4: var h: float = 150.0 * s.z; draw_texture_rect(Game.haze, Rect2(s.p + Vector2(s.face * 34 * s.z - h, -h * 0.8), Vector2(h * 2, h * 1.6)), false, Color(Elements.color(s.elem, 1), [0.5, 0.42, 0.26, 0.12][i]))
+		if s.row != 3: return
+	var cut := Rect2(0, 0, 240, 176)
+	if s.row == 3: cut = Rect2(0, 0, 240, 95) if s.part == 1 else Rect2(0, 95, 240, 81)
+	draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("strokes_" + s.elem), Rect2(cut.position - Vector2(104, 104), cut.size), Rect2(cut.position + Vector2(i * 240, s.row * 176), cut.size)); draw_set_transform(Vector2.ZERO)
+const AS_STROKE := {"claws": "over", "wings": "turn", "koi": "turn", "frond": "over", "briars": "turn", "gust": "over"}
+func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void:
+	if AS_STROKE.has(row): stroke(AS_STROKE[row], p, face, elem, z * 0.88, secs, rot, go); return
+	_back().shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A picture from the called things, seen for a moment: a fist, a head, a wave.
-func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void: _back().shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
+func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void:
+	if row == "blow": stroke("thrust", p - Vector2(face * 46 * z, 0).rotated(rot), face, elem, z * 0.95, secs + 0.08, rot, go * 0.4); return
+	_back().shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A line of an element from p to q: fire as a run of tongues, water as a twisting jet, leaves in single file.
 func _stream(s: Dictionary) -> void:
 	var a: Vector2 = s.p; var b: Vector2 = s.q; var L := a.distance_to(b); if L < 2: return
@@ -134,6 +154,7 @@ func _draw() -> void:
 		match s.kind:
 			"slash": _slash(s)
 			"pic": _pic(s)
+			"stroke": _stroke(s)
 			"sweep": var i := mini(5, int(pow(s.t, 0.8) * 6)); draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("sweeps"), Rect2(-96, -70, 192, 120), Rect2(i * 192, s.row * 120, 192, 120), _calm(s.elem, minf(1, (1 - s.t) * 5))); draw_set_transform(Vector2.ZERO)
 			"whip": _whip(s)
 			"great": _great(s)
