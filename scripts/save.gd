@@ -1,7 +1,8 @@
 class_name Save
 ## Your progress and your options, kept on the device (user://). In a browser that is the browser's own storage.
 const PATH := "user://wielders.json"
-const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": [], "wind": []}, "stone": false, "won": false, "camp": 0, "fires": [0], "seen": ["gloam"], "beasts": [], "boons": [], "allies": [], "tree": 0, "kills": 0, "time": 0.0}
+const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": [], "wind": []}, "stone": false, "won": false, "camp": 0, "fires": [0], "seen": ["gloam"], "beasts": [], "boons": [], "allies": [], "tree": 0, "kills": 0, "time": 0.0,
+	"carry": {"fire": 0, "water": 0, "grass": 0, "wind": 0}, "bank": {"fire": 0, "water": 0, "grass": 0, "wind": 0}, "heat": 0.0, "lost": {}, "tempers": [], "hunt": {}, "turn": 1, "hunted": 0, "finds": {"fire": [], "water": [], "grass": [], "wind": []}}
 const TREE := 3          ## goes up when the skill tree changes shape
 static var regrown := false
 const OPTIONS := {"music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true, "smooth": true, "lens": true}
@@ -15,7 +16,8 @@ static func load_all() -> void:
 		if d is not Dictionary: continue
 		for k in FRESH: if d.get("run", {}).has(k): run[k] = d.run[k]
 		for k in OPTIONS: if d.get("options", {}).has(k): options[k] = d.options[k]
-		run.level = int(run.level); run.xp = int(run.xp); run.camp = int(run.camp); run.fires = run.fires.map(func(q): return int(q))
+		run.level = int(run.level); run.xp = int(run.xp); run.camp = int(run.camp); run.turn = int(run.turn); run.finds = Spoils.whole(run.finds); for q in ["carry", "bank"]: for e in Elements.ALL: run[q][e] = int(run[q].get(e, 0))
+		run.fires = run.fires.map(func(q): return int(q))
 		if run.stone and run.allies.is_empty() and not d.run.has("allies"): run.allies = Kit.ORDER.slice(0, 3).filter(func(q): return q != run.hero) # earned under the old rules
 		if int(run.tree) < TREE: # the trees have grown since this was saved: every point back, to spend again
 			for e in run.learned: run.learned[e] = []

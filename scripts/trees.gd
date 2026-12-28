@@ -44,4 +44,4 @@ static func sum(learned: Array, level := 1) -> Dictionary:
 	for g in GROWS: if level >= g.lv: for k in g.k: m[k] += g.k[k]
 	return m
 ## Experience from this level to the next.
-static func need(level: int) -> int: return 50 + level * 46 + level * level * 11
+static func need(level: int) -> int: return int((50 + level * 46 + level * level * 11) * 2.5)

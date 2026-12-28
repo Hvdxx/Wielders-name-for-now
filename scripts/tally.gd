@@ -47,7 +47,7 @@ func _draw() -> void:
 		var pop := 1.0 + 0.45 * maxf(0, 1 - q.t * 9); var a := minf(1, (q.secs - q.t) * 5); var at: Vector2 = q.p - Vector2(0, q.up); var c: Color = q.c
 		at.x = clampf(at.x, -position.x + 24, -position.x + 616); at.y = maxf(at.y, -position.y + 40)
 		var word: String = q.words if q.words != "" else str(int(ceil(q.n))); var tall := 26.0 if q.words == "" and KINDS[q.kind].has("big") else 15.0; var w_: float = Fx.cut(q.size).get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, Fx.fit(q.size)).x + 4 if q.words != "" else (KINDS[q.kind].get("before", "").length() + word.length() + KINDS[q.kind].get("after", "").length()) * (15.0 if tall > 20 else 8.0) + 8
-		var rr := Rect2(at.x - w_ / 2, at.y - tall * 0.5 - (4 if q.words != "" else 0), w_, tall); var tries := 0 # it never lies over another, nor over anything written on the screen
+		at.x = clampf(at.x, -position.x + w_ / 2 + 2, -position.x + 638 - w_ / 2); var rr := Rect2(at.x - w_ / 2, at.y - tall * 0.5 - (4 if q.words != "" else 0), w_, tall); var tries := 0 # it never lies over another, nor over anything written on the screen
 		while tries < 60 and (put_.any(func(o): return o.intersects(rr)) or game.hud.taken.any(func(o): return o.intersects(Rect2(rr.position + position, rr.size)))): rr.position.y -= 3; at.y -= 3; tries += 1
 		if tries >= 60 or rr.position.y + position.y < 2: continue
 		put_.append(rr); if game.opts.has("overlap"): game.hud.seen.append([Rect2(rr.position + position, rr.size), word])

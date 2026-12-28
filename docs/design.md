@@ -32,8 +32,8 @@ Skills leave ground burning, wet or rooted, and the ground reacts too. All numbe
 **The world** (`scripts/world.gd`). One long land, walkable both ways from the first campfire.
 West: Gloamwood (level 1), then the Drowned Hollow (4) and the shrine. East: Gloamwood, the Cinder
 Waste (7), the Heartspire (12) and the Warden. Foes get stronger the further you go. Enter a land
-too early and it warns you, then drains your health. Campfires heal and are where you wake if you
-fall; nothing earned is lost. Pools, brambles and embers mark foes, so a lone hero can still make
+too early and it warns you, then drains your health. Campfires are where you rest, and where you wake if
+you fall; levels, skills and everything banked are never lost (see *The loop*). Pools, brambles and embers mark foes, so a lone hero can still make
 reactions.
 
 **One, then four.** (The other three have to be beaten: see *Rivals*.) You choose a hero and walk alone. At level 5 the shrine offers its trial: a
@@ -174,3 +174,25 @@ Kestrel fights with two fans and is won over in the High Aerie. Wind takes no si
 - Few loose sparks, and it reaches exactly as far as it hits, so both fighters can be seen.
 - Creatures are for the end of a string. They come apart too (`Call.APART`).
 - What you throw is a bare dart; what is thrown at you keeps a dark line and a red ring.
+
+## The loop
+
+**Leave the fire > hunt > push on, or turn back > bank it at a fire > temper a move > pick the next hunt.** The question all of it asks: do I rest now, or go one more fight? Rules and numbers: `scripts/spoils.gd`.
+
+**Everyone looks for their own.** You see only the treasure of whoever you are playing.
+
+| Hero | Lying about | In | Great find (6 each, once only) |
+|---|---|---|---|
+| Fire | Embers | burnt stumps | Undying Ember |
+| Water | Frozen Tears | ice | Frozen Heart |
+| Grass | Heartseeds | brambles | First Seed |
+| Wind | Forbidden Feathers | the air | Forbidden Wind |
+
+- **Carried, it helps at once**: +1% strength each, up to 30%. Resting banks it, and the strength goes.
+- **Heat**: each kill without a rest adds to a multiplier, up to x3, on all you find. From x2 worse things come, edged in gold, worth three.
+- **Falling** drops what you carried where you fell, under a beam of light. Fall again before you reach it and it is gone.
+- **Hunts**: three at every fire, one of each sort (a name, a nest, a search). The pay is carried, not banked: you still have to get it home.
+- **Tempers**: five for each hero. They change what a move does, never only a number. The first costs 20, and each one after it 30 more.
+- **Great finds**: they hum when you are near, take three blows from the hero they belong to, and give +10 health and +2% strength for good. The world goes dark and waits while it is held up. Seen by the others too, but grey, so that you know to come back.
+
+**Next: the Turning.** Beating the Warden should make the world harder, lean it to one element, and bring someone new.

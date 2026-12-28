@@ -70,6 +70,21 @@ func _more() -> void:
 			var full := im.get_region(Rect2i(240, r * 176, 240, 176)).get_used_rect(); var first := im.get_region(Rect2i(0, r * 176, 240, 176)).get_used_rect(); ok(first.get_area() > full.get_area() * 0.85, "a blow is there whole at once: %s %s" % [e, Fx.STROKES[r]])
 	for k in Fx.AS_STROKE.values(): ok(k in Fx.STROKES, "a stroke that exists: " + k)
 	for e in Elements.COLORS: var ch: Texture2D = load("res://assets/sprites/change_%s.png" % e); ok(ch != null and ch.get_size() == Vector2(4080, 200), "a change is painted for " + e)
+	# the loop
+	ok(is_equal_approx(Spoils.boost(10), 0.1) and Spoils.boost(500) == Spoils.MOST and Spoils.boost(0) == 0, "what you carry makes you stronger, up to a point")
+	ok(Spoils.times(0) == 1.0 and Spoils.times(99) == 3.0 and Spoils.worth("imp", 0.0) == 1 and Spoils.worth("brute", 2.0) == 12 and Spoils.worth("imp", 1.0, true) == 6, "there is more of it the longer you stay out")
+	for f_ in Spoils.DROPS: ok(Kit.FOES.has(f_), "a foe that exists: " + f_)
+	for e in Elements.BASE + ["wind"]:
+		var mine := Spoils.TEMPERS.keys().filter(func(t): return Spoils.TEMPERS[t].elem == e); ok(mine.size() == 5 and Spoils.KINDS.has(e), "five tempers and a treasure for " + e)
+		var o1 := Spoils.offers(e, [], 4); ok(o1.size() == 3 and o1 == Spoils.offers(e, [], 4) and o1.all(func(t): return Spoils.TEMPERS[t].elem == e), "three to choose from, and they stay put: " + e)
+		ok(Spoils.offers(e, mine.slice(0, 4), 9).size() == 1 and Spoils.offers(e, mine, 9).is_empty() and Spoils.price(e, mine.slice(0, 2)) == 80 and Spoils.price(e, []) == 20, "each costs more than the last, until there are none: " + e)
+	ok(Spoils.has("patch", "fire", ["heel"]) and not Spoils.has("patch", "water", ["heel"]), "a temper works only for its own element")
+	var w_ := World.new(); w_.build() if w_.has_method("build") else null
+	var B_ := Spoils.beds(w_); for e in B_: ok(B_[e].size() == Spoils.HEARTS and B_[e].all(func(q): return not w_._flat(q.x) and q.x > World.X0), "six great finds, on good ground: " + e)
+	ok(Spoils.life("fire", {"fire": [0, 3]}) == 20.0 and Spoils.whole({"fire": [1.0]}) == {"fire": [1], "water": [], "grass": [], "wind": []}, "what they give adds up, and old saves have none")
+	for turn in 60:
+		var lv_: int = 1 + turn % 14; var H_ := Spoils.hunts(w_, ["gloam", "hollow", "cinder", "spire", "sky"], lv_, "fire", turn)
+		ok(H_.size() == 3 and H_.map(func(q): return q.kind) == ["marked", "nest", "seek"] and H_.all(func(q): return w_.region(q.at).lv <= lv_ and q.pay > 0 and q.n > 0 and Spoils.spot(w_, q.at)), "three hunts, none that would kill you to reach (turn %d)" % turn)
 	for h in Kit.ORDER: # what they become is no larger than they are
 		var tall_ := func(w: String) -> int: var q: Array = info[w].lit[int(info[w].moves.idle[0])]; return -int(q[5])
 		ok(tall_.call(h + "_x") < tall_.call(h) * 1.75, "%s stays their own size: %d, %d" % [h, tall_.call(h), tall_.call(h + "_x")])

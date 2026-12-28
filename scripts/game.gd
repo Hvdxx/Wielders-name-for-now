@@ -90,10 +90,12 @@ func _ready() -> void:
 	foam.z_index = 4
 	grove.game = self; stage.add_child(grove); grove.z_index = 1; var gm := CanvasItemMaterial.new(); gm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; grove.material = gm; stage.add_child(lit); stage.add_child(glow); lit.z_index = 5; glow.z_index = 6; add_child(front); front.z_index = 20
 	panel.game = self; stage.add_child(panel); panel.z_index = 1; panel.visible = false
+	spoils = Spoils.new(); spoils.game = self; var um := CanvasItemMaterial.new(); um.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; spoils.material = um; stage.add_child(spoils); spoils.z_index = 1; spoils.lay(Save.run.turn)
 	halo.game = self; stage.add_child(halo); halo.z_index = 7; lens.game = self; add_child(lens)
 	var c := CanvasLayer.new(); c.layer = 2; add_child(c); tally = Tally.new(); tally.game = self; c.add_child(tally); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
 	_hero("ashka"); to_title()
 	if opts.has("hero"): start(opts.hero, int(opts.get("level", "1")))
+	if opts.has("rich"): Save.run.bank[hero.kit.elem] = int(opts.rich); Save.run.carry[hero.kit.elem] = 17; Save.run.heat = 0.9; Save.run.tempers = ["heel", "tow", "sap", "slip"]; Save.run.finds[hero.kit.elem] = [0, 3]; Save.run.hunt = Spoils.hunts(world, World.LANDS, Save.run.level, hero.kit.elem, 3)[1]; Save.run.turn = 3
 	if opts.has("screen"): mode = opts.screen; hud.enter(mode)
 
 func _light(l: PointLight2D, c: Color, size: float, e: float) -> void: l.texture = soft; l.texture_scale = size; l.energy = e; l.color = c; l.blend_mode = Light2D.BLEND_MODE_ADD; stage.add_child(l)
@@ -142,7 +144,7 @@ func start(who := "", level := 1) -> void:
 	if opts.has("learned"): for e in Elements.ALL: Save.run.learned[e] = Trees.SHAPE.keys()
 	if opts.has("boons"): Save.run.boons = Puzzle.BOONS.keys()
 	if opts.has("all"): Save.run.seen = World.LANDS.duplicate(); Save.run.fires = World.CAMPS.duplicate(); Save.run.beasts = ["antler"]
-	_clear(); _hero(Save.run.hero)
+	_clear(); _hero(Save.run.hero); spoils.lay(Save.run.turn)
 	_braid()
 	refresh(); _heal_all()
 	var x := float(opts.get("at", str(Save.run.camp + 30))); hero.position = Vector2(x, world.ground(x)); _open(); hero.visible = true; mode = "load"; load_t = 0; hud.enter("load"); _camera(0, true)
@@ -158,7 +160,7 @@ func refresh() -> void:
 	Trees.extra = Save.run.beasts.size(); mods = Trees.sum(Save.run.learned[hero.kit.elem], Save.run.level); var gift := 0.0
 	for b in Save.run.beasts: for k in Kit.BEASTS[b].k: if k == "hp": gift += Kit.BEASTS[b].k[k]
 	else: mods[k] += Kit.BEASTS[b].k[k]
-	for m in hero.team: var k: Dictionary = Kit.HEROES[m.id]; var top: float = k.hp + (Save.run.level - 1) * 9 + Trees.sum(Save.run.learned[k.elem]).hp + gift; m.hp += maxf(0, top - m.max); m.max = top; m.hp = minf(m.hp, m.max)
+	for m in hero.team: var k: Dictionary = Kit.HEROES[m.id]; var top: float = k.hp + (Save.run.level - 1) * 9 + Trees.sum(Save.run.learned[k.elem]).hp + gift + Spoils.life(k.elem, Save.run.finds); m.hp += maxf(0, top - m.max); m.max = top; m.hp = minf(m.hp, m.max)
 func _heal_all() -> void:
 	for m in hero.team: m.hp = m.max; m.down = false
 var dusk := 0.0        ## how much longer it stays dark
@@ -167,7 +169,7 @@ var pull := []         ## [where to, how long, how hard]: water drawing you in
 var gap := []          ## [x, secs]: the one safe place
 var hush := 0.0        ## Still Water: how much longer the world waits
 var warm := 0.0        ## Afterglow: how much longer it lasts
-func might() -> float: return (1.0 + (Save.run.level - 1) * 0.085) * (1.25 if warm > 0 else 1.0)
+func might() -> float: return (1.0 + Spoils.boost(Save.run.carry[hero.kit.elem])) * (1.0 + Spoils.MIGHT * Save.run.finds[hero.kit.elem].size()) * (1.0 + (Save.run.level - 1) * 0.085) * (1.25 if warm > 0 else 1.0)
 
 func gain(xp: int) -> void:
 	if Save.run.level >= Trees.TOP: return
@@ -259,7 +261,7 @@ func _process(real: float) -> void:
 	if opts.has("shots") and clock >= float(opts.get("from", "0")) and fmod(clock, float(opts.get("every", "1"))) < real: _shot()
 	if mode == "load": load_t += real; hero.spr.tick(real); _camera(real); if (load_t > hud.LOADING or opts.has("shots") and load_t > 0.2) and (veil >= 0.99 or opts.has("shots")): _arrive()
 	if mode == "dead" and clock > hud.end_at + 1.0: hud.menu_input(input)
-	if mode != "play" and mode not in ["dead", "won"]: hud.menu_input(input); if mode not in ["paused", "tree", "map"]: hero.spr.tick(real); lit.tick(real); grove.tick(real); glow.tick(real); _camera(real); _drift(real); _lights(real)
+	if mode != "play" and mode not in ["dead", "won"]: hud.menu_input(input); if mode not in ["paused", "tree", "map", "fire"]: hero.spr.tick(real); lit.tick(real); grove.tick(real); glow.tick(real); _camera(real); _drift(real); _lights(real)
 	if mode not in ["play", "dead", "won"]: _done(); return
 	if mode == "play":
 		if input.get("pause", false): mode = "paused"; hud.enter("paused"); _done(); return
@@ -281,6 +283,7 @@ func _process(real: float) -> void:
 	hero.tick(dt if hush <= 0 else minf(real, dt * 4)); warm = maxf(0, warm - dt); if warm > 0 and randf() < dt * 26: glow.jet(hero.mid + Vector2(randf_range(-9, 9), 10), Vector2(0, -1), "fire", 1, 60, 0.4, -30)
 	for f in foes.duplicate(): f.tick(dt); if f.state == "dead" and f.dead_t > 1.1: foes.erase(f); f.queue_free()
 	for q in calls.duplicate(): q.tick(dt); if q.done: calls.erase(q); q.queue_free()
+	_brush(); if hall == null: spoils.tick(dt)
 	_pools(dt); _shots(dt); _patches(dt); _rollers(dt); lit.tick(dt); grove.tick(dt); glow.tick(dt); _camera(real); _lights(real); _drift(real)
 	_altars(dt); _winds(dt); tally.tick(real if hush > 0 else dt)
 	if mode == "play":
@@ -372,12 +375,11 @@ func _roam(dt: float) -> void:
 	if c != 99999 and trial < 0 and boss == null:
 		if c not in Save.run.fires: Save.run.fires.append(c); Save.write(); hud.note("This fire is on your map now")
 		if Save.run.camp != c: Save.run.camp = c; Save.write(); hud.note("You will wake at this fire"); sfx.hit("ready", -4)
-		for m in hero.team: m.down = false; m.hp = minf(m.max, m.hp + m.max * dt * 0.3)
 	var door = world.altars.filter(func(a): return not a.braid and absf(a.x - x) < 40)
 	hud.near = "camp" if c != 99999 else "hall" if door.size() and boss == null and trial < 0 else "shrine" if absf(x - World.SHRINE) < 60 and trial < 0 and not Save.run.stone else "gate" if minf(absf(x - World.GATE), absf(x - World.PERCH)) < 34 and boss == null else ""
 	if hud.near == "gate" and input.get("use", false): go_to(World.PERCH if x < World.X1 else World.GATE); return
 	if hud.near == "hall" and input.get("use", false): enter_hall(int(door[0].x)); return
-	if hud.near == "camp" and input.get("use", false): mode = "tree"; hud.enter("tree"); return
+	if hud.near == "camp" and input.get("use", false): rest(c); return
 	if hud.near == "shrine" and input.get("use", false):
 		if lv >= 5: _trial()
 		else: hud.note("The stone is silent. Come back at level 5"); sfx.hit("select", 0, 0.6)
@@ -386,6 +388,7 @@ func _roam(dt: float) -> void:
 		if boss.kind == "warden": _won()
 		else: _tamed()
 		return
+	_hunting(x)
 	if boss == null and _lair(x, lv): return
 	if boss == null and trial < 0 and _waiting(x): return
 	if boss == null and x > World.THRONE - 260 and x < World.X1 and not Save.run.won and lv >= 12:
@@ -402,6 +405,56 @@ func _roam(dt: float) -> void:
 	if at < left + 60 or at > right - 60 or at > World.THRONE - 500 and at < World.X1 or World.LAIRS.keys().any(func(k): return absf(World.LAIRS[k][0] - at) < 300 and k not in Save.run.beasts) or world.near_camp(at, 260) != 99999 or absf(at - World.SHRINE) < 460: return
 	var e: String = world.region(at).elem; if e == "" or randf() < 0.3: e = Elements.BASE.pick_random()
 	var foes_here := foes.filter(func(f): return f.kind == "brute" and f.state != "dead").size(); var r := randf(); spawn("brute" if r < 0.07 + level * 0.012 and foes_here < 2 and level > 1 else _who(level) if at < World.X1 else ["moth", "moth", "drifter", "drifter", "spitter", "imp", "shell"].pick_random(), e, at, maxi(1, world.foe_level(at) + randi_range(-1, 1)))
+	if Save.run.heat >= Spoils.BOLD and randf() < 0.12 + 0.1 * Save.run.heat and not foes.any(func(f): return f.bold and f.state != "dead"): foes[-1].embolden(); sfx.hit("warn", -2, 0.7)
+
+# ------------------------------------------------------------------ the loop (rules in Spoils)
+## Sit down. What you carried is safe, and out of your hands; everyone is well again; and the world has moved on a little.
+func rest(c: int) -> void:
+	var got := Spoils.all(Save.run.carry); for e in Save.run.carry: Save.run.bank[e] += Save.run.carry[e]; Save.run.carry[e] = 0
+	if got > 0 or Save.run.heat > 0.3: Save.run.turn += 1; spoils.lay(Save.run.turn)
+	Save.run.heat = 0.0; Save.run.camp = c; hero.team.map(func(m): m.down = false); _heal_all(); refresh(); for f in foes: f.queue_free()
+	foes = []; quarry = null; shots = []; hero.vel = Vector2.ZERO; hero.state = "free"; spawn_t = 2.0; Save.write(); sfx.hit("ready", 0, 0.8); if got > 0: sfx.hit("win", -4, 1.1)
+	glow.burst(Vector2(c, world.ground(c) - 20), hero.kit.elem, 40, 200, 90, 4, 0.9); blaze(Vector2(c, world.ground(c) - 20), hero.kit.elem, 1.6); hud.rested = got; mode = "fire"; hud.enter("fire")
+func gather_spoil(e: String, n: int) -> void:
+	if not tips.has("spoil") and Spoils.all(Save.run.bank) == 0: tip("spoil"); hud.note("Carrying %s makes you stronger. Rest at a fire to keep them" % Spoils.called(e, 2))
+	Save.run.carry[e] += n; hud.gained = 1.0; sfx.hit("pick", -9, 1.2 + 0.02 * (Save.run.carry[e] % 12)); glow.burst(hero.mid, e, 4, 70, 20, 3, 0.35)
+	var H: Dictionary = Save.run.hunt; if H.size() and H.kind == "seek" and H.pays == e: H.have += n; if H.have >= H.n: _hunted()
+## One of the great ones, broken open. The world waits while it is held up.
+func found(e: String) -> void:
+	glow.shapes = []; grove.shapes = []; tally.list = []; for c in calls: if not c.stays(): c.t = maxf(c.t, Call.LIFE[c.kind] - 0.1)
+	refresh(); var me: Dictionary = hero.team[hero.now]; me.hp = me.max; Save.write(); sfx.hit("treasure", 5); sfx.hit("crystal", 0, 0.7); stop(0.16); shake(12); flash(0.5, Elements.color(e, 3)); lens.shock(4); lens.wave(hero.mid, 300, 9, 0.8); blaze(hero.mid, e, 2.4); hush = 1.5; dusk = 2.0; hero.safe = maxf(hero.safe, 2.6); hero.vel = Vector2.ZERO
+	later(0.02, func(): if hero.state != "change": hero._do({"move": "victory", "len": 1.3, "at": 2.0}, "attack"))
+	hud.prize = {"b": {"gift": Spoils.GREAT[e], "name": "", "gives": "+%d health and +%d%% strength, for good" % [int(Spoils.LIFE), int(round(Spoils.MIGHT * 100))], "elem": e, "more": "%d of %d found" % [Save.run.finds[e].size(), Spoils.HEARTS]}, "t": 0.0}
+func tempered(does: String) -> bool: return Spoils.has(does, hero.kit.elem, Save.run.tempers)
+func buy(id: String) -> bool:
+	var e: String = Spoils.TEMPERS[id].elem; var cost := Spoils.price(e, Save.run.tempers); if id in Save.run.tempers or Save.run.bank[e] < cost: sfx.hit("select", 0, 0.6); return false
+	Save.run.bank[e] -= cost; Save.run.tempers.append(id); sfx.hit("transform", -4, 1.3); Save.write(); return true
+
+var quarry: Foe = null
+var brood := 0
+## Something you have gone out for: it is there when you get there.
+func _hunting(x: float) -> void:
+	var H: Dictionary = Save.run.hunt; if H.is_empty() or H.kind == "seek" or boss != null or absf(H.at - x) > 420: return
+	if quarry != null and (not is_instance_valid(quarry) or quarry not in foes): quarry = null
+	if H.kind == "marked" and quarry == null: quarry = spawn(H.who, H.elem, H.at, int(H.lv) + 1); quarry.embolden(5.0 if H.who != "brute" else 2.6); quarry.name_ = H.name; sfx.hit("roar", -4, 1.3); hud.banner(H.name, "It has been expecting someone", H.elem)
+	if H.kind == "nest":
+		var live := foes.filter(func(f): return f.state != "dead" and f.name_ == "nest").size()
+		while live < 3 and H.have + live < H.n: var f := spawn(_who(int(H.lv)), H.elem, H.at + randf_range(-120, 120), int(H.lv)); f.name_ = "nest"; live += 1
+func _hunted() -> void:
+	var H: Dictionary = Save.run.hunt; Save.run.hunt = {}; Save.run.hunted += 1; quarry = null; spoils.scatter(hero.mid + Vector2(0, -30), H.pays, int(H.pay)); gain(Spoils.xp(Save.run.level)); Save.write(); sfx.hit("win", 1); hud.prize = {"b": {"gift": "HUNT DONE", "name": "", "gives": "%d %s" % [H.pay, Spoils.called(H.pays, H.pay)], "elem": H.pays, "more": "Bring them to a fire, or see how far you can go"}, "t": 0.0}
+## The parts of a heavy blow that somebody paid for.
+var again_ := false
+func _tempers(box: Rect2, dmg: float, e: String, push: float) -> void:
+	var mark: String = Elements.MARK[e] if Elements.MARK[e] != "" else Elements.MARK[hero.kit.elem]; var f: float = hero.spr.face
+	if tempered("patch"): patch(Vector2(struck[0].position.x, floor_at(struck[0].position.x, struck[0].position.y - 6)), mark, 34)
+	if tempered("pull"): lens.wave(hero.mid, 150, -5, 0.4); for q in foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("heavy") and absf(q.position.x - hero.position.x) < 170: q.vel.x = signf(hero.position.x + f * 30 - q.position.x) * minf(420, absf(hero.position.x + f * 30 - q.position.x) * 5)
+	if tempered("lift"): launch(320)
+	if tempered("echo") and not again_: later(0.2, func(): again_ = true; glow.stroke("over", hero.mid + Vector2(0, 2), hero.spr.face, e, clampf(box.size.x / 130.0, 0.6, 1.1), 0.28); strike(box, dmg * 0.4, e, push * 0.5, true, hero.position.x); again_ = false)
+var brushed := []
+func _brush() -> void: # a dash with something in it
+	if hero.state != "dash": brushed = []; return
+	if not tempered("dash"): return
+	for q in foes.duplicate(): if q not in brushed and not q.nap and q.state not in ["dead", "in"] and absf(q.position.x - hero.position.x) < 26 and absf(q.mid.y - hero.mid.y) < 60: brushed.append(q); hurt(q, 9 * might(), hero.elem, 20, false, hero.position.x - hero.spr.face * 10); glow.burst(q.mid, hero.elem, 12, 160, 30, 3, 0.4)
 
 # ------------------------------------------------------------------ the great ones, and getting about
 var poked := false     ## someone hit it
@@ -438,6 +491,7 @@ func _tamed() -> void:
 	var k: String = boss.kind; var B: Dictionary = Kit.BEASTS[k]; boss = null; Save.run.beasts.append(k); _open(); refresh(); _heal_all(); hero.team.map(func(m): m.down = false); Save.write(); sfx.music("field"); sfx.hit("win", 2); shake(14); flash(0.4, Elements.color(B.elem, 2)); hud.prize = {"b": B, "t": 0.0}
 
 ## Through the door of a shrine, and out again.
+var spoils: Spoils
 var hall: Hall = null
 func has(b: String) -> bool: return b in Save.run.boons and Puzzle.works(b, hero.kit.elem)
 ## Someone else takes over: whatever the last one had around them goes too. No element keeps another's gifts.
@@ -495,6 +549,8 @@ func lose() -> void:
 		fall.again = "duel" if boss is Rival else "lair" if boss is Beast else "throne"; fall.who = boss.kind
 	elif danger > 3.0: fall.by = "THE AIR HERE"; fall.say = "TOO SOON"; fall.do = "come back at level %d" % world.region(hero.position.x).lv
 	elif near_.size(): fall.by = {"imp": "AN IMP", "spitter": "A SPITTER", "brute": "A BRUTE", "moth": "A MOTH", "drifter": "A DRIFTER", "toad": "A TOAD", "shell": "A TORTOISE"}.get(near_[0].kind, "THE ROAD"); fall.elem = near_[0].elem
+	fall.dropped = {}; if Spoils.all(Save.run.carry) > 0: fall.dropped = Save.run.carry.duplicate(); Save.run.lost = {"x": clampf(hero.position.x if hall == null else hall.back_to, World.X0 + 40, World.SKY1 - 40), "purse": Save.run.carry.duplicate()}; for e in Save.run.carry: Save.run.carry[e] = 0
+	Save.run.heat = 0.0; quarry = null; Save.write()
 	mode = "dead"; hud.enter("dead"); hud.end_at = clock; slow = 0.3; sfx.hit("lose"); stats.falls += 1
 ## You wake where you last rested, or wherever you are told to. Nothing you earned is lost.
 func _wake(at := INF) -> void:
@@ -521,11 +577,13 @@ func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x:
 		struck.append(f); glow.impact(f.mid, e, signf(f.position.x - from_x), heavy); hurt(f, dmg, e, push, heavy, from_x)
 		if extra == "hold" and f.state != "dead": f.hold(1.8)
 	for k in sleepers: if boss == null and absf(sleepers[k].position.x - hero.position.x) < 170 and box.grow(30).has_point(sleepers[k].position + Vector2(0, -30)): poked = true
+	if hall == null: spoils.struck(box, e)
 	_strike_altars(box, e); if hall: hall.strike()
 	if n:
 		if has("gleaning") and (run_n + n) / 12 > run_n / 12: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.06); glow.burst(hero.mid, "grass", 12, 90, 50, 3, 0.7); tally.count(hero, hero.mid + Vector2(0, -34), me.max * 0.06, "heal")
 		run_n += n; run_t = 2.2; if hero.aloft: hero.fuel = minf(1, hero.fuel + 0.07)
 		kick += Vector2(signf(hero.position.x - from_x) if absf(hero.position.x - from_x) > 1 else hero.spr.face, 0) * (5.0 if heavy else 1.6)
+		if heavy and struck.size(): _tempers(box, dmg, e, push)
 		stop(0.075 if heavy else 0.04); shake(6 if heavy else 2.5); sfx.hit("punch" if heavy else "foehit", 0 if heavy else -3)
 	for p in patches.duplicate(): if box.has_point(p.p + Vector2(0, -4)): _touch(p, e)
 	for p in world.wild: if p.t > 0 and box.has_point(p.p + Vector2(0, -4)): _touch(p, e)
@@ -605,7 +663,7 @@ func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float
 	if f.broken: d *= 1.5 if m <= 1 else 1.3
 	tally.count(f, _over(f), d, Tally.kind_of(m, crit))
 	glow.burst(f.mid, e, 9 if not heavy else 18, 150 if not heavy else 230, 20, 3, 0.4)
-	if not chained: _fill(d / might() * 0.17)
+	if not chained: _fill(d / might() * 0.17 * (1.5 if tempered("quick") else 1.0))
 	if r != "": f.mark = ""; f.calm = 1.1
 	elif f.mark == "" or f.mark == Elements.MARK[e]: if Elements.MARK[e] != "": f.mark = Elements.MARK[e]; f.mark_t = Elements.MARK_TIME[f.mark]
 	f.take(d, push, heavy, from_x); if r != "": react(r, f.mid, dmg * (Elements.DEEPER if e in Elements.EVOLVED.values() else 1.0), f, 1.25 if e in Elements.EVOLVED.values() else 1.0)
@@ -642,6 +700,10 @@ func slain(f: Foe) -> void:
 	if opts.has("log") and f.cfg.has("boss"): print("FELL ", f.kind, " by ", hero.id, " level ", Save.run.level, " in ", int(clock - f.born), "s")
 	if has("afterglow"): warm = 5.0
 	Save.run.kills += 1; stop(0.08); shake(5); _fill(4); var xp := int(f.cfg.xp * (1 + (f.level - 1) * 0.3)); gain(xp); tally.count("xp", hero.mid + Vector2(0, -66), xp, "xp")
+	Save.run.heat = minf(Spoils.HEAT_TOP, Save.run.heat + Spoils.HEAT_KILL); var spoil: int = Spoils.worth(f.kind, Save.run.heat, f.bold); if spoil > 0 and hall == null and trial < 0: spoils.scatter(f.mid, hero.kit.elem, spoil)
+	if tempered("leech"): var me_: Dictionary = hero.team[hero.now]; me_.hp = minf(me_.max, me_.hp + me_.max * 0.04); glow.burst(hero.mid, hero.kit.elem, 6, 60, 30, 3, 0.5)
+	if tempered("burst"): var at := f.mid; later(0.1, func(): sfx.hit("wildfire" if hero.kin == "fire" else "gust", -4, 1.3); glow.stroke("turn", at + Vector2(0, 8), 1, hero.elem, 0.72, 0.28); glow.burst(at, hero.elem, 20, 260, 30, 4, 0.5); for q in foes.duplicate(): if q != f and not q.nap and q.state not in ["dead", "in"] and q.mid.distance_to(at) < 84: hurt(q, 13 * might(), hero.elem, 120, false, at.x, true))
+	var H: Dictionary = Save.run.hunt; if H.size() and (H.kind == "marked" and f == quarry or H.kind == "nest" and f.name_ == "nest"): H.have += 1; if H.have >= H.n: _hunted()
 	if mods.feed > 0: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + mods.feed)
 func may_attack(f: Foe) -> bool: return mode == "play" and foes.filter(func(q): return q != f and q.state in ["wind", "strike"]).size() < (2 if f.level < 7 else 3)
 
@@ -823,6 +885,9 @@ func _bot(dt: float) -> void:
 	if opts.has("cast"): _recital(); return
 	if opts.has("weak") and hud.near == "beast": input.use = true
 	if opts.has("titan"): hero.surge = 100.0; if mode == "play" and hero.form <= 0 and hero.state == "free" and hero.ground: input.form = true
+	if opts.has("find"): # straight to one of the great ones, for looking at
+		var b: Vector2 = spoils.hearts[hero.kit.elem][int(opts.find)]; if mode == "play" and tour_t == 0: tour_t = 1; hero.position = Vector2(b.x - 34, world.ground(b.x - 34)); hero.spr.face = 1; _open()
+		input.attack = mode == "play" and clock > 3.0 and fmod(clock, 0.3) < 0.03; input.jump = hero.kit.elem == "wind" and hero.ground; input.hold_jump = true; return
 	if opts.has("string"): # only the plain blows, for looking at
 		input.hold_jump = false; input.hold_dash = false; input.attack = mode == "play" and fmod(clock, 0.12) < 0.04
 		if opts.has("hop"): input.hold_jump = true; input.jump = mode == "play" and hero.ground; input.attack = input.attack and not hero.ground # and the same off the ground
@@ -830,14 +895,21 @@ func _bot(dt: float) -> void:
 		return
 	if opts.has("air"): _flight(); return
 	if mode == "paused" and hud.page == "gift": input.ok = hud.gift.t > 0.5; return
+	if mode == "fire" and bot_t <= 0:
+		bot_t = 0.3; var be: String = hero.kit.elem; var of: Array = Spoils.offers(be, Save.run.tempers, Save.run.turn)
+		if of.size() and Save.run.bank[be] >= Spoils.price(be, Save.run.tempers): buy(of[0])
+		elif Save.run.hunt.is_empty(): Save.run.hunt = Spoils.hunts(world, Save.run.seen, Save.run.level, be, Save.run.turn)[Save.run.turn % 3]
+		else: mode = "play"; hud.enter("play")
+		return
 	if mode != "play" or hero.state in ["down", "change"]: return
 	var lv: int = Save.run.level; var e: String = hero.kit.elem
 	for id in Trees.SHAPE: if Trees.can(id, Save.run.learned[e], lv): learn(e, id)
-	if Save.run.won or Save.run.time > float(opts.get("limit", "3000")): print("BOT %s won=%s level=%d time=%.0f kills=%d reactions=%d falls=%d hurt=%.0f stone=%s x=%.0f beasts=%s allies=%s" % [Save.run.hero, Save.run.won, lv, Save.run.time, Save.run.kills, stats.reactions, stats.falls, stats.hurt, Save.run.stone, hero.position.x, Save.run.beasts, Save.run.allies]); get_tree().quit(); return
+	if Save.run.won or Save.run.time > float(opts.get("limit", "3000")): print("BOT %s won=%s level=%d time=%.0f kills=%d reactions=%d falls=%d hurt=%.0f stone=%s x=%.0f beasts=%s allies=%s bank=%s tempers=%s hunts=%d finds=%s" % [Save.run.hero, Save.run.won, lv, Save.run.time, Save.run.kills, stats.reactions, stats.falls, stats.hurt, Save.run.stone, hero.position.x, Save.run.beasts, Save.run.allies, Save.run.bank, Save.run.tempers, Save.run.hunted, Save.run.finds]); get_tree().quit(); return
 	if opts.has("log") and fmod(Save.run.time, 60.0) < dt: print("  t=%.0f level=%d x=%.0f falls=%d stone=%s" % [Save.run.time, lv, hero.position.x, stats.falls, Save.run.stone])
 	var live := foes.filter(func(f): return f.state not in ["dead", "in"] and absf(f.position.x - hero.position.x) < 330)
 	if live.is_empty():
 		var me: Dictionary = hero.team[hero.now]; var goal := 1500.0 if fmod(Save.run.time, 100.0) < 50 else 300.0
+		if Save.run.lost.size() and absf(Save.run.lost.x - hero.position.x) < 1500 and me.hp > me.max * 0.5: goal = Save.run.lost.x
 		var lairs_ := ["antler", "lure", "kiln"].filter(func(q): return q not in Save.run.beasts and lv >= World.LAIRS[q][1] + 2)
 		var due_ := Kit.RIVALS.keys().filter(func(q): return q != Save.run.hero and q not in Save.run.allies and lv >= Kit.RIVALS[q].lv + 1)
 		if due_.size() and Save.run.stone:
@@ -852,7 +924,10 @@ func _bot(dt: float) -> void:
 		elif lv >= 13: goal = World.THRONE
 		elif lv >= 7: goal = 4600.0 if fmod(Save.run.time, 120.0) < 60 else 2500.0
 		elif lv >= 4: goal = -3600.0 if fmod(Save.run.time, 120.0) < 60 else -1700.0
-		if world.near_camp(hero.position.x, 30) != 99999 and me.hp < me.max * 0.95: return
+		elif Save.run.hunt.size() and Save.run.hunt.kind != "seek": goal = Save.run.hunt.at; if (goal > World.X1) != (hero.position.x > World.X1): goal = World.GATE if hero.position.x < World.X1 else World.PERCH; input.use = hud.near == "gate"
+		for q in spoils.hearts[e].size(): var hp_: Vector2 = spoils._core(e, q); if q not in Save.run.finds[e] and absf(hp_.x - hero.position.x) < 420 and fmod(Save.run.time, 60.0) < 40: goal = hp_.x - 30; if absf(hp_.x - hero.position.x) < 60: input.x = signf(hp_.x - hero.position.x) if absf(hp_.x - hero.position.x) > 26 or signf(hp_.x - hero.position.x) != hero.spr.face else 0.0; input.attack = randf() < 0.4; input.jump = e == "wind" and randf() < 0.2; input.hold_jump = true; return
+		if me.hp < me.max * 0.45 or Spoils.all(Save.run.carry) > 45: # home to a fire, by whichever is nearest
+			var best := 1e9; for q in World.CAMPS: if (q > World.X1) == (hero.position.x > World.X1) and absf(q - hero.position.x) < best and world.region(q).lv <= lv: best = absf(q - hero.position.x); goal = q; input.use = hud.near == "camp"
 		input.x = signf(goal - hero.position.x) if absf(goal - hero.position.x) > 20 else 0.0; input.use = input.use or absf(hero.position.x - World.SHRINE) < 50 and not Save.run.stone
 		if slide(hero.position, input.x * 12, 7) == hero.position.x and input.x != 0 and hero.ground: input.jump = true
 	else:

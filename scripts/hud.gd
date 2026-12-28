@@ -14,6 +14,9 @@ var end_at := 0.0
 var big := {}
 var cry := {}
 var words := {}
+var rested := 0            ## what was made safe just now
+var gained := 0.0          ## something has just been picked up
+var by_fire := false       ## the tree and the map go back to where they were opened from
 var party_y := 60.0        ## where the portraits end
 var notes := []
 var said := {}             ## the art just used: {s, e, t}
@@ -46,7 +49,8 @@ func _ready() -> void:
 
 func enter(p: String) -> void:
 	page = p; since = game.clock; buttons = []; pick = ""
-	if p in ["play", "load"]: warn = {}; near = ""
+	if p in ["play", "load"]: warn = {}; near = ""; by_fire = false
+	if p == "fire": by_fire = true
 	if p == "load": scene = 1 - scene
 	if p == "map": mark_ = game.world.near_camp(game.hero.position.x, 60); if mark_ == 99999: mark_ = Save.run.camp
 	if p == "tree": tree_elem = game.hero.kit.elem; node_ = "root"
@@ -130,19 +134,28 @@ func press(id: String) -> void:
 				"again": game.again()
 				"rise": game._wake()
 				"leave": game._wake(); game.to_title()
+		"fire":
+			match id:
+				"out", "back": game.mode = "play"; enter("play")
+				"tree", "map": game.mode = id; enter(id)
+				_:
+					var n := int(id.right(1))
+					if id.begins_with("hunt"): var H: Dictionary = _hunts()[n]; Save.run.hunt = {} if Save.run.hunt.get("at", -1.0) == H.at and Save.run.hunt.kind == H.kind else H; Save.write(); game.sfx.hit("ready", -3)
+					elif id.begins_with("temper"): game.buy(Spoils.offers(game.hero.kit.elem, Save.run.tempers, Save.run.turn)[n])
 		"gift": if gift.t > 0.6: game.mode = "play"; enter("play")
 		"map":
-			if id == "back": game.mode = "play"; enter("play")
+			if id == "back": _back()
 			elif id.begins_with("fire"):
 				var x := int(id.substr(4)); mark_ = x
 				if game.boss or game.trial >= 0: game.sfx.hit("select", 0, 0.6)
 				elif near != "camp": note("You can only travel from beside a fire"); game.sfx.hit("select", 0, 0.6)
 				elif x != Save.run.camp: game.go_to(x + 26.0)
 		"tree":
-			if id == "back": game.mode = "play"; enter("play")
+			if id == "back": _back()
 			elif id in Elements.ALL: tree_elem = id
 			elif id == "learn" or Trees.SHAPE.has(id): game.learn(tree_elem, node_)
 
+func _back() -> void: game.mode = "fire" if by_fire else "play"; enter(game.mode)
 func slide_(id: String, d: float) -> void: if id in ["music", "sound", "shake"]: Save.options[id] = snappedf(clampf(Save.options[id] + d * 0.1, 0, 1), 0.1); game.sfx.hit("select")
 
 func _button(id: String, r: Rect2, label := "", size := 14, c := Color("f0e6d2")) -> bool:
@@ -218,6 +231,7 @@ func _draw() -> void:
 		"play": _world_hud()
 	match page:
 		"paused": _paused()
+		"fire": _fire()
 		"tree": _tree()
 		"map": _map()
 		"gift": _gift()
@@ -255,7 +269,7 @@ func _touch_orb(i: int) -> void:
 	orbs[i].lit = game.clock
 
 static var logo: Texture2D = load("res://assets/type/title.png")
-const MENU := {"go": "fire", "new": "grass", "options": "water", "help": "wind", "resume": "fire", "tree": "grass", "map": "water", "leave": "wind", "again": "fire", "rise": "grass"}
+const MENU := {"go": "fire", "new": "grass", "options": "water", "help": "wind", "resume": "fire", "tree": "grass", "map": "water", "leave": "wind", "again": "fire", "rise": "grass", "out": "fire"}
 ## Shade that comes in from the left and lets go before the picture does.
 func shade(w: float, a: float, c := Color(0.02, 0.018, 0.04)) -> void: for i in int(w / 8): var u := 1.0 - i * 8.0 / w; draw_rect(Rect2(i * 8, 0, 8, 360), Color(c, a * u * u * (3 - 2 * u)))
 ## A line of a menu: the element it answers to, large plain letters, and a stripe of colour under the one you are on.
@@ -325,7 +339,8 @@ func _dead() -> void:
 	if F.left >= 0: bar(Rect2(X, y, 220, 6), F.left * k, Elements.color(F.elem, 1)); text(Vector2(X + 228, y + 8), "%d%% left" % int(ceil(F.left * 100)), 12, Color(Color("d8ccb4"), k)); y += 22
 	else: y += 8
 	if F.say != "": var tip_: String = "Next time: " + F.do; var w := maxf(220, Fx.small.get_string_size(tip_, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24); draw_rect(Rect2(X, y, w, 36), Color(0.26, 0.04, 0.05, 0.9 * k)); draw_rect(Rect2(X, y, 3, 36), Color(Tells.RED, k)); text(Vector2(X + 12, y + 14), F.say, 12, Color(Color("ff9a88"), k)); text(Vector2(X + 12, y + 29), tip_, 12, Color(Color("fff0dc"), k)); y += 46
-	else: text(Vector2(X, y + 10), "Nothing you earned is lost.", 12, Color(Color("b8aca0"), k)); y += 24
+	var lost_: Dictionary = F.get("dropped", {}); var e_: String = game.hero.kit.elem; if lost_.size() and lost_.get(e_, 0) == 0: for q in lost_: if lost_[q] > 0: e_ = q
+	text(Vector2(X, y + 8), "Your %d %s lie where you fell" % [Spoils.all(lost_), Spoils.called(e_, 2)] if lost_.size() else "You were carrying nothing. Nothing is lost.", 12, Color(Elements.color(e_, 2) if lost_.size() else Color("b8aca0"), k)); y += 20
 	if t < 1.0: return
 	if F.again != "": item("again", Vector2(X, y), "Face it again", 230); y += 33
 	item("rise", Vector2(X, y), "Rise at the fire", 230); item("leave", Vector2(X, y + 33), "Leave", 230)
@@ -346,8 +361,8 @@ func _help() -> void:
 	panel(Rect2(24, 20, 592, 322)); runes(Vector2(320, 54), "HOW TO PLAY", "root", 1)
 	var rows := [["A D", "walk either way"], ["SPACE", "jump, hold to rise"], ["J", "attack (or click)"], ["K", "skill (or right click)"], ["S + K", "second skill (others: K in the air, K running)"], ["I", "great art"], ["U", "companion; S + U for a ward"], ["SHIFT", "dash; hold it to sprint, then jump to fly"], ["R", "let it all out, when the ring is full"], ["T  M", "skill tree, map"], ["1 2 3 4", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT  SKILL", "attack"], ["DASH  JUMP", "sprint, then fly"], ["TREE  MAP", "learn, travel"], ["FORM", "let it all out"], ["CALL  ART", "companion, great art"], ["SWAP", "trade places"]]
 	for i in rows.size(): var w := Fx.small.get_string_size(rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 8; keycap(Vector2(108 - w, 82 + i * 19), rows[i][0], ""); para(Vector2(118, 82 + i * 19), rows[i][1], 280, 12, Color("e4d8c4"))
-	var y := 82.0; for q in [["fire", "Fire beats grass, grass beats water, water beats fire."], ["wind", "Wind takes no side. It spreads whatever it meets."], ["water", "Two different elements on one foe react."], ["grass", "Red is where a boss will strike. Read the line under its name."], ["azure", "Each shrine hides a riddle and a gift."], ["abyss", "Enter a land too early and it kills you."]]:
-		sign_(Vector2(414, y - 9), q[0], Elements.color(q[0], 2), 1.0); para(Vector2(430, y), q[1], 176, 12, Color("c8bcac")); y += Fx.small.get_multiline_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, 176, 16).y + 5
+	var y := 82.0; for q in [["fire", "Every hero finds treasure of their own. Carried, it makes you stronger. Rest at a fire to keep it."], ["wind", "Go without rest and you find more, but worse finds you. Fall, and you drop it."], ["grass", "Fire beats grass, grass beats water, water beats fire. Wind spreads them all."], ["water", "Red is where a boss will strike. Read the line under its name."], ["abyss", "Enter a land too early and it kills you."]]:
+		sign_(Vector2(414, y - 9), q[0], Elements.color(q[0], 2), 1.0); para(Vector2(430, y), q[1], 176, 12, Color("c8bcac")); y += Fx.small.get_multiline_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, 176, 16).y + 4
 	_button("back", Rect2(270, 314, 100, 24), "Back", 14)
 
 # ------------------------------------------------------------------ in the world
@@ -380,6 +395,7 @@ func _world_hud() -> void:
 		for i in 2: text(Vector2(320, 334 + i * 16), words.k.lore[i], 13, Color("f0e6d2", clampf(words.t * 2 - i * 0.9, 0, 1) * a), 1)
 		taken.append(Rect2(0, 316, 640, 44))
 	elif game.hall and not game.hall.puz.solved: put(Vector2(338, 352), game.hall.data.hint, 12, Color("d8ccb4"), 1, -1, 40)
+	_errand()
 	if said.size() and said.t < 1.5: put(Vector2(12, party_y + 14), said.s, 13, Color(Elements.color(said.e, 2), minf(1, (1.5 - said.t) * 4)), 0, 1)
 	for i in notes.size(): put(Vector2(320, 336 - i * 15), notes[-1 - i].s, 12, Color("d8ccb4", minf(1, (4 - notes[-1 - i].t) * 2)), 1, -1, 90)
 	# what you could do here, over your head; then what the things near you are
@@ -391,7 +407,7 @@ func _world_hud() -> void:
 		"door": do = key + ": leave"
 		"work": do = key + " or attack"
 		"gate": do = key + ": ride the wind " + ("up" if h.position.x < World.X1 else "down")
-		"camp": do = key + ": skill tree"; dc = Color("f5d27a")
+		"camp": do = key + ": rest"; dc = Color("f5d27a")
 		"shrine": do = key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)"; dc = Color("8df0ff")
 	if do != "": put(hp, do, 12, dc, 1, -1, 120)
 	if h.kin in ["fire", "wind"] and (h.aloft or h.fuel < 0.99): var p: Vector2 = (h.position + game.stage.position + Vector2(-14, 8)).round(); draw_rect(Rect2(p, Vector2(28, 4)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(26 * h.fuel, 2)), Elements.color(h.elem, 2 if h.fuel > 0.25 or fmod(game.clock, 0.2) < 0.1 else 0))
@@ -404,6 +420,7 @@ func _world_hud() -> void:
 ## For testing: says so, once, when two lines have been written over each other.
 var clashes := {}
 func _clash() -> void:
+	for q in seen: if (q[0].position.x < -1 or q[0].end.x > 641) and not clashes.has(q[1]): clashes[q[1]] = 1; print("OVERLAP off the edge ", page, " | ", q[1], " ", q[0])
 	for i in seen.size(): for j in range(i + 1, seen.size()):
 		var a: Rect2 = seen[i][0].grow(-1.5); var b: Rect2 = seen[j][0].grow(-1.5); if not a.intersects(b): continue
 		var k := "%s | %s | %s" % [page, seen[i][1], seen[j][1]]; if not clashes.has(k): clashes[k] = 1; print("OVERLAP ", k, " ", a, " ", b)
@@ -491,6 +508,7 @@ func _party(quiet := false) -> void:
 		draw_rect(Rect2(x, y, z, z), Color("0d0912")); draw_rect(Rect2(x + 1, y + 1, z - 2, z - 2), Elements.color(e, 0) if not m.down else Color("221e28")); sign_(Vector2(x + (4 if on else 5), y + (4 if on else 5)), e, c, 2.0 if on else 1.0)
 		if on: draw_rect(Rect2(x, y, 22, 22), c, false, 1); bar(Rect2(x + 27, y + 2, 126, 8), m.hp / m.max, Color("b83a34"), m.id); text(Vector2(x + 27, y + 24), k.name, 12); var nw := Fx.small.get_string_size(k.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6; bar(Rect2(x + 27 + nw, y + 16, 126 - nw, 3), 1 - m.cd / ((Kit.FORM[m.id].skill if h.form > 0 else k.skill).cd), Elements.color(e, 1)); _arts(m, Vector2(x + 27, y + 30), h.elem); y += 31 + (15 if game.mods.low + game.mods.high + game.mods.ally + game.mods.rush + game.mods.ward > 0 else 0)
 		else: bar(Rect2(x + 23, y + 6, 60, 4), m.hp / m.max, Color("8a3432") if not m.down else Color("3a3440"), m.id); text(Vector2(x + 87, y + 12), str(i + 1), 12, Color("a89c8c")); y += 23
+	if game.hall == null: y = _purse(y)
 	party_y = y
 	var lv: int = Save.run.level; text(Vector2(630, 24), "LEVEL %d" % lv, 14, Color("f0e6d2"), 2); bar(Rect2(538, 30, 92, 4), float(Save.run.xp) / Trees.need(lv) if lv < Trees.TOP else 1.0, Color("b98a3c"))
 	var pts := Trees.points(lv, Save.run.learned[h.kit.elem]); if Trees.ready(Save.run.learned[h.kit.elem], lv): text(Vector2(630, 50), ("T: " if not game.touch.on else "") + "%d to learn" % pts, 12, Color("f5d27a") if fmod(game.clock, 1.0) < 0.6 or point <= 0 else Color.WHITE, 2)
@@ -499,6 +517,47 @@ func _party(quiet := false) -> void:
 	for i in 40: var a := -PI / 2 + TAU * i / 40.0; var lit_: bool = i / 40.0 < v; draw_rect(Rect2((P + Vector2(cos(a), sin(a)) * 17).round() - Vector2(1, 1), Vector2(3, 3)), (Elements.color(e2, 2 if not full or fmod(game.clock, 0.3) < 0.15 else 3)) if lit_ else Color("2a2230"))
 	sign_(P - Vector2(7, 7), e2, Elements.color(e2, 3 if full or h.form > 0 else 1) if v > 0.02 else Color("4a4250"), 2.0)
 	if full and not quiet: text(P + Vector2(24, 4), ("R: " if not game.touch.on else "FORM: ") + h.kit.form, 12, Elements.color(e2, 2 if fmod(game.clock, 0.6) < 0.4 else 3))
+
+## What you are carrying, what it is doing for you, and how far you have pushed your luck. Then what you are out for.
+func _purse(y: float) -> float:
+	var h := game.hero; var e: String = h.kit.elem; var n: int = Save.run.carry[e]; var c := Elements.color(e, 2); var heat: float = Save.run.heat; gained = maxf(0, gained - get_process_delta_time() * 3)
+	draw_texture_rect_region(Spoils.pics, Rect2(Vector2(0, y - 11 - 3 * gained).round(), Vector2(40, 40)), Rect2(240, (3 if e == "wind" else Elements.BASE.find(e)) * 40, 40, 40))
+	text(Vector2(33, y + 14), str(n), 12, Color("fff6e4").lerp(c, gained)); var x := 39 + Fx.small.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	if n > 0: var b := "+%d%%" % int(round(Spoils.boost(n) * 100)); text(Vector2(x, y + 14), b, 12, c); x += Fx.small.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6
+	if heat > 0.05: text(Vector2(x, y + 14), "x%.1f" % Spoils.times(heat), 12, Color("f5d27a") if heat < Spoils.BOLD or fmod(game.clock, 0.8) < 0.5 else Color("ff8a5a"))
+	return y + 19
+## What you went out for, if there is room to say so.
+func _errand() -> void:
+	var H: Dictionary = Save.run.hunt; var h := game.hero; if H.is_empty() or game.boss != null or game.hall != null or h.state == "change": return
+	var y := party_y; var t: String = H.task + ("  %d/%d" % [H.have, H.n] if H.n > 1 else ""); var p := Vector2(12, y + 12); if not room(box(p, t, 12)): return
+	text(p, t, 12, Color("d8ccb4")); party_y += 14; if H.kind == "seek": return
+	var d: float = H.at - h.position.x; var c := Elements.color(h.kit.elem, 2); var q := Vector2(26, y + 26); if absf(d) < 200 or not room(box(q, H.where, 12)): return
+	var f := signf(d); draw_primitive(PackedVector2Array([Vector2(16 + f * 5, y + 22), Vector2(16 - f * 3, y + 17), Vector2(16 - f * 3, y + 27)]), PackedColorArray([c, c, c]), PackedVector2Array()); text(q, H.where.capitalize(), 12, Color("a89c8c")); party_y += 14
+
+func _hunts() -> Array: return Spoils.hunts(game.world, Save.run.seen, Save.run.level, game.hero.kit.elem, Save.run.turn)
+## By the fire: what you brought back, what to go out for next, and what to spend it on.
+func _fire() -> void:
+	var r := Save.run; var h := game.hero; var e: String = h.kit.elem; var c := Elements.color(e, 2); var row := 3 if e == "wind" else Elements.BASE.find(e); dim(0.55); shade(640, 0.94)
+	runes(Vector2(30, 44), "THE FIRE", way_(e), 0); text(Vector2(32, 62), "%d brought back safe" % rested if rested > 0 else "Everyone is rested", 12, Color("d8ccb4"))
+	draw_texture_rect(Game.haze, Rect2(8, 62, 76, 70), false, Color(c, 0.35)); draw_texture_rect_region(Spoils.pics, Rect2(26, 76, 40, 40), Rect2(int(game.clock * 7) % 6 * 40, row * 40, 40, 40)); text(Vector2(72, 98), str(r.bank[e]), 20, Color("fff6e4")); text(Vector2(72, 112), Spoils.called(e, r.bank[e]), 12, c)
+	var y := 128.0; for b in [["out", "Set out"], ["tree", "Skill tree"], ["map", "Map"]]: item(b[0], Vector2(34, y), b[1], 190); y += 33
+	var mine := Spoils.owned(e, r.tempers); text(Vector2(32, 248), "%s's tempers  %d of 5" % [h.kit.name.capitalize(), mine.size()], 12, Color("f5d27a")); for i in mine.size(): text(Vector2(32, 264 + i * 14), Spoils.TEMPERS[mine[i]].name, 12, Color("b8aca0"))
+	text(Vector2(32, 336), "%s  %d of %d" % [Spoils.GREAT[e], r.finds[e].size(), Spoils.HEARTS], 12, c); for i in Spoils.HEARTS: draw_rect(Rect2(33 + i * 13, 342, 9, 7), Color("0d0912")); draw_rect(Rect2(34 + i * 13, 343, 7, 5), c if i < r.finds[e].size() else Color("2a2230"))
+	text(Vector2(240, 24), "Go out for one of these", 12, Color("f5d27a")); var L := _hunts()
+	for i in L.size():
+		var H: Dictionary = L[i]; var R := Rect2(240 + i * 130, 32, 122, 132); var on: bool = r.hunt.get("at", -1.0) == H.at and r.hunt.get("kind", "") == H.kind; _card(R, "hunt%d" % i, c, on)
+		text(R.position + Vector2(61, 18), {"marked": "A name", "nest": "A nest", "seek": "A search"}[H.kind], 12, c if on or pick == "hunt%d" % i else Color("a89c8c"), 1); para(R.position + Vector2(6, 38), H.task, 110, 12, Color("fff0d8"), HORIZONTAL_ALIGNMENT_CENTER); para(R.position + Vector2(6, 78), "Anywhere" if H.kind == "seek" else H.where.capitalize(), 110, 12, Color("a89c8c"), HORIZONTAL_ALIGNMENT_CENTER)
+		if on: text(R.position + Vector2(61, 122), "Chosen", 12, Color("f5d27a"), 1)
+		else: draw_texture_rect_region(Spoils.pics, Rect2(R.position + Vector2(24, 96), Vector2(40, 40)), Rect2(240, row * 40, 40, 40)); text(R.position + Vector2(58, 122), "%d" % H.pay, 12, Color("fff6e4"))
+	var T := Spoils.offers(e, r.tempers, r.turn); var cost := Spoils.price(e, r.tempers); var can: bool = r.bank[e] >= cost
+	text(Vector2(240, 188), "Temper a move for %d %s" % [cost, Spoils.called(e, cost)] if T.size() else "There is nothing left to temper", 12, Color("f5d27a"))
+	for i in T.size():
+		var q: Dictionary = Spoils.TEMPERS[T[i]]; var R := Rect2(240 + i * 130, 196, 122, 116); _card(R, "temper%d" % i, c, false); para(R.position + Vector2(6, 18), q.name, 110, 12, c if can else Color("8a8088"), HORIZONTAL_ALIGNMENT_CENTER); para(R.position + Vector2(6, 44), q.gives, 110, 12, Color("e4d8c4") if can else Color("7a7078"), HORIZONTAL_ALIGNMENT_CENTER)
+		if not can: text(R.position + Vector2(61, 106), "%d more" % (cost - r.bank[e]), 12, Color("a87a6a"), 1)
+	text(Vector2(240, 334), "%s lie %s. Carried, they make you" % [Spoils.KINDS[e].many, Spoils.KINDS[e].where], 12, Color("8a8088")); text(Vector2(240, 349), "stronger. Bring them to a fire before you fall.", 12, Color("8a8088"))
+func _card(R: Rect2, id: String, c: Color, on: bool) -> void:
+	buttons.append({"id": id, "r": R}); var at := pick == id; for q in 8: draw_rect(Rect2(R.position + Vector2(0, q * R.size.y / 8), Vector2(R.size.x, R.size.y / 8)), Color(c.darkened(0.72), 0.95 - q * 0.05) if at or on else Color(0.09, 0.075, 0.12, 0.95))
+	draw_rect(R, c if at or on else Color("3a3442"), false, 2 if at else 1); if at or on: for g in [R.position, R.position + Vector2(R.size.x, 0), R.end, R.position + Vector2(0, R.size.y)]: _gem(g, c)
 
 ## The arts you have learned, each with how soon it is ready.
 const ICONS := ["root", "hit1", "hit2", "hit3", "art1", "art2", "art3", "call", "form", "long", "deep", "high", "rush", "ward", "edge", "str4", "str5", "str6", "leap", "dive", "soar", "ally", "great"]
@@ -529,6 +588,8 @@ func _map() -> void:
 	for k in World.LAIRS:
 		if not seen.call(World.LAIRS[k][0]): continue
 		var p: Vector2 = P.call(World.LAIRS[k][0]) + Vector2(0, -20); var won: bool = k in Save.run.beasts; draw_circle(p, 9, ink); draw_circle(p, 8, Color("a83a2c") if not won else Color("7c8a4a")); icon(p, "hit3" if not won else "form", Color("fff0d8"))
+	if Save.run.hunt.size() and Save.run.hunt.kind != "seek" and seen.call(Save.run.hunt.at): var p: Vector2 = P.call(Save.run.hunt.at) + Vector2(0, -24 + sin(game.clock * 3) * 2); draw_circle(p, 9, ink); draw_circle(p, 8, Color("c8902c")); icon(p, "hit2", Color("fff6dc"))
+	if Save.run.lost.size() and seen.call(float(Save.run.lost.x)): var p: Vector2 = P.call(float(Save.run.lost.x)) + Vector2(0, -8); draw_texture_rect_region(Spoils.pics, Rect2(p - Vector2(20, 22), Vector2(40, 40)), Rect2(240, 0, 40, 40))
 	for who in Kit.RIVALS: # whoever has yet to be won over
 		if who == Save.run.hero or who in Save.run.allies or not seen.call(Kit.RIVALS[who].at): continue
 		var p: Vector2 = P.call(Kit.RIVALS[who].at) + Vector2(0, -26 + sin(game.clock * 3) * 2); var we: String = Kit.HEROES[who].elem; draw_circle(p, 8, ink); draw_circle(p, 7, Elements.color(we, 1)); sign_(p - Vector2(4, 4), we, Elements.color(we, 3), 1.0)

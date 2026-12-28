@@ -45,6 +45,11 @@ func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
 	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
 	spr.modulate.a = 0; game.glow.burst(mid, e, 22, 120, 30, 3, 0.6); game.glow.ring(mid, 30, e, 0.4)
 
+## Worse than the others, worth three of them, and edged in gold so that you know. k: how much more it can take.
+var bold := false
+var name_ := ""          ## what it is called, if you have come for it
+func embolden(k := 2.2) -> void: bold = true; top *= k; hp = top; cfg = cfg.duplicate(); cfg.dmg *= 1.2
+
 func tick(dt: float) -> void:
 	nap = absf(position.x - game.hero.position.x) > 620 and state == "move" and not cfg.has("boss"); visible = not nap
 	if nap: return
@@ -62,6 +67,7 @@ func tick(dt: float) -> void:
 	told += dt; var due := coming()
 	if state == "dead": spr.rim(Color(0, 0, 0, 0))
 	elif due >= 0: spr.rim(Tells.RED.lerp(Color("ffd0a0"), 0.5 + 0.5 * sin(game.clock * 26))) # it has made up its mind
+	elif bold: spr.rim(Color("ffd24a") if fmod(t, 1.0) < 0.5 else Color("ffeeb0"))
 	else: spr.rim(Color(1, 0.96, 0.86, clampf(bar * 1.5, 0, 0.9)))
 	if state == "dead":
 		dead_t += dt; spr.modulate.a = clampf(1.6 - dead_t * 1.6, 0, 1); _fall(dt); spr.tick(dt); return

@@ -88,4 +88,10 @@ save('rush_wind', loop(mix(band(noise(2.25), 300, 1500) * w(2.25, 2, .45), band(
 save('gust', mix(band(noise(.4), 250, 1500) * np.sin(np.pi * T(.4) / .4) ** 1.4, band(noise(.4), 2200, 6500) * np.sin(np.pi * T(.4) / .4) ** 3 * .6), .7)
 save('gale', verb(mix(band(noise(1.3), 90, 900) * np.sin(np.pi * T(1.3) / 1.3) ** 1.2 * 1.5, band(noise(1.3), 1200, 4200) * np.sin(np.pi * T(1.3) / 1.3) ** 2 * w(1.3, 7, .5) * .7), .5, .25), .8)
 save('screech', verb(band(np.sign(np.sin(2 * np.pi * np.cumsum(1500 - 700 * T(.5) + 60 * np.sin(2 * np.pi * 42 * T(.5))) / R)) + noise(.5) * .4, 800, 4200) * env(.5, .02, 6), .5, .3), .45)
+# ---- the great finds
+save('hum', loop(mix(*[np.sin(2 * np.pi * f * T(2.25) + p) * w(2.25, k, .5) * a for f, p, k, a in ((392, 0, 1, .5), (588, 1, 2, .34), (784, 2, 3, .22), (1176, .5, 2, .12))])), .5)
+save('crack', mix(band(noise(.22), 2200, 9000) * env(.22, .001, 26), band(noise(.12), 500, 1800) * env(.12, .001, 34) * .7, np.sin(2 * np.pi * 2350 * T(.22)) * env(.22, .001, 22) * .4), .6)
+def ring_(n, s, k=5): return mix(*[np.sin(2 * np.pi * N(n) * m * T(s)) * env(s, .002, k * (1 + i * .6)) * (.6 / (i + 1)) for i, m in enumerate((1, 2.01, 3.0, 4.2))])
+def late(x, s): return np.concatenate([np.zeros(int(R * s)), x])
+save('treasure', verb(mix(band(noise(.5), 3000, 11000) * env(.5, .001, 9) * .5, *[late(ring_(n, 1.5, 3.2), .10 + i * .085) for i, n in enumerate((67, 72, 76, 79, 84, 88))], *[late(pad(N(n), 1.5) * .35, .62) for n in (60, 64, 67, 72)]), .7, .3), .85)
 print(sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB', len(os.listdir(OUT)), 'sounds')
