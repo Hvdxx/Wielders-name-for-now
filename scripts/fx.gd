@@ -28,14 +28,10 @@ func ring(p: Vector2, r: float, elem, secs := 0.4, flat := 1.0) -> void: shapes.
 static func fit(s: int) -> int: return 16 if s <= 17 else 24 if s <= 26 else 32 if s <= 36 else 48
 
 ## A number or word that floats up. It looks for a clear spot, and never repeats a word already there.
-func number(p: Vector2, text: String, c: Color, size := 12) -> void:
-	size = fit(size)
-	var w := cut(size).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p.x += randf_range(-8, 8)
-	for s in shapes: if s.kind == "text" and s.t < 0.5 and s.text == text and text.length() > 5: return
-	var near := shapes.filter(func(s): return s.kind == "text" and absf(s.p.x - p.x) < 44 and absf(s.p.y - p.y) < 90) # never a tower: the oldest makes way
-	for i in near.size() - 3: shapes.erase(near[i])
-	for i in 2: for s in shapes: if s.kind == "text" and s.t < 0.6 and absf(s.p.x - p.x) < w * 0.5 + 12 and absf(s.p.y - p.y) < 13: p.y = s.p.y - 14
-	shapes.append({"kind": "text", "p": p, "text": text, "c": c, "size": size, "t": 0.0, "len": 0.7 if size < 18 else 1.1})
+func number(p: Vector2, words: String, c: Color, size := 16) -> void: game.tally.say(p, words, c, size)
+## One of the wide blows (painted by tools/build_sweeps.py), whichever form of it the element has.
+const SWEEPS := ["wings", "claws", "nova", "koi", "kraken", "frond", "briars", "wings_azure", "claws_azure", "nova_azure", "koi_abyss", "briars_elder"]
+func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void: shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A picture from the called things, seen for a moment: a fist, a head, a wave.
 func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void: shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A line of an element from p to q: fire as a run of tongues, water as a twisting jet, leaves in single file.
@@ -109,11 +105,16 @@ func _draw() -> void:
 		match s.kind:
 			"slash": _slash(s)
 			"pic": _pic(s)
+			"sweep": var i := mini(5, int(pow(s.t, 0.8) * 6)); draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("sweeps"), Rect2(-96, -70, 192, 120), Rect2(i * 192, s.row * 120, 192, 120), Color(1, 1, 1, minf(1, (1 - s.t) * 5))); draw_set_transform(Vector2.ZERO)
 			"whip": _whip(s)
 			"ring":
-				var r: float = s.r * (1.0 - pow(1.0 - s.t, 3)); var n := maxi(16, int(r * 0.6)); var w: float = maxf(1, 5.0 * (1 - s.t))
-				for i in n: var a := TAU * i / n; if s.elem is String and w > 1.6 and i % 2 == 0: _mote(s.p + Vector2(cos(a), sin(a) * s.flat) * r, s.elem, w * 1.5, a, 1 - s.t)
-				else: draw_rect(Rect2((s.p + Vector2(cos(a), sin(a) * s.flat) * r).round() - Vector2(w, w) / 2, Vector2(w + 1, w)), hue(s.elem, 1 - s.t))
+				# not a circle: a burst, thrown further one way than another, every piece the shape of what it is
+				var out: float = 1.0 - pow(1.0 - s.t, 3); var n := clampi(int(s.r * 0.26), 6, 22); var k: float = 1 - s.t; var q0: float = s.p.x * 0.37 + s.r
+				for i in n:
+					var u := fposmod(sin(q0 + i * 12.9898) * 43758.5453, 1.0); var a := TAU * (i + u * 0.8) / n; var r: float = s.r * out * (0.55 + 0.6 * fposmod(u * 7.3, 1.0)); var d := Vector2(cos(a), sin(a) * s.flat); var p: Vector2 = s.p + d * r + Vector2(0, 16 * s.t * s.t); var w: float = (3.0 + 4.0 * u) * k + 1
+					if i % 3 == 0: draw_line(p - d * minf(r, 10 + s.r * 0.14) * k, p, hue(s.elem, 0.4 + 0.5 * k), maxf(1, 2.4 * k))
+					if s.elem is String and Elements.FAMILY.has(s.elem): _mote(p, s.elem, w * 1.5, a, k)
+					else: draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, w)), hue(s.elem, k))
 			"bolt":
 				var c := hue(s.elem, 1.0 - s.t * 0.7)
 				if fmod(s.t * 5, 1.0) < 0.75:

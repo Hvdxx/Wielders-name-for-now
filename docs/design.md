@@ -83,6 +83,15 @@ Keep sprinting off the ground and the element carries you, and you can fight the
 ## Strings
 Six blows on the ground, four in the air, different for each hero (`combo` and `air` in `scripts/kit.gd`). Some launch; blows struck in the air keep their target up. Blows lean a little toward whoever they are meant for.
 
+## What you start with
+Three blows on the ground, two in the air, one jump, a dash and a sprint. The other 22 things are in the tree (`Trees.SHAPE`): the rest of the string on the left, the skill and arts in the middle, second jump, dive, flight and the form on the right. A run ends near level 14 with four trophies, so no hero can have all of it at once. `Save.TREE` goes up when the tree changes shape, and old saves get every point back.
+
+## Figures
+`scripts/tally.gd`, digits from `tools/build_digits.py`, drawn over everything. White an ordinary blow, orange when your element beats theirs, grey when it does not, large gold with a burst for a critical hit (`Kit.CRIT`), red what you lose, green what you get back, blue experience. Fast blows on one foe add up into one figure.
+
+## Wide blows
+None is an arc or a ring (`tools/build_sweeps.py`): wings, claws and an eruption for fire, twin carp and reaching arms for water, a swung frond and brambles for grass.
+
 ## Shrines at work
 Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
 
@@ -91,7 +100,7 @@ Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four se
 Each teaches something no tree has, for all three heroes: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
 
 ## The great ones
-One to a land (`Kit.BEASTS`, `scripts/beast.gd`, painted by `tools/build_bosses.py`): Old Antler, the Lure, the Kiln, the Roc. They lie asleep until someone strong enough comes near. Three attacks each, worse at half health, and a trophy: a lasting gift and one more point to learn.
+One to a land (`Kit.BEASTS`, `scripts/beast.gd`, painted by `tools/build_bosses.py`): Old Antler, the Lure, the Kiln, the Roc. They lie asleep until someone strong enough chooses to wake them, by hand or by hitting them, so the road past them is always open. Three attacks each, worse at half health, and a trophy: a lasting gift and one more point to learn.
 
 ## The High Aerie, and the map
 The wind gate in the Gloamwood carries you up. Columns of air lift you there. The map (M) shows what you have seen; from beside a fire you can travel to any other you have lit.

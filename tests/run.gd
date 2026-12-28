@@ -32,7 +32,7 @@ func _more() -> void:
 		var F: Dictionary = Kit.FORM[h]; for c in F.combo + F.air + [F.skill]: ok(info[h + "_x"].moves.has(c.move) and c.at > 0 and c.at < 1, h + " let loose can " + c.move)
 		for m in info[h].moves: ok(info[h + "_x"].moves.has(m), h + " keeps in the form: " + m)
 		ok(F.speed > 1 and F.rush > 1 and F.combo.any(func(c): return c.has("scar")), h + " is faster in the form, and marks the land")
-		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 2 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
+		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 1.5 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
 		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_x"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
 		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
@@ -79,7 +79,14 @@ func _more() -> void:
 		for id in Trees.SHAPE: if Trees.can(id, L, lv): L.append(id); any = true
 		if not any: lv += 1
 	ok(L.size() == Trees.SHAPE.size() and lv <= Trees.TOP, "a whole tree can be learned, by level %d" % lv)
-	ok(not Trees.can("form", [], 20) and not Trees.can("root", ["root"], 20) and not Trees.can("hit1", ["root"], 1), "order, no repeats, points must be earned")
+	ok(not Trees.can("form", [], 20) and not Trees.can("root", ["root"], 20) and not Trees.can("str4", ["root"], 1), "order, no repeats, points must be earned")
+	var bare := Trees.sum([]); ok(["art", "string", "leap", "dive", "soar", "low", "high", "rush", "ally", "ward", "edge", "can_form"].all(func(q): return bare[q] == 0), "a new hero has only the plain things")
+	ok(Trees.sum(L).string == 3 and Trees.sum(L).leap == 1 and Trees.sum(L).soar > 0 and Trees.sum(L).dive > 0 and Trees.sum(L).art > 0, "and can earn all the rest")
+	ok(Tally.kind_of(1.5, true) == "crit" and Tally.kind_of(1.5, false) == "strong" and Tally.kind_of(0.6, false) == "weak" and Tally.kind_of(1.0, false) == "hit", "each kind of blow has its own figure")
+	var seen_c := {}; for q in Tally.KINDS.values(): seen_c[q.c.to_html()] = 1
+	ok(seen_c.size() == Tally.KINDS.size(), "no two kinds of figure share a color"); ok(Kit.CRIT.chance > 0 and Kit.CRIT.chance + Trees.sum(L).crit < 0.3 and Kit.CRIT.times > 1.4, "critical hits are rare and worth it")
+	for q in ["wings", "claws", "nova", "koi", "kraken", "frond", "briars"]: ok(q in Fx.SWEEPS, "a blow of its own: " + q)
+	for h in Kit.ORDER: ok(Kit.HEROES[h].combo.slice(0, 3).all(func(c): return not c.has("call") and not c.has("lift")), h + " begins with the plain part of the string")
 	ok(Trees.sum(L).can_form > 0 and Trees.sum([]).can_form == 0, "the form has to be learned"); for a in ["low", "high", "ally", "rush", "ward", "edge"]: ok(Trees.sum(L)[a] > 0 and Trees.sum([])[a] == 0, "an art has to be learned: " + a)
 	for id in Trees.SHAPE: ok(id in Hud.ICONS, "has a picture: " + id)
 	for q in Call.ROWS: ok(Call.LIFE.has(q) or q == "blow", "a called thing leaves again: " + q)

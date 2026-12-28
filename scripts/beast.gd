@@ -39,7 +39,7 @@ func _strike(_dt: float) -> void:
 			vel.x = 0; if step == 0 and k > 0.56: step = 1; game.shake(16); game.sfx.hit("slam", 3); game.sfx.hit("roots", 1); g.ring(position + Vector2(f * 46, 0), 110, elem, 0.5, 0.25); _bite2(_box(10, 110, 0, 80), _dmg() * 1.2); _line(1, 6); _line(-1, 6)
 		"antler_c": # hooks, and lets go everything caught in its antlers
 			vel.x = move_toward(vel.x, 0, 500 * dt); if step == 0 and k > 0.46:
-				step = 1; game.sfx.hit("whoosh", 2, 0.5); g.slash(position + Vector2(f * 70, -90), 96, 1.6 if f > 0 else PI - 1.6, -1.7 if f > 0 else PI + 1.7, elem, 30, 0.34); _bite2(_box(20, 150, 0, 170), _dmg())
+				step = 1; game.sfx.hit("whoosh", 2, 0.5); g.sweep("frond", position + Vector2(f * 60, -84), f, elem, 1.5, 0.4); _bite2(_box(20, 150, 0, 170), _dmg())
 				for i in 9 if angry else 6: var a := -0.95 + i * 0.22; game.shoot({"p": position + Vector2(f * 90, -130), "v": Vector2(f * cos(a), sin(a) * 0.7 + 0.2) * 250, "g": 150.0, "elem": elem, "dmg": _dmg() * 0.6, "mine": false, "r": 8, "life": 3.0})
 		"lure_a": # it does not chew
 			if k < 0.36: vel = vel.move_toward(Vector2(-f * 70, -10), 500 * dt)

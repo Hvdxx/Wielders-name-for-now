@@ -39,6 +39,7 @@ func shows(b: String) -> bool:
 		"next": return game.hero.team.size() > 1
 		"form": return game.mods.can_form > 0
 		"ally": return game.mods.ally > 0 or game.mods.ward > 0
+		"skill": return game.mods.art > 0
 		"use": return game.hud.near != ""
 	return true
 
