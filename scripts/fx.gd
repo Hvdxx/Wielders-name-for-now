@@ -33,6 +33,16 @@ static func fit(s: int) -> int: return 16 if s <= 17 else 24 if s <= 26 else 32 
 func number(p: Vector2, words: String, c: Color, size := 16) -> void: game.tally.say(p, words, c, size)
 ## One of the wide blows (painted by tools/build_sweeps.py), whichever form of it the element has.
 const SWEEPS := ["wings", "claws", "nova", "koi", "kraken", "frond", "briars", "wings_azure", "claws_azure", "nova_azure", "koi_abyss", "briars_elder"]
+## One of the great arts (painted by tools/build_greats.py). go: how far it moves, all at once, at the moment it strikes.
+const GREATS := ["sphere", "front", "leviathan", "hand"]
+func great(row: String, p: Vector2, face: int, elem: String, z: float, secs: float, go := 0.0) -> void: (self if row == "front" else _back()).shapes.append({"kind": "great", "row": GREATS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go})
+func _great(s: Dictionary) -> void:
+	var c := Color.WHITE if s.elem not in ["abyss", "elder"] else Color(0.75, 1.2, 1.15) if s.elem == "abyss" else Color(1.25, 1.05, 1.1); var i := 0; var u: float = s.t
+	if s.row < 2: # it swells, turns, and is gone
+		i = int(u * s.len * 11) % 6; var z: float = s.z * (1 - pow(1 - minf(1, u * 3.2), 3)) * (1 + 0.03 * sin(u * 40)); c.a = (0.62 if s.row == 0 else 0.95) * minf(1, (1 - u) * 8); draw_set_transform(s.p.round(), 0, Vector2(z, z)); draw_texture_rect_region(sheet("greats"), Rect2(-88, -88, 176, 176), Rect2(i * 176, s.row * 176, 176, 176), c); draw_set_transform(Vector2.ZERO); return
+	if s.row == 2: i = 0 if u < 0.08 else 1 if u < 0.16 else 2 if u < 0.42 else 3 if u < 0.62 else 4 if u < 0.84 else 5
+	else: i = 0 if u < 0.09 else 1 if u < 0.18 else 2 if u < 0.44 else 3 if u < 0.5 else 4 if u < 0.86 else 5
+	c.a = minf(1, (1 - u) * 9); var k: float = clampf((u - 0.44) / 0.07, 0, 1); _planted(sheet("greats"), Rect2(i * 176, s.row * 176, 176, 176), s.p + Vector2(s.go * k * k, 0), Vector2(s.z, s.z), s.face < 0, c, true)
 func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void: _back().shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A picture from the called things, seen for a moment: a fist, a head, a wave.
 func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void: _back().shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
@@ -109,6 +119,7 @@ func _draw() -> void:
 			"pic": _pic(s)
 			"sweep": var i := mini(5, int(pow(s.t, 0.8) * 6)); draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("sweeps"), Rect2(-96, -70, 192, 120), Rect2(i * 192, s.row * 120, 192, 120), _calm(s.elem, minf(1, (1 - s.t) * 5))); draw_set_transform(Vector2.ZERO)
 			"whip": _whip(s)
+			"great": _great(s)
 			"ring":
 				var deep: float = s.p.y + 400 if s.flat < 0.6 or game.hall else game.floor_at(s.p.x, s.p.y) + 2 # it does not go into the ground
 				# not a circle: a burst, thrown further one way than another, every piece the shape of what it is
@@ -163,15 +174,24 @@ func _draw() -> void:
 
 ## A picture that stands on the ground, drawn in narrow strips so that it follows the ground: it climbs a step,
 ## reaches down off one, and ends in a ragged line among the grass, never in a straight cut.
-const STRIP := 3
+const STRIP := 4
+## Where the ground is, remembered for a moment: every flame on the screen asks, for every strip, in every frame.
+var feet_ := {}
+var feet_t := 0.0
+func _foot(x: float, y: float) -> float:
+	if game.clock > feet_t or game.clock < feet_t - 1: feet_.clear(); feet_t = game.clock + 0.5
+	var k := Vector2i(int(x), int(y)); if not feet_.has(k): feet_[k] = game.floor_at(x, y)
+	return feet_[k]
 ## Fire behind the fighters burns a little lower, so that they stand out against it.
 func _calm(e: String, a: float) -> Color: return Color(0.8, 0.68, 0.66, a) if Elements.FAMILY.get(e, "") == "fire" else Color(0.9, 0.9, 0.9, a)
-func _planted(tex: Texture2D, src: Rect2, p: Vector2, z: Vector2, flip: bool, c: Color) -> void:
-	var wide := src.size.x * z.x; var tall := src.size.y * z.y; var x0 := roundf(p.x - wide / 2); var x := 0.0
+func _planted(tex: Texture2D, src: Rect2, p: Vector2, z: Vector2, flip: bool, c: Color, rigid := false) -> void:
+	if rigid and game.hall == null: for i in 9: var y := _foot(p.x + (i - 4) * src.size.x * z.x * 0.07, p.y - 6); if y < p.y + 40: p.y = maxf(p.y, y) # a solid thing stands on the lowest ground under it, and the rest hides its foot
+	var wide := src.size.x * z.x; var tall := src.size.y * z.y; var x0 := roundf((p.x - wide / 2) / STRIP) * STRIP; var x := 0.0
 	while x < wide:
-		var w := minf(STRIP, wide - x); var gx := x0 + x; var g: float = game.floor_at(gx + w / 2, p.y - 6) if game.hall == null else p.y; var foot := absi(int(gx) * 7919 >> 3) % 4
+		var w := minf(STRIP, wide - x); var gx := x0 + x; var g: float = _foot(gx + w / 2, p.y - 6 if not rigid else p.y - 46) if game.hall == null else p.y; if rigid: g = minf(g, p.y)
+		var foot := absi(int(gx) * 7919 >> 3) % 4
 		if g > p.y + 26: x += w; continue # nothing under it here
-		var high: float = float(game.world.ground(gx + w / 2)) if game.hall == null else p.y; if high < p.y - 1 and high < g: g = high
+		var high: float = _foot(gx + w / 2, 9999.0) if game.hall == null else p.y; if high < p.y - 1 and high < g: g = high
 		var top := roundf(p.y - tall + 5 * z.y); var low := g + 1 - foot; var down := maxf(0, g - p.y); top += down; var h := low - top; if h > 1:
 			var sx := (x if not flip else wide - x - w) / z.x; draw_texture_rect_region(tex, Rect2(gx, top, w, h), Rect2(src.position + Vector2(sx, 0), Vector2(w / z.x, minf(src.size.y, h / z.y))), c)
 		x += w

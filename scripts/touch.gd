@@ -3,7 +3,7 @@ extends Control
 ## Buttons for phones: a stick on the left half, moves on the right. Appears at the first touch.
 ## Everything it presses goes through the same input as the keys.
 
-const BUTTONS := {"attack": [Vector2(574, 300), 27, "HIT"], "jump": [Vector2(516, 324), 21, "JUMP"], "skill": [Vector2(604, 240), 20, "SKILL"], "dash": [Vector2(528, 272), 19, "DASH"], "form": [Vector2(552, 222), 18, "FORM"], "ally": [Vector2(500, 222), 17, "CALL"], "next": [Vector2(612, 186), 17, "SWAP"], "tree": [Vector2(600, 78), 16, "TREE"], "map": [Vector2(560, 78), 16, "MAP"], "use": [Vector2(466, 296), 17, "USE"], "pause": [Vector2(330, 16), 12, "II"]}
+const BUTTONS := {"attack": [Vector2(574, 300), 27, "HIT"], "jump": [Vector2(516, 324), 21, "JUMP"], "skill": [Vector2(604, 240), 20, "SKILL"], "dash": [Vector2(528, 272), 19, "DASH"], "form": [Vector2(552, 222), 18, "FORM"], "ally": [Vector2(500, 222), 17, "CALL"], "great": [Vector2(470, 252), 17, "ART"], "next": [Vector2(612, 186), 17, "SWAP"], "tree": [Vector2(600, 78), 16, "TREE"], "map": [Vector2(560, 78), 16, "MAP"], "use": [Vector2(466, 296), 17, "USE"], "pause": [Vector2(330, 16), 12, "II"]}
 var game: Game
 var on := false
 var fingers := {}  ## finger -> button name, or "stick"
@@ -39,6 +39,7 @@ func shows(b: String) -> bool:
 		"next": return game.hero.team.size() > 1
 		"form": return game.mods.can_form > 0
 		"ally": return game.mods.ally > 0 or game.mods.ward > 0
+		"great": return game.mods.great > 0
 		"skill": return game.mods.art > 0
 		"use": return game.hud.near != ""
 	return true
@@ -52,5 +53,6 @@ func _draw() -> void:
 		var q: Array = BUTTONS[b]; var held: bool = b in fingers.values(); var c := Elements.color(game.hero.elem, 2)
 		if b == "form" and game.hero.surge < 100: c = Color("6a6270")
 		if b == "ally" and game.hero.team[game.hero.now].arts.ally > 0: c = Color("6a6270")
+		if b == "great" and game.hero.team[game.hero.now].arts.great > 0: c = Color("6a6270")
 		draw_circle(q[0], q[1], Color(0.05, 0.03, 0.08, 0.5)); draw_arc(q[0], q[1], 0, TAU, 26, Color(c, 0.95 if held else 0.55), 2)
 		var w: float = Fx.small.get_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; draw_string(Fx.small, (q[0] + Vector2(-w / 2, 4)).round(), q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.9))

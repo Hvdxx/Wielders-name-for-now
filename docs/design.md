@@ -102,7 +102,10 @@ Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four se
 Each teaches something no tree has, for all three heroes: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
 
 ## The skill tree
-Fourteen things to learn, and every one is a move (`Trees.SHAPE`). Five great ones cost two points. Plain numbers (damage, reach, cooldowns, longer form) are not choices, so they come with levels for nothing (`Trees.GROWS`).
+Fifteen things to learn, and every one is a move (`Trees.SHAPE`). Six great ones cost two points. Plain numbers (damage, reach, cooldowns, longer form) are not choices, so they come with levels for nothing (`Trees.GROWS`).
+
+## The great arts
+One each, on their own key (I), and the same art, larger, is the skill of the form (`Hero.great`, `tools/build_greats.py`). Ashka's **White Heat**: there and back through everyone, ending among them, and then it goes up. Maren's **Leviathan**: a sphere of water lifts them off the ground and something comes up through it. Linden's **The Old Hands**: two hands of root rise on either side and clap. No full-screen flash on these; the drawing is the point.
 
 ## Gifts belong to their element
 What a shrine teaches works only for the hero of that shrine's element (`Puzzle.works`). When heroes trade places, whatever the last one had around them (bubble, embers, companion, warmth) goes with them (`Game.leave_behind`). Trophies from the great ones are plain strength and belong to everyone.

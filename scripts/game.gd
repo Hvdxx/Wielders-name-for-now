@@ -106,10 +106,10 @@ static func _soft() -> ImageTexture: # a round light that falls off in steps, to
 	for y in 128: for x in 128: var d := Vector2(x - 63.5, y - 63.5).length() / 64.0; var v := floorf(pow(maxf(0, 1 - d), 1.6) * 14) / 14; im.set_pixel(x, y, Color(v, v, v, 1))
 	return ImageTexture.create_from_image(im)
 
-const PRESSES := ["jump", "attack", "skill", "dash", "form", "ally", "hero1", "hero2", "hero3", "next", "prev", "ok", "back", "pause", "tree", "map", "use", "menu_up", "menu_down", "menu_left", "menu_right"]
+const PRESSES := ["jump", "attack", "skill", "dash", "form", "ally", "great", "hero1", "hero2", "hero3", "next", "prev", "ok", "back", "pause", "tree", "map", "use", "menu_up", "menu_down", "menu_left", "menu_right"]
 func _keys() -> void:
-	var K := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "down": [KEY_S, KEY_DOWN], "up": [KEY_W, KEY_UP], "jump": [KEY_SPACE, KEY_W, KEY_UP], "attack": [KEY_J], "skill": [KEY_K], "dash": [KEY_L, KEY_SHIFT], "form": [KEY_R, KEY_I], "ally": [KEY_U, KEY_H], "hero1": [KEY_1], "hero2": [KEY_2], "hero3": [KEY_3], "next": [KEY_E], "prev": [KEY_Q], "ok": [KEY_ENTER, KEY_SPACE, KEY_J], "back": [KEY_ESCAPE, KEY_BACKSPACE], "pause": [KEY_ESCAPE, KEY_P], "tree": [KEY_T], "map": [KEY_M, KEY_TAB], "use": [KEY_F], "menu_up": [KEY_W, KEY_UP], "menu_down": [KEY_S, KEY_DOWN], "menu_left": [KEY_A, KEY_LEFT], "menu_right": [KEY_D, KEY_RIGHT]}
-	var B := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "skill": JOY_BUTTON_Y, "dash": JOY_BUTTON_B, "next": JOY_BUTTON_RIGHT_SHOULDER, "prev": JOY_BUTTON_LEFT_SHOULDER, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "down": JOY_BUTTON_DPAD_DOWN, "ok": JOY_BUTTON_A, "back": JOY_BUTTON_B, "pause": JOY_BUTTON_START, "tree": JOY_BUTTON_BACK, "use": JOY_BUTTON_DPAD_UP, "ally": JOY_BUTTON_LEFT_STICK, "map": JOY_BUTTON_RIGHT_STICK, "menu_up": JOY_BUTTON_DPAD_UP, "menu_down": JOY_BUTTON_DPAD_DOWN, "menu_left": JOY_BUTTON_DPAD_LEFT, "menu_right": JOY_BUTTON_DPAD_RIGHT}
+	var K := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "down": [KEY_S, KEY_DOWN], "up": [KEY_W, KEY_UP], "jump": [KEY_SPACE, KEY_W, KEY_UP], "attack": [KEY_J], "skill": [KEY_K], "dash": [KEY_L, KEY_SHIFT], "form": [KEY_R], "great": [KEY_I, KEY_G], "ally": [KEY_U, KEY_H], "hero1": [KEY_1], "hero2": [KEY_2], "hero3": [KEY_3], "next": [KEY_E], "prev": [KEY_Q], "ok": [KEY_ENTER, KEY_SPACE, KEY_J], "back": [KEY_ESCAPE, KEY_BACKSPACE], "pause": [KEY_ESCAPE, KEY_P], "tree": [KEY_T], "map": [KEY_M, KEY_TAB], "use": [KEY_F], "menu_up": [KEY_W, KEY_UP], "menu_down": [KEY_S, KEY_DOWN], "menu_left": [KEY_A, KEY_LEFT], "menu_right": [KEY_D, KEY_RIGHT]}
+	var B := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "skill": JOY_BUTTON_Y, "dash": JOY_BUTTON_B, "next": JOY_BUTTON_RIGHT_SHOULDER, "prev": JOY_BUTTON_LEFT_SHOULDER, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "down": JOY_BUTTON_DPAD_DOWN, "ok": JOY_BUTTON_A, "back": JOY_BUTTON_B, "pause": JOY_BUTTON_START, "tree": JOY_BUTTON_BACK, "use": JOY_BUTTON_DPAD_UP, "great": JOY_BUTTON_LEFT_STICK, "map": JOY_BUTTON_RIGHT_STICK, "menu_up": JOY_BUTTON_DPAD_UP, "menu_down": JOY_BUTTON_DPAD_DOWN, "menu_left": JOY_BUTTON_DPAD_LEFT, "menu_right": JOY_BUTTON_DPAD_RIGHT}
 	for a in K:
 		InputMap.add_action(a, 0.4)
 		for k in K[a]: var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a, e)
@@ -562,7 +562,7 @@ func _strike_altars(box: Rect2, e: String) -> void:
 ## One blow on one foe: the triangle, then whatever its mark makes of this element.
 func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float, chained := false) -> void:
 	if f.state == "dead": return
-	var great: bool = f.cfg.has("boss"); var m := Elements.matchup(e, f.elem, great); var d := dmg * m * (Elements.REACT_GREAT if great and chained and m > 1 else 1.0) * randf_range(0.92, 1.08) * (1.35 if boon == hero.kit.elem and not chained else 1.0);
+	var great: bool = f.cfg.has("boss"); var m := Elements.matchup(e, f.elem, great); var d := dmg * m * (Elements.REACT_GREAT if great and chained and m > 1 else 1.0) * (Kit.FORM_GREAT if great and hero.form > 0 else 1.0) * randf_range(0.92, 1.08) * (1.35 if boon == hero.kit.elem and not chained else 1.0);
 	var r := Elements.reaction(f.mark, e) if not chained and f.calm <= 0 else ""
 	var crit: bool = not chained and randf() < Kit.CRIT.chance + mods.crit; if crit: d *= Kit.CRIT.times; stop(0.05); shake(5); sfx.hit("punch", 2, 1.35); glow.burst(f.mid, Color("ffd92e"), 14, 240, 30, 4, 0.5)
 	if f.broken: d *= 1.5 if m <= 1 else 1.3
@@ -738,6 +738,7 @@ func _flight() -> void:
 func _recital() -> void:
 	input.hold_jump = false; input.hold_dash = false; input.x = 0.0
 	if mode != "play": return
+	if opts.has("titan") and hero.form <= 0 and tour_t == 0: mods.can_form = 1.0; hero.surge = 100; input.form = hero.state == "free"; return
 	if tour_t == 0: for id in Trees.SHAPE: if not id in Save.run.learned[hero.kit.elem]: Save.run.learned[hero.kit.elem].append(id)
 	if tour_t == 0: refresh(); for i in 3: spawn("brute", Elements.BASE[i], hero.position.x + 100 + i * 40, 6)
 	if tour_t == 0 and float(opts.cast) > 1: tour_t = float(opts.cast) # straight to a later part of it
@@ -746,6 +747,7 @@ func _recital() -> void:
 	input.attack = t > 6.6 and t < 8.2 and fmod(t, 0.12) < 0.02 or t > 9.7 and t < 12.4 and fmod(t, 0.12) < 0.02
 	if at.call(8.3): hero.surge = 100; input.form = true
 	if at.call(13.6): spawn("brute", "fire", hero.position.x + 150, 6); spawn("moth", "grass", hero.position.x - 90, 6)
+	input.great = at.call(0.3) or at.call(12.0)
 	if t > 13.8 and t < 14.6: input.x = 1.0; input.hold_dash = true; input.dash = at.call(13.85); input.skill = at.call(14.5)
 	if at.call(16.2): input.ally = true; input.down = true
 	if t > 17.0 and t < 20.0: input.attack = fmod(t, 0.12) < 0.02
@@ -808,6 +810,7 @@ func _bot(dt: float) -> void:
 		if f.mid.y < hero.mid.y - 34: input.hold_dash = true; if hero.ground and randf() < dt * 5: input.jump = true
 		input.hold_jump = f.mid.y < hero.mid.y - 14
 		if hero.surge >= 100: input.form = true
+		if mods.great > 0 and absf(d) < 130 and hero.ground and hero.team[hero.now].arts.great <= 0 and randf() < dt * 2: input.great = true
 		if absf(d) < 110 and hero.ground and randf() < dt * 0.8: input.skill = true
 		if live.any(func(q): return q.state in ["wind", "strike"] and absf(q.position.x - hero.position.x) < 90) and randf() < dt * 3.0: input.dash = true; input.x = -signf(d)
 		if bot_t <= 0 and hero.team.size() > 1: bot_t = 1.6; input.next = true

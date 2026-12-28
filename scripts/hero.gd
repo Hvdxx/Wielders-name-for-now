@@ -69,7 +69,7 @@ func setup(g: Game, who: String) -> void:
 	game = g; add_child(spr); auras = Aura.pair(self, spr); join(who); spr.setup(id)
 
 ## Someone joins: at first you are alone, and the Braided Stone brings the other two.
-func join(who: String) -> void: team.append({"id": who, "hp": 1.0, "max": 1.0, "cd": 0.0, "down": false, "arts": {"low": 0.0, "high": 0.0, "ally": 0.0, "rush": 0.0, "ward": 0.0}})
+func join(who: String) -> void: team.append({"id": who, "hp": 1.0, "max": 1.0, "cd": 0.0, "down": false, "arts": {"low": 0.0, "high": 0.0, "ally": 0.0, "rush": 0.0, "ward": 0.0, "great": 0.0}})
 
 func want(what: String) -> void: queued = what; queue_t = 0.22 # pressed a little early still counts
 
@@ -148,7 +148,7 @@ func tick(dt: float) -> void:
 	still_t -= dt; spring_t -= dt; edge_t -= dt; turning -= dt; dash_cd -= dt; swap_cd -= dt; safe -= dt; chain_t -= dt; queue_t -= dt; drop -= dt
 	if chain_t <= 0: chain = 0
 	var inp: Dictionary = game.input; var move: float = inp.x
-	for k in ["jump", "attack", "skill", "dash", "form", "ally"]:
+	for k in ["jump", "attack", "skill", "dash", "form", "great", "ally"]:
 		if inp.get(k, false): want(k)
 	if state != "down" and state != "change":
 		for i in team.size():
@@ -287,7 +287,7 @@ func _skid(to: float) -> void: state = "skid"; act_t = 0; spr.face = 1 if to < 0
 
 func _begin(what: String) -> void:
 	queue_t = 0
-	if game.calm() and what in ["skill", "ally", "form"]: return # it is a place for thinking
+	if game.calm() and what in ["skill", "ally", "form", "great"]: return # it is a place for thinking
 	match what:
 		"jump":
 			if game.input.get("down", false) and ground and position.y < game.world.ground(position.x) - 4: drop = 0.22; return
@@ -300,6 +300,9 @@ func _begin(what: String) -> void:
 			if sprint and ground and chain == 0 and game.mods.dive > 0: _do(kit.rush_hit.duplicate(), "attack"); chain_t = act.len + 0.5; chain = 1; game.sfx.hit("dash", -2); return
 			var c: Array = (way.combo if ground else way.air) if form > 0 else string(ground); _do(c[chain % c.size()].duplicate(), "attack"); chain += 1; chain_t = act.len + 0.5
 		"ally": _art("ward" if game.input.get("down", false) and game.mods.ward > 0 else "ally")
+		"great":
+			if game.mods.great <= 0: game.unlearned("great")
+			elif ground or kin == "fire": _art("great")
 		"skill":
 			if sprint and ground and game.mods.rush > 0 and team[now].arts.rush <= 0: _art("rush"); return
 			if game.input.get("down", false) and ground and game.mods.low > 0: _art("low"); return
@@ -382,7 +385,7 @@ func _land() -> void:
 		if form > 0: _power(dmg)
 		else: _skill(dmg); _echo(_skill.bind(dmg * 0.5))
 		return
-	if act.has("art"): _cast(act.art, dmg * (1 + game.mods.power)); if act.art not in ["ally", "ward"]: _echo(_cast.bind(act.art, dmg * 0.5 * (1 + game.mods.power)))
+	if act.has("art"): _cast(act.art, dmg * (1 + game.mods.power)); if act.art not in ["ally", "ward", "great"]: _echo(_cast.bind(act.art, dmg * 0.5 * (1 + game.mods.power)))
 	if act.has("art"): return
 	if act.has("rush"): _rush(dmg); return
 	if act.has("call"): _call(dmg); return
@@ -487,31 +490,49 @@ func _skill(dmg: float) -> void:
 
 ## The great blow of each form: as big as the picture will hold.
 func _power(dmg: float) -> void:
-	game.dusk = 0.9; for i in 7: game.later(0.1 + i * 0.05, func(): for s in [-1, 1]: var x: float = clampf(position.x + s * (30 + i * 40), game.left + 6, game.right - 6); game.glow.spikes(Vector2(x, game.floor_at(x, position.y - 6)), elem, 54, 0.7))
-	game.later(0.5, func(): if form > 0: game.grove.sweep({"fire": "nova", "water": "kraken", "grass": "briars"}[kin], position + Vector2(0, -40), spr.face, elem, 2.0, 0.7); game.shake(16))
+	game.dusk = 0.9; if kin == "fire": for i in 7: game.later(0.1 + i * 0.05, func(): for s in [-1, 1]: var x: float = clampf(position.x + s * (30 + i * 40), game.left + 6, game.right - 6); game.glow.spikes(Vector2(x, game.floor_at(x, position.y - 6)), elem, 54, 0.7))
+	if kin == "fire": game.later(0.5, func(): if form > 0: game.grove.sweep("nova", position + Vector2(0, -40), spr.face, elem, 2.0, 0.7); game.shake(16))
 	var g := game.glow; game.shake(12); game.title_text(kit.power, elem); game.lens.shock(3); game.lens.wave(mid, 300, -8 if kin == "water" else 9, 0.8); game.sfx.hit("roar", -2)
+	great(dmg, true)
+
+## The great art of each element: once in a while at any time, and far greater with nothing held back.
+func great(dmg: float, all: bool) -> void:
+	var g := game.glow; var e := elem; var f := spr.face; var c := position + Vector2(f * 84, 0); var foe := _mark(210); if foe: c.x = foe.position.x
+	c.x = clampf(c.x, game.left + 30, game.right - 30); c.y = float(game.floor_at(c.x, position.y - 6)); safe = maxf(safe, 0.5)
 	match kin:
-		"fire": # there and back, through everyone, too fast to follow; then all of it goes up
-			safe = maxf(safe, 1.0); var x0 := position.x; var f := spr.face
-			for i in 6: game.later(i * 0.075, func():
-				var a := position; var to := clampf(x0 + f * (150.0 if i % 2 == 0 else -110.0), game.left + 14, game.right - 14)
-				for n in 7: position.x = lerpf(a.x, to, n / 7.0); position.y = game.floor_at(position.x, minf(a.y, float(game.world.ground(position.x)))); g.ghost(spr, elem)
-				position = Vector2(to, game.floor_at(to, minf(a.y, float(game.world.ground(to))))); spr.face = 1 if to > a.x else -1; g.shapes.append({"kind": "beam", "p": a + Vector2(0, -26), "q": position + Vector2(0, -26), "elem": elem, "t": 0.0, "len": 0.2}); game.sfx.hit("dash", 0, 1.5); game.shake(6)
-				game.strike(Rect2(minf(a.x, to), minf(a.y, position.y) - 70, absf(to - a.x), 80), dmg * 0.34, elem, 20, false, a.x); game.scar(Vector2((a.x + to) / 2, position.y), elem, 60, 8.0))
-			game.later(0.55, func():
-				game.shake(18); game.sfx.hit("wildfire", 3); game.sfx.hit("slam", 2); game.lens.shock(4); game.flash(0.3, Color("c0e0ff")); for i in range(-5, 6): var x := position.x + i * 30; g.pillar(Vector2(x, game.floor_at(x, position.y - 6)), elem, 0.6, 16)
-				game.strike(Rect2(position.x - 170, position.y - 130, 340, 140), dmg * 1.1, elem, 300, true, position.x); if game.struck.size(): game.impact(position + Vector2(0, -30), elem))
-		"water": # the water goes out, and takes them with it; then it comes back
-			for i in 12: game.later(i * 0.055, func():
-				g.ring(position + Vector2(0, -20), 200 - i * 12, elem, 0.3, 0.4); for foe in game.foes: if not foe.nap and foe.state != "dead" and absf(foe.position.x - position.x) < 280 and not foe.cfg.has("boss"): foe.vel.x = signf(position.x - foe.position.x) * 260; foe.vel.y = minf(foe.vel.y, -30))
-			game.later(0.72, func():
-				game.shake(14); game.sfx.hit("splash", 3, 0.6); game.sfx.hit("slam"); game.lens.wave(mid, 340, 11, 0.8)
-				for i in range(-7, 8): g.jet(position + Vector2(i * 18, 0), Vector2(i * 0.08, -1), elem, 10, 380 - absi(i) * 22, 0.16, 420)
-				game.strike(Rect2(position.x - 160, position.y - 130, 320, 140), dmg * 1.15, elem, 260, true, position.x); game.launch(330))
-		"grass": # what was a seed under every step he took
-			var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + me.max * 0.12); game.tally.count(self, mid + Vector2(0, -40), me.max * 0.12, "heal"); game.sfx.hit("roots", 3); game.sfx.hit("bloom")
-			for i in range(1, 9): game.later(i * 0.05, func():
-				for s in [-1, 1]: var x: float = position.x + s * (24 + i * 27); g.tree(Vector2(x, game.floor_at(x, position.y - 6)), 52 + 40 * randf(), 1.7); g.burst(Vector2(x, position.y - 40), Color("f4b4c4"), 6, 90, 60, 3, 1.4, 30); game.strike(Rect2(x - 15, position.y - 96, 30, 104), dmg * 0.8, elem, 40, true, position.x, "hold"))
+		"fire": # there and back, through everyone, too fast to follow; then all of it goes up, among them (so an odd number of times)
+			var n := 7 if all else 5; safe = maxf(safe, 0.22 + n * 0.13); var x0 := position.x
+			for i in n: game.later(i * 0.075, func():
+				var a := position; var to := clampf(x0 + f * ((150.0 if all else 128.0) if i % 2 == 0 else (-110.0 if all else -60.0)), game.left + 14, game.right - 14)
+				for q in 7: position.x = lerpf(a.x, to, q / 7.0); position.y = game.floor_at(position.x, minf(a.y, float(game.world.ground(position.x)))); g.ghost(spr, e)
+				position = Vector2(to, game.floor_at(to, minf(a.y, float(game.world.ground(to))))); spr.face = 1 if to > a.x else -1; g.shapes.append({"kind": "beam", "p": a + Vector2(0, -26), "q": position + Vector2(0, -26), "elem": e, "t": 0.0, "len": 0.2}); game.sfx.hit("dash", 0, 1.5); game.shake(6 if all else 3)
+				game.strike(Rect2(minf(a.x, to), minf(a.y, position.y) - 70, absf(to - a.x), 80), dmg * 0.34, e, 20, false, a.x); if all: game.scar(Vector2((a.x + to) / 2, position.y), e, 60, 8.0))
+			game.later(n * 0.075 + 0.1, func():
+				game.shake(18 if all else 10); game.sfx.hit("wildfire", 3 if all else 0); game.sfx.hit("slam", 2); game.lens.shock(4 if all else 2); if all: game.flash(0.3, Color("c0e0ff"))
+				var r := 170 if all else 104; for i in range(-5 if all else -3, 6 if all else 4): var x := position.x + i * 30; g.pillar(Vector2(x, game.floor_at(x, position.y - 6)), e, 0.6, 16 if all else 12)
+				game.strike(Rect2(position.x - r, position.y - 130, r * 2, 140), dmg * 1.1, e, 300, true, position.x))
+		"water": # a sphere lifts them off their feet, and what lives under the water comes up through it
+			var z := 1.3 if all else 0.86; var p := c + Vector2(0, -88 * z); var r := 74 * z; game.sfx.hit("splash", 2, 0.6); g.great("sphere", p, 1, e, z, 0.95); g.great("front", p, 1, e, z, 0.95); game.lens.wave(p, 200 * z, -7, 0.7)
+			for i in 26: game.later(i * 0.032, func():
+				g.jet(c + Vector2(randf_range(-r, r), 0), Vector2(0, -1), e, 2, 260, 0.14, 60)
+				for q in game.foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("boss") and absf(q.position.x - c.x) < r + 70: q.vel = Vector2.ZERO; q.ground = false; q.position = q.position.lerp(p + Vector2(sin(i * 0.4 + q.get_instance_id() % 7) * r * 0.42, cos(i * 0.4 + q.get_instance_id() % 7) * r * 0.24 + q.cfg.h * 0.4), 0.2))
+			for i in 4: game.later(0.26 + i * 0.13, func(): game.strike(Rect2(c.x - r, p.y - r, r * 2, c.y - p.y + r), dmg * 0.24, e, 0, false, c.x))
+			game.later(0.84, func():
+				game.shake(18 if all else 11); game.sfx.hit("roar", 1, 0.8); game.sfx.hit("splash", 3, 0.7); game.lens.wave(p, 300 * z, 10, 0.7); g.great("leviathan", c + Vector2(4 * f, 0), f, e, z * 1.08, 1.0); if all: for s in [-1, 1]: var x := clampf(c.x + s * 128, game.left + 40, game.right - 40); g.great("leviathan", Vector2(x, game.floor_at(x, c.y - 6)), -s, e, 0.9, 0.9)
+				g.burst(p, e, 60, 330, 90, 5, 0.9, 420); for i in range(-4, 5): g.jet(c + Vector2(i * 14, 0), Vector2(i * 0.08, -1), e, 6, 340 - absi(i) * 26, 0.16, 420)
+				var w := 160.0 if all else r + 14; game.strike(Rect2(c.x - w, c.y - 180, w * 2, 190), dmg * 1.35, e, 200, true, c.x); game.launch(330)
+				game.patch(c, "wet", 60); if all: game.scar(c, e, 90, 8.0))
+		"grass": # what sleeps under the wood puts its two hands together
+			var z := 1.12 if all else 0.8; var apart := 118.0 * z; game.sfx.hit("roots", 3, 0.7); game.lens.wave(c, 180 * z, 5, 0.6); g.burst(c, e, 20, 120, 60, 3, 0.8)
+			for i in 10: game.later(i * 0.02, func(): for s in [-1, 1]: var x: float = c.x + s * i * apart / 9; g.jet(Vector2(x, game.floor_at(x, c.y - 6)), Vector2(0, -1), e, 3, 130, 0.6, 260)) # the ground knows first
+			game.later(0.14, func(): game.shake(7); game.sfx.hit("slam", -2, 0.8); for s in [-1, 1]: var x: float = c.x + s * apart; g.great("hand", Vector2(x, game.floor_at(x, c.y - 6)), -s, e, z, 1.15, -s * apart * 0.62))
+			for i in 16: game.later(0.14 + i * 0.03, func(): for q in game.foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("boss") and absf(q.position.x - c.x) < apart + 40: q.position.x = lerpf(q.position.x, c.x + signf(q.position.x - c.x) * 10, 0.16); q.held = maxf(q.held, 0.15))
+			game.later(0.3, func(): game.strike(Rect2(c.x - apart, c.y - 110, apart * 2, 120), dmg * 0.4, e, 0, false, c.x, "hold"))
+			game.later(0.72, func(): # and there it is
+				game.shake(20 if all else 13); game.stop(0.08); game.sfx.hit("slam", 4, 0.8); game.sfx.hit("roots", 3); game.lens.shock(3); game.lens.wave(c + Vector2(0, -80 * z), 260 * z, 10, 0.6); g.burst(c + Vector2(0, -90 * z), e, 60, 330, 30, 5, 1.0, 90); g.burst(c + Vector2(0, -90 * z), Color("f4b4c4"), 34, 260, 40, 4, 1.4, 40)
+				game.strike(Rect2(c.x - apart * 0.8, c.y - 180, apart * 1.6, 190), dmg * 1.8, e, 40, true, c.x, "hold")
+				game.patch(c, "rooted", 60)
+				if all: var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + me.max * 0.12); game.tally.count(self, mid + Vector2(0, -40), me.max * 0.12, "heal"); game.scar(c, e, 100, 8.0); for s in [-1, 1]: var x: float = c.x + s * 150; g.tree(Vector2(x, game.floor_at(x, c.y - 6)), 96, 1.6))
 
 ## What the tree adds to the end of a string: an explosion, a second wave, or five blades.
 func _edge(p: Vector2, dmg: float) -> void:
@@ -536,6 +557,7 @@ func _call(dmg: float) -> void:
 ## The arts, once they land.
 func _cast(which: String, dmg: float) -> void:
 	var f := spr.face; var g := game.glow; var e := elem
+	if which == "great": great(dmg, form > 0); return
 	match which + "_" + kin:
 		"low_fire": # it breaks out on both sides, further each time
 			game.shake(6); game.sfx.hit("wildfire")

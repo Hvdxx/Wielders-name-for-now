@@ -265,7 +265,7 @@ func _options() -> void:
 
 func _help() -> void:
 	panel(Rect2(40, 36, 560, 290)); runes(Vector2(320, 74), "HOW TO PLAY", "root", 1)
-	var rows := [["A D", "walk either way"], ["SPACE", "jump, hold to rise"], ["J / CLICK", "attack"], ["K / RIGHT CLICK", "skill, once learned"], ["S+K, K in air, K running", "arts, once learned"], ["U, S + U", "companion, ward"], ["L / SHIFT", "dash, hold to sprint and fly"], ["T / M", "skill tree, map"], ["R", "let it all out"], ["Q E / 1 2 3", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT, SKILL", "attack"], ["DASH, JUMP", "sprint, then fly"], ["TREE, MAP", "learn, travel"], ["FORM", "let it all out"], ["CALL", "your companion"], ["SWAP", "trade places"]]
+	var rows := [["A D", "walk either way"], ["SPACE", "jump, hold to rise"], ["J / CLICK", "attack"], ["K / RIGHT CLICK", "skill, once learned"], ["S+K, K in air, K running", "arts, once learned"], ["I", "great art, once learned"], ["U, S + U", "companion, ward"], ["L / SHIFT", "dash, hold to sprint and fly"], ["T / M", "skill tree, map"], ["R", "let it all out"], ["Q E / 1 2 3", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT, SKILL", "attack"], ["DASH, JUMP", "sprint, then fly"], ["TREE, MAP", "learn, travel"], ["FORM", "let it all out"], ["CALL, ART", "companion, great art"], ["SWAP", "trade places"]]
 	for i in rows.size(): text(Vector2(176, 92 + i * 16), rows[i][0], 12, Color("f5d27a"), 2); text(Vector2(188, 92 + i * 16), rows[i][1], 12)
 	var tips_ := ["Fire beats grass, grass beats water, water beats fire.", "Two different elements on one foe react.", "You begin with little: the skill tree holds the rest. Shrines can be entered. Each hides a riddle, and an ability for whoever solves it.", "Enter a land too early and it kills you."]
 	for i in 4: para(Vector2(396, 92 + [0, 56, 96, 168][i]), tips_[i], 186, 12)
@@ -381,11 +381,11 @@ func _party() -> void:
 	if full: text(P + Vector2(24, 4), ("R: " if not game.touch.on else "FORM: ") + h.kit.form, 12, Elements.color(e2, 2 if fmod(game.clock, 0.6) < 0.4 else 3))
 
 ## The arts you have learned, each with how soon it is ready.
-const ICONS := ["root", "hit1", "hit2", "hit3", "art1", "art2", "art3", "call", "form", "long", "deep", "high", "rush", "ward", "edge", "str4", "str5", "str6", "leap", "dive", "soar", "ally"]
+const ICONS := ["root", "hit1", "hit2", "hit3", "art1", "art2", "art3", "call", "form", "long", "deep", "high", "rush", "ward", "edge", "str4", "str5", "str6", "leap", "dive", "soar", "ally", "great"]
 static var icons: Texture2D = load("res://assets/type/icons.png")
 func icon(p: Vector2, id: String, c: Color, z := 1.0) -> void: draw_texture_rect_region(icons, Rect2((p - Vector2(5.5, 5.5) * z).round(), Vector2(11, 11) * z), Rect2(ICONS.find(id) * 11, 0, 11, 11), c)
 func _arts(m: Dictionary, p: Vector2, e: String) -> void:
-	for q in [["low", "deep"], ["high", "high"], ["rush", "rush"], ["ally", "ally"], ["ward", "ward"]]:
+	for q in [["great", "great"], ["low", "deep"], ["high", "high"], ["rush", "rush"], ["ally", "ally"], ["ward", "ward"]]:
 		if game.mods[q[0]] <= 0: continue
 		var k: float = 1 - m.arts[q[0]] / Kit.ARTS[m.id][q[0]].cd; var r := Rect2(p, Vector2(15, 13)); draw_rect(r, Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(13, 11)), Color("241e2c")); draw_rect(Rect2(p + Vector2(1, 1 + 11 * (1 - k)), Vector2(13, 11 * k)), Elements.color(e, 0 if k < 1 else 1)); icon(p + Vector2(7.5, 6.5), q[1], Color.WHITE if k >= 1 else Color("8a8088")); p.x += 18
 
@@ -439,7 +439,7 @@ func _tree() -> void:
 		var n: Dictionary = Trees.SHAPE[id]; if n.from == "": continue
 		var a := _node(n.from); var b := _node(id); var got: bool = id in L; for k in 24: var t := k / 23.0; var p := a.lerp(b, t) + Vector2(sin(t * PI) * 5 * signf(b.x - a.x), 0); draw_rect(Rect2(p.round() - Vector2(1, 1), Vector2(3, 3) if got else Vector2(2, 2)), c if got else Color("3e3646"))
 	for id in Trees.SHAPE: # each thing to learn is a flame, a drop or a leaf, and what they open into
-		var p := _node(id); var got: bool = id in L; var can := Trees.can(id, L, lv); var big_: bool = id in ["root", "form", "deep", "high", "ally", "rush", "ward", "edge"]; buttons.append({"id": id, "r": Rect2(p - Vector2(23, 23), Vector2(46, 46))})
+		var p := _node(id); var got: bool = id in L; var can := Trees.can(id, L, lv); var big_: bool = id in ["root", "form", "great", "deep", "high", "ally", "rush", "ward", "edge"]; buttons.append({"id": id, "r": Rect2(p - Vector2(23, 23), Vector2(46, 46))})
 		var s := Elements.EVOLVED[e] as String if id in ["call", "form", "long"] else e; var row_ := ORDER_.find(s); var col := (2 if got else 1 if can else 0) + (3 if big_ else 0); var lift := sin(game.clock * 2 + p.x) * 1.5 if got or can else 0.0; var at := p + Vector2(0, lift)
 		if id == node_ or can: draw_texture_rect(Game.haze, Rect2(at - Vector2(34, 34), Vector2(68, 68)), false, Color(Elements.color(s, 2) if id != node_ else Color.WHITE, 0.55 if id == node_ else 0.25 + 0.2 * sin(game.clock * 5)))
 		draw_texture_rect_region(nodes, Rect2((at - Vector2(23, 23)).round(), Vector2(46, 46)), Rect2(col * 46, row_ * 46, 46, 46), Color.WHITE if id != node_ else Color(1.25, 1.25, 1.25))
