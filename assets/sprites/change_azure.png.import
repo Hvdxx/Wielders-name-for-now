@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlfuwrklkmu58"
-path="res://.godot/imported/maren_t.png-29a188764b6c31e2e6cccf76b1d0fb33.ctex"
+uid="uid://7y64s1csb1k"
+path="res://.godot/imported/change_azure.png-68115c325ca797707bfb272cafb24bc0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/maren_t.png"
-dest_files=["res://.godot/imported/maren_t.png-29a188764b6c31e2e6cccf76b1d0fb33.ctex"]
+source_file="res://assets/sprites/change_azure.png"
+dest_files=["res://.godot/imported/change_azure.png-68115c325ca797707bfb272cafb24bc0.ctex"]
 
 [params]
 

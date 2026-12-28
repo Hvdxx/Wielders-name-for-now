@@ -13,7 +13,7 @@ KINDS = ['over', 'under', 'thrust', 'turn', 'rise', 'fall']
 PAL = { # the dark twin, deep, middle, light, the core
     'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#163a78', '#2470b8', '#48b4dc', '#a8ecf4', '#ffffff'),
     'grass': ('#28341e', '#56662e', '#8f9a44', '#d4d47c', '#fbf6cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
-    'azure': ('#1c2280', '#3558f0', '#6c9cff', '#c4e0ff', '#ffffff'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
+    'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
     'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#34205e', '#7650c0', '#a88cec', '#dccaff', '#ffffff')}
 R = np.random.default_rng(5); T = R.random((97, 97)); YY, XX = np.mgrid[0:H * F, 0:W * F].astype(np.float32); XX = (XX + .5) / F - OX; YY = (YY + .5) / F - OY
 def soft(a, b):
@@ -97,7 +97,7 @@ def picture(fam, kind, f):
     c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
 
 
-PATHS = {k: [Path(*q) for q in v] for k, v in SHAPES.items()}
+PATHS = {k: [Path(*q) for q in v] for k, v in SHAPES.items()} if __name__ == "__main__" else {}
 def make(elems):
     A = np.zeros((H * len(KINDS), W * 6), np.uint8)
     for r, k in enumerate(KINDS):

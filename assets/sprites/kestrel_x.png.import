@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://br4i3xb6utg10"
-path="res://.godot/imported/kestrel_t.png-262c0d1df19c80a80cefd11d32d91997.ctex"
+uid="uid://bp7lpsr7rqgiv"
+path="res://.godot/imported/kestrel_x.png-f05cae49f18b60204e1df8cffb02b8d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kestrel_t.png"
-dest_files=["res://.godot/imported/kestrel_t.png-262c0d1df19c80a80cefd11d32d91997.ctex"]
+source_file="res://assets/sprites/kestrel_x.png"
+dest_files=["res://.godot/imported/kestrel_x.png-f05cae49f18b60204e1df8cffb02b8d2.ctex"]
 
 [params]
 

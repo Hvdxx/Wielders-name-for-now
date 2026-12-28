@@ -116,8 +116,14 @@ Anything large that an attack draws goes behind the fighters (`Fx._back`); only 
 ## Rivals
 You choose one hero. The other two wait by a fire in their own lands (`Kit.RIVALS`, `scripts/rival.gd`): talk to them and you fight, one on one, in their hall. They use their own moves, slip away when crowded, and at half strength become their titan. Beat them and they join. The Braided Stone no longer calls anyone; while you hold it, whoever you trade places with arrives in the middle of a blow.
 
-## Titans
-With nothing held back a hero becomes something about twice their height (`tools/build_titans.py`): Ashka a horned knight of blue fire, Maren a queen of the deep with a trident, Linden an oak in flower. They keep the speed and the string of the form. The large shapes of a blow are drawn behind so big a body (`game.grove`).
+## Forms
+With nothing held back a hero stays their own size, and their element takes them over (`up` in the painters of `tools/build_sprites.py`, sheets `<hero>_x`). Ashka is burnt black and split with orange light, his arms and feet are only flame, and his mane burns blue and orange at once. Maren is water that has kept her shape, with fins, and a hem that reaches. Linden's skin is bark, sap shines in the cracks, and he is in blossom. Kestrel has wings, and from the waist down there is only wind. They keep every move they have, and gain a few. Rivals do the same at half strength.
+
+Letting go takes a second and a half (`Fx.change`, `Game.gather`, painted by `tools/build_changes.py`): the element comes in from all round in the hero's own colours, turns to the colours of the form, shuts round them (a flame, a sphere, a bud, a funnel), strains, flashes, and breaks.
+
+## Nothing is written over anything else
+
+Every line on the screen claims its place (`Hud.claim`). Fixed things come first, then one banner at a time in the middle, then whatever floats in the world, which looks for the nearest room (`Hud.put`) or waits. Figures over a fight stack upward and keep off everything else. Run with `-- overlap` and the game prints any two lines that touch; it should print nothing.
 
 ## The great ones
 Every boss has a balance bar under its health: fill it and it staggers, cannot act for three seconds and takes half as much again. Below half they chain attacks and gain two new ones; below a quarter comes a last stand. The Kiln takes half until its door is open. Patterns anyone can call are in `scripts/foe.gd` (`pat_vents`, `pat_closing`, `pat_gap`); there is always somewhere to stand.

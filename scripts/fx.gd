@@ -61,9 +61,26 @@ func _stroke(s: Dictionary) -> void:
 	var cut := Rect2(0, 0, 240, 176)
 	if s.row == 3: cut = Rect2(0, 0, 240, 95) if s.part == 1 else Rect2(0, 95, 240, 81)
 	draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("strokes_" + s.elem), Rect2(cut.position - Vector2(104, 104), cut.size), Rect2(cut.position + Vector2(i * 240, s.row * 176), cut.size)); draw_set_transform(Vector2.ZERO)
+## Someone lets go of themselves (painted by tools/build_changes.py): it comes in, shuts round them, and breaks. secs: until it breaks.
+func change(p: Vector2, e0: String, e1: String, secs: float, from := 0.0) -> void:
+	for q in [self, game.grove]: q.shapes.append({"kind": "change", "p": p, "e0": e0, "e1": e1, "len": secs + 0.42, "till": secs / (secs + 0.42), "t": from, "part": int(q == game.grove)})
+func _change(s: Dictionary) -> void:
+	var u: float = s.t / s.till; var i := 0
+	if u < 0.52: i = mini(7, int(u / 0.52 * 8))
+	elif u < 0.92: i = 8 + int((u - 0.52) * s.till * s.len * 13) % 4
+	elif u < 1.0: i = 12
+	else: i = mini(16, 13 + int((s.t - s.till) / (1 - s.till) * 4))
+	var e: String = s.e0 if u < 0.34 else s.e1; var cut := Rect2(0, 0, 240, 200); var shut := i >= 8
+	if s.part == 1: # what goes behind them, and the glow of it on the air
+		var g := 60.0 + 110.0 * minf(u, 1); draw_texture_rect(Game.haze, Rect2(s.p + Vector2(-g, -38 - g), Vector2(g, g) * 2), false, Color(Elements.color(e, 1), 0.2 + 0.45 * minf(u, 1) if u < 1 else 0.6 * (1 - s.t) / (1 - s.till))); if shut: return
+		cut = Rect2(0, 0, 240, 118)
+	elif not shut: cut = Rect2(0, 118, 240, 82)
+	var j := Vector2(randf_range(-1, 1), 0) * (2.0 * u if shut and i < 12 else 0.0); draw_texture_rect_region(sheet("change_" + e), Rect2((s.p + j).round() + Vector2(-120, -166) + cut.position, cut.size), Rect2(cut.position + Vector2(i * 240, 0), cut.size))
 const AS_STROKE := {"claws": "over", "wings": "turn", "koi": "turn", "frond": "over", "briars": "turn", "gust": "over"}
 func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void:
 	if AS_STROKE.has(row): stroke(AS_STROKE[row], p, face, elem, z * 0.88, secs, rot, go); return
+	if row == "cyclone" and game != null: for i in 3: game.later(i * 0.05, func(): stroke("turn", p + Vector2(0, 14 - i * 26 * z), face if i % 2 else -face, elem, minf(1.1, z) * (0.74 + i * 0.13), secs * 0.8))
+	if row == "cyclone" and game != null: return
 	_back().shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A picture from the called things, seen for a moment: a fist, a head, a wave.
 func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void:
@@ -155,6 +172,7 @@ func _draw() -> void:
 			"slash": _slash(s)
 			"pic": _pic(s)
 			"stroke": _stroke(s)
+			"change": _change(s)
 			"sweep": var i := mini(5, int(pow(s.t, 0.8) * 6)); draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("sweeps"), Rect2(-96, -70, 192, 120), Rect2(i * 192, s.row * 120, 192, 120), _calm(s.elem, minf(1, (1 - s.t) * 5))); draw_set_transform(Vector2.ZERO)
 			"whip": _whip(s)
 			"great": _great(s)

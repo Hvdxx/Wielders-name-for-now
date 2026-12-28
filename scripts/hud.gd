@@ -151,12 +151,26 @@ func _button(id: String, r: Rect2, label := "", size := 14, c := Color("f0e6d2")
 	return on
 func _gem(p: Vector2, c: Color) -> void: for i in 4: draw_rect(Rect2((p + Vector2(i - 3, -i)).round(), Vector2(1, i * 2 + 1)), c); draw_rect(Rect2((p + Vector2(4 - i, -i)).round(), Vector2(1, i * 2 + 1)), c)
 
+## Every line that is written claims its place in `taken`, and nothing else may be written there. What belongs somewhere (text, runes)
+## goes first; what floats about in the world (put) looks for room near where it wanted to be, or waits. `seen` is for the test (overlap).
+var taken: Array[Rect2] = []
+var seen := []
+static func box(p: Vector2, s: String, size: int, al := 0) -> Rect2: var z := Fx.fit(size); var w := Fx.cut(size).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; var u := z / 16.0; return Rect2((p - Vector2(w * al * 0.5, 0)).round() + Vector2(0, -11 * u), Vector2(w, 14 * u))
+func claim(r: Rect2, what: String) -> void: taken.append(r); if game.opts.has("overlap"): seen.append([r, what])
+func room(r: Rect2) -> bool: return r.position.x >= 0 and r.end.x <= 640 and r.position.y >= 2 and r.end.y <= 358 and not taken.any(func(q): return q.intersects(r))
 func text(p: Vector2, s: String, size := 12, c := Color("f0e6d2"), al := 0, edge := 3) -> void:
-	var font := Fx.cut(size); size = Fx.fit(size)
+	if s == "" or c.a <= 0.01: return
+	claim(box(p, s, size, al), s); var font := Fx.cut(size); size = Fx.fit(size)
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; p = (p - Vector2(w * al * 0.5, 0)).round()
 	if edge: draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge, Color(0.05, 0.03, 0.08, c.a))
 	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
-func para(p: Vector2, s: String, w: float, size := 12, c := Color("d0c2b0"), al := HORIZONTAL_ALIGNMENT_LEFT) -> void: draw_multiline_string(Fx.cut(size), p.round(), s, al, w, Fx.fit(size), -1, c)
+## Write it as near to p as there is room, looking first the way it is told (up -1, down 1). Says whether it could.
+func put(p: Vector2, s: String, size := 12, c := Color("f0e6d2"), al := 0, way := -1, far := 60) -> bool:
+	var r := box(p, s, size, al); p.x += clampf(r.position.x, 4, 636 - r.size.x) - r.position.x; r = box(p, s, size, al)
+	for d in range(0, far, 2): for q in [way, -way]: if room(Rect2(r.position + Vector2(0, d * q), r.size)): text(p + Vector2(0, d * q), s, size, c, al); return true
+	return false
+func para(p: Vector2, s: String, w: float, size := 12, c := Color("d0c2b0"), al := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var z := Fx.cut(size).get_multiline_string_size(s, al, w, Fx.fit(size)); claim(Rect2(p + Vector2((w - z.x) / 2 if al == HORIZONTAL_ALIGNMENT_CENTER else 0.0, -11), z - Vector2(0, 4)), s); draw_multiline_string(Fx.cut(size), p.round(), s, al, w, Fx.fit(size), -1, c)
 
 func bar(r: Rect2, k: float, c: Color, ease_id = null) -> void:
 	draw_rect(r.grow(1), Color("0d0912")); draw_rect(r, Color("2a2230"))
@@ -173,7 +187,8 @@ func rune_width(s: String, z := 1.0) -> float:
 	return w - 4.6 * z
 func runes(p: Vector2, s: String, way: String, al := 0, a := 1.0, z := 1.0, t := -1.0) -> void:
 	s = s.to_upper(); if not runes_.has(way): runes_[way] = load("res://assets/type/runes_%s.png" % way)
-	var x := p.x - rune_width(s, z) * al * 0.5; var n := 0
+	var x := p.x - rune_width(s, z) * al * 0.5; var n := 0; if a <= 0.01: return
+	claim(Rect2(x, p.y - 28 * z, rune_width(s, z), 30 * z), s)
 	for ch in s:
 		var k: int = RUNES.order.find(ch); if k >= 0:
 			var u := 1.0 if t < 0 else clampf(t * 5 - n * 0.22, 0, 1); var pop := 1.0 + 0.6 * sin(u * PI) * float(t >= 0) * (1 - u); var bob := sin(game.clock * 2.6 + n * 0.8) * 0.8 * z
@@ -191,7 +206,8 @@ func sign_(p: Vector2, e: String, c: Color, z := 1.0) -> void:
 	draw_texture_rect_region(signs, Rect2((p + Vector2(3.5, 3.5) * z - Vector2(n, n) / 2).round(), Vector2(n, n)), Rect2(ORDER_.find(e) * 28, (j + (3 if off else 0)) * 28, n, n), Color(k, k, k, c.a) if not off else Color(1, 1, 1, c.a))
 
 func _draw() -> void:
-	buttons = []
+	if game.opts.has("overlap"): _clash()
+	buttons = []; taken = []; seen = []
 	if game.white > 0: draw_rect(Rect2(0, 0, 640, 360), Color(game.white_c, game.white))
 	match page:
 		"title": _title()
@@ -199,8 +215,7 @@ func _draw() -> void:
 		"load": _loading()
 		"options": dim(0.72 if from == "paused" else 0.5); _options()
 		"help": dim(0.72 if from == "paused" else 0.5); _help()
-		"paused", "dead": pass # nothing else to look at
-		_: _world_hud()
+		"play": _world_hud()
 	match page:
 		"paused": _paused()
 		"tree": _tree()
@@ -337,44 +352,61 @@ func _help() -> void:
 
 # ------------------------------------------------------------------ in the world
 func _world_hud() -> void:
-	_over_foes(); _party()
-	if warn.size():
-		var k := clampf(game.danger, 0, 1); var pulse := 0.5 + 0.5 * sin(game.clock * 6); for i in 6: draw_rect(Rect2(i * 7, i * 7, 640 - i * 14, 360 - i * 14), Color(0.62, 0.08, 0.08, (0.2 - i * 0.03) * k * (0.6 + 0.4 * pulse)), false, 7)
-		runes(Vector2(320, 172), "TURN BACK", "fire", 1, k); text(Vector2(320, 190), warn.why, 13, Color(Color("f0e6d2"), k), 1); text(Vector2(320, 206), "You are level %d. Come back at level %d." % [Save.run.level, warn.lv], 12, Color(Color("d8ccb4"), k), 1)
-	if near in ["rival", "beast"] and big.get("t", 9.0) < 4.0: big.t = 9.0 # one thing at a time
+	var h := game.hero; var lore_: bool = words.size() > 0 and words.t < 3.4
+	if game.touch.on: for b in Touch.BUTTONS: if game.touch.shows(b): var q: Array = Touch.BUTTONS[b]; taken.append(Rect2(q[0] - Vector2(q[1], q[1]), Vector2(q[1], q[1]) * 2))
+	_party(lore_); _great_one(game.boss)
+	if game.run_n > 2: var a := minf(1, game.run_t * 2); var pop := 1.0 - clampf((game.run_t - 2.0) * 5, 0, 1); text(Vector2(628, 98 - 3 * (1 - pop)), str(game.run_n), 28 if pop > 0.5 else 36, Color(Elements.color(h.elem, 2 if game.run_n < 20 else 3), a), 2, 5); text(Vector2(628, 116), "HITS", 12, Color(Color("d8ccb4"), a), 2)
+	# one thing at a time has the middle of the screen
+	if near in ["rival", "beast"] and big.get("t", 9.0) < 4.0: big.t = 9.0
 	if big.has("land") and big.t < 3.5 and (game.run_n > 0 or game.boss != null): big.t = 3.5 # a fight comes first
-	if big.size() and big.t < 4.2 and page == "play":
-		var a := minf(minf(1, big.t * 2), (4.2 - big.t) * 2); var c := Color("f0e6d2") if big.e == "" else Elements.color(big.e, 2)
-		if big.has("land"): _sign_of(big.land, big.t, a)
-		else: runes(Vector2(320, 104), big.a, way_(big.e), 1, a, 1.0, big.t)
-		text(Vector2(320, 172 if big.has("land") else 128), big.b, 12, Color("f0d8b4", a), 1)
-	if cry.size() and cry.t < 1.6 and (prize.is_empty() or prize.t > 6.0) and (big.is_empty() or not big.has("land") or big.t > 4.0): runes(Vector2(320, 76 if big.is_empty() or big.t > 4.0 else 50), cry.a, way_(cry.e), 1, minf(1, (1.6 - cry.t) * 3), 1.0, cry.t)
-	if words.size() and words.t < 3.4:
+	var low_ := 34.0 if game.boss != null else 0.0; var free_ := true
+	if warn.size() and game.danger > 0.06:
+		var k := clampf(game.danger, 0, 1); var pulse := 0.5 + 0.5 * sin(game.clock * 6); for i in 6: draw_rect(Rect2(i * 7, i * 7, 640 - i * 14, 360 - i * 14), Color(0.62, 0.08, 0.08, (0.2 - i * 0.03) * k * (0.6 + 0.4 * pulse)), false, 7)
+		runes(Vector2(320, 172), "TURN BACK", "fire", 1, k); text(Vector2(320, 190), warn.why, 13, Color(Color("f0e6d2"), k), 1); text(Vector2(320, 206), "You are level %d. Come back at level %d." % [Save.run.level, warn.lv], 12, Color(Color("d8ccb4"), k), 1); free_ = false
+	if free_ and prize.size() and prize.t >= 0 and prize.t < 6.0:
+		var a := minf(minf(1, prize.t * 2), 6 - prize.t); draw_texture_rect(Game.haze, Rect2(120, 36, 400, 150), false, Color(0.02, 0.02, 0.04, 0.8 * a)); runes(Vector2(320, 92), prize.b.gift, way_(prize.b.elem), 1, a, 1.0, prize.t); text(Vector2(320, 116), ("From " + prize.b.name.capitalize() + ": " if prize.b.name != "" else "") + prize.b.gives, 12, Color("f5d27a", a), 1); text(Vector2(320, 134), prize.b.get("more", "And one more thing to learn, for each of you"), 12, Color("d8ccb4", a), 1); free_ = false
+	if free_ and big.size() and big.t < 4.2:
+		var a := minf(minf(1, big.t * 2), (4.2 - big.t) * 2); free_ = false
+		if big.has("land"): _sign_of(big.land, big.t, a); claim(Rect2(180, 8, 280, 150), big.land)
+		else: runes(Vector2(320, 104 + low_), big.a, way_(big.e), 1, a, 1.0, big.t)
+		text(Vector2(320, 176 if big.has("land") else 128 + low_), big.b, 12, Color("f0d8b4", a), 1)
+	if free_ and near == "beast": free_ = false; runes(Vector2(320, 92), sleeper, "stone", 1, 0.9); text(Vector2(320, 112), "It sleeps", 12, Color("d8ccb4"), 1)
+	if free_ and near == "rival": free_ = false; runes(Vector2(320, 84), rival.to_upper(), Kit.HEROES[rival].elem, 1); text(Vector2(320, 106), Kit.RIVALS[rival].line, 12, Color("f0e6d2"), 1); text(Vector2(320, 122), "Best met at level %d" % Kit.RIVALS[rival].lv, 12, Color("a89c8c") if Save.run.level >= Kit.RIVALS[rival].lv else Color("ff8a78"), 1)
+	if free_ and asleep.size(): free_ = false; runes(Vector2(320, 92), asleep.name, "stone", 1, 0.9); text(Vector2(320, 112), "It sleeps. It would wake for someone of level %d" % asleep.lv, 12, Color("d8ccb4"), 1)
+	if cry.size() and cry.t < 1.6: # what has just been let loose finds the nearest gap under all that
+		var w := rune_width(cry.a.to_upper()); for y in range(80, 260, 6): if room(Rect2(320 - w / 2, y - 28, w, 30)): runes(Vector2(320, y), cry.a, way_(cry.e), 1, minf(1, (1.6 - cry.t) * 3), 1.0, cry.t); break
+	if lore_:
 		var a := minf(minf(1, words.t * 3), (3.4 - words.t) * 2); draw_rect(Rect2(0, 360 - 44 * a, 640, 44 * a), Color("08060c"))
 		for i in 2: text(Vector2(320, 334 + i * 16), words.k.lore[i], 13, Color("f0e6d2", clampf(words.t * 2 - i * 0.9, 0, 1) * a), 1)
-	if page != "play": return
-	if said.size() and said.t < 1.5: var a := minf(1, (1.5 - said.t) * 4); text(Vector2(12, party_y + 12 + 6 * maxf(0, 1 - said.t * 8)), said.s, 13, Color(Elements.color(said.e, 2), a))
-	for i in notes.size(): text(Vector2(320, 336 - i * 15), notes[-1 - i].s, 12, Color("d8ccb4", minf(1, (4 - notes[-1 - i].t) * 2)), 1)
-	var key := "F" if not game.touch.on else "USE"; var hp: Vector2 = game.hero.position + game.stage.position + Vector2(0, -72)
-	var h := game.hero
+		taken.append(Rect2(0, 316, 640, 44))
+	elif game.hall and not game.hall.puz.solved: put(Vector2(338, 352), game.hall.data.hint, 12, Color("d8ccb4"), 1, -1, 40)
+	if said.size() and said.t < 1.5: put(Vector2(12, party_y + 14), said.s, 13, Color(Elements.color(said.e, 2), minf(1, (1.5 - said.t) * 4)), 0, 1)
+	for i in notes.size(): put(Vector2(320, 336 - i * 15), notes[-1 - i].s, 12, Color("d8ccb4", minf(1, (4 - notes[-1 - i].t) * 2)), 1, -1, 90)
+	# what you could do here, over your head; then what the things near you are
+	var key := "F" if not game.touch.on else "USE"; var hp: Vector2 = h.position + game.stage.position + Vector2(0, -78); var do: String = ""; var dc := Color("fff0c0")
+	match near:
+		"hall": var at_: Array = Puzzle.HALLS.filter(func(q): return absf(q.at - h.position.x) < 60); do = key + ": " + ("go back in" if at_.size() and at_[0].boon in Save.run.boons else "enter the shrine")
+		"beast": do = key + ": wake it"
+		"rival": do = key + ": challenge"
+		"door": do = key + ": leave"
+		"work": do = key + " or attack"
+		"gate": do = key + ": ride the wind " + ("up" if h.position.x < World.X1 else "down")
+		"camp": do = key + ": skill tree"; dc = Color("f5d27a")
+		"shrine": do = key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)"; dc = Color("8df0ff")
+	if do != "": put(hp, do, 12, dc, 1, -1, 120)
 	if h.kin in ["fire", "wind"] and (h.aloft or h.fuel < 0.99): var p: Vector2 = (h.position + game.stage.position + Vector2(-14, 8)).round(); draw_rect(Rect2(p, Vector2(28, 4)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(26 * h.fuel, 2)), Elements.color(h.elem, 2 if h.fuel > 0.25 or fmod(game.clock, 0.2) < 0.1 else 0))
-	if game.run_n > 2: var a := minf(1, game.run_t * 2); var pop := 1.0 - clampf((game.run_t - 2.0) * 5, 0, 1); text(Vector2(628, 96 - 3 * (1 - pop)), str(game.run_n), 28 if pop > 0.5 else 36, Color(Elements.color(h.elem, 2 if game.run_n < 20 else 3), a), 2, 5); text(Vector2(628, 112), "HITS", 12, Color(Color("d8ccb4"), a), 2)
 	for q in game.world.altars:
 		if absf(q.x - h.position.x) > 130 or q.braid and not Save.run.stone and game.trial < 0: continue
-		var p: Vector2 = Vector2(q.x, game.world.ground(q.x) - 150) + game.stage.position; sign_(p + Vector2(-9, -26), q.elem, Elements.color(q.elem, 2 if q.heat > 0.5 else 0) if q.spent <= 0 else Color("4a4250"), 2.0)
-		text(p, "STRIKE THE SHRINE" if q.heat > 0.5 else "it is spent" if q.spent > 0 else "it is stirring" if q.t > 2.0 else "it sleeps", 12, Elements.color(q.elem, 2) if q.heat > 0.5 else Color("a89c8c"), 1)
-	if near == "hall": var at_: Array = Puzzle.HALLS.filter(func(q): return absf(q.at - h.position.x) < 60); var got: bool = at_.size() and at_[0].boon in Save.run.boons; text(hp, key + ": " + ("go back in" if got else "enter the shrine"), 12, Color("fff0c0"), 1)
-	if near == "beast": runes(Vector2(320, 92), sleeper, "stone", 1, 0.9); text(Vector2(320, 112), "It sleeps", 12, Color("d8ccb4"), 1); text(hp, key + ": wake it", 12, Color("fff0c0"), 1)
-	if near == "rival": runes(Vector2(320, 84), rival.to_upper(), Kit.HEROES[rival].elem, 1); text(Vector2(320, 106), Kit.RIVALS[rival].line, 12, Color("f0e6d2"), 1); text(Vector2(320, 122), "Best met at level %d" % Kit.RIVALS[rival].lv, 12, Color("a89c8c") if Save.run.level >= Kit.RIVALS[rival].lv else Color("ff8a78"), 1); text(hp, key + ": challenge", 12, Color("fff0c0"), 1)
-	if near == "door": text(hp, key + ": leave", 12, Color("fff0c0"), 1)
-	if near == "work": text(hp, key + " or attack", 12, Color("fff0c0"), 1)
-	if game.hall and not game.hall.puz.solved and big.get("t", 9.0) > 4.2: text(Vector2(338, 352), game.hall.data.hint, 12, Color("d8ccb4"), 1)
-	if near == "gate": text(hp, key + ": ride the wind " + ("up" if h.position.x < World.X1 else "down"), 12, Color("fff0c0"), 1)
-	if asleep.size() and big.get("t", 9.0) > 4.0: runes(Vector2(320, 92), asleep.name, "stone", 1, 0.9); text(Vector2(320, 112), "It sleeps. It would wake for someone of level %d" % asleep.lv, 12, Color("d8ccb4"), 1)
-	if prize.size() and prize.t >= 0 and prize.t < 6.0:
-		var a := minf(minf(1, prize.t * 2), 6 - prize.t); draw_texture_rect(Game.haze, Rect2(120, 36, 400, 150), false, Color(0.02, 0.02, 0.04, 0.8 * a)); runes(Vector2(320, 92), prize.b.gift, way_(prize.b.elem), 1, a, 1.0, prize.t); text(Vector2(320, 116), ("From " + prize.b.name.capitalize() + ": " if prize.b.name != "" else "") + prize.b.gives, 12, Color("f5d27a", a), 1); text(Vector2(320, 134), prize.b.get("more", "And one more thing to learn, for each of you"), 12, Color("d8ccb4", a), 1)
-	if near == "camp": text(hp, key + ": skill tree", 12, Color("f5d27a"), 1)
-	if near == "shrine": text(hp, key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)", 12, Color("8df0ff"), 1)
+		var p: Vector2 = Vector2(q.x, game.world.ground(q.x) - 150) + game.stage.position; var hot: bool = q.heat > 0.5; var w_: String = "STRIKE THE SHRINE" if hot else "it is spent" if q.spent > 0 else "it is stirring" if q.t > 2.0 else "it sleeps"
+		if put(p, w_, 12, Elements.color(q.elem, 2) if hot else Color("a89c8c"), 1, -1, 30): var r: Rect2 = taken[-1]; if room(Rect2(p.x - 9, r.position.y - 18, 18, 16)): sign_(Vector2(p.x - 9, r.position.y - 18), q.elem, Elements.color(q.elem, 2 if hot else 0) if q.spent <= 0 else Color("4a4250"), 2.0)
+	_over_foes()
+
+## For testing: says so, once, when two lines have been written over each other.
+var clashes := {}
+func _clash() -> void:
+	for i in seen.size(): for j in range(i + 1, seen.size()):
+		var a: Rect2 = seen[i][0].grow(-1.5); var b: Rect2 = seen[j][0].grow(-1.5); if not a.intersects(b): continue
+		var k := "%s | %s | %s" % [page, seen[i][1], seen[j][1]]; if not clashes.has(k): clashes[k] = 1; print("OVERLAP ", k, " ", a, " ", b)
 
 ## It grows up out of its own foot, column by column from the middle, holds, and sinks away again.
 func _sign_of(name_: String, t: float, a: float) -> void:
@@ -420,8 +452,9 @@ func _over_foes() -> void:
 	for f in game.foes:
 		if f.nap or f.state == "dead" or f.cfg.has("boss"): continue
 		var p: Vector2 = (f.position + o + Vector2(0, -f.cfg.h - 12)).round(); var much: bool = f.level > Save.run.level + 2
-		if f.bar > 0 or much: bar(Rect2(p.x - 14, p.y, 28, 3), f.hp / f.top, Elements.color(f.elem, 2), f); text(p + Vector2(18, 5), str(f.level), 12, Color("ff8a78") if much else Color("a89c8c"))
+		if f.bar > 0 or much: bar(Rect2(p.x - 14, p.y, 28, 3), f.hp / f.top, Elements.color(f.elem, 2), f); var lr := box(p + Vector2(18, 5), str(f.level), 12); if room(lr): text(p + Vector2(18, 5), str(f.level), 12, Color("ff8a78") if much else Color("a89c8c"))
 		if f.mark != "": var e: String = {"burning": "fire", "wet": "water", "rooted": "grass", "swept": "wind"}[f.mark]; draw_rect(Rect2(p.x - 5, p.y - 13, 11, 11), Color(0.05, 0.03, 0.08, 0.8)); sign_(p + Vector2(-3, -11), e, Elements.color(e, 2))
+	for f in game.foes: if not f.nap and f.state != "dead" and not f.cfg.has("boss") and (f.bar > 0 or f.mark != ""): taken.append(Rect2(f.position.x + o.x - 15, f.position.y + o.y - f.cfg.h - (26 if f.mark != "" else 13), 30, 17 if f.mark != "" else 4)) # no figure lands on these
 	for s in game.shots:
 		var p: Vector2 = (s.p + o).round()
 		if s.has("pod"): # a heavy seed in its husk
@@ -432,7 +465,6 @@ func _over_foes() -> void:
 			if s.mine and s.elem in ["wind", "gale"]: draw_set_transform(p, s.v.angle(), Vector2(0.42, 0.42)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-96, -73, 116, 146), Rect2((1 + int(game.clock * 15) % 2) * 240 + 92, 14, 116, 146)); draw_set_transform(Vector2.ZERO); continue # a crescent of air
 			if s.mine and not s.get("ghost", false): draw_set_transform(p, s.v.angle(), Vector2(0.44, 0.5)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-104, -20, 148, 46), Rect2((1 + int(game.clock * 14 + s.life * 7) % 2) * 240 + 84, 2 * 176 + 84, 148, 46)); draw_set_transform(Vector2.ZERO); continue # yours is a dart of the thing itself; theirs keep their dark line
 			var big_ := 1.0 if s.mine else 0.86; draw_set_transform(p, s.v.angle(), Vector2(big_, big_)); draw_texture_rect_region(Fx.sheet("shots"), Rect2(-32, -14, 48, 28), Rect2(int(game.clock * 15 + s.life * 7) % 4 * 48, maxi(0, SHOTS.find(s.elem)) * 28, 48, 28)); draw_set_transform(Vector2.ZERO)
-	_great_one(game.boss)
 	if game.gap.size(): var gx: float = game.gap[0] + o.x; var gy: float = game.world.ground(game.gap[0]) + o.y; var gk: float = 0.5 + 0.5 * sin(game.clock * 16); draw_texture_rect(Game.haze, Rect2(gx - 50, gy - 60, 100, 74), false, Color(1, 0.96, 0.75, 0.4 + 0.2 * gk)); for q in 3: draw_primitive(PackedVector2Array([Vector2(gx - 6, gy - 44 + q * 9 + gk * 4), Vector2(gx + 6, gy - 44 + q * 9 + gk * 4), Vector2(gx, gy - 37 + q * 9 + gk * 4)]), PackedColorArray([Color("fff6dc"), Color("fff6dc"), Color("ffe08a")]), PackedVector2Array())
 
 ## A great one: its name, how much is left of it, its balance, and what it is about to do.
@@ -452,7 +484,7 @@ func _great_one(f: Foe) -> void:
 func _stone(p: Vector2, z: float) -> void: # three strands wound into one
 	for i in 3: var c := Elements.color(Elements.BASE[i], 2); for k in 26: var a := k * 0.24 + i * TAU / 3; draw_rect(Rect2((p + Vector2(sin(a) * 9 * sin(k * 0.12), k * 0.9 - 12) * z).round(), Vector2(3, 3) * z), c if k % 5 else Elements.color(Elements.BASE[i], 3))
 
-func _party() -> void:
+func _party(quiet := false) -> void:
 	var h := game.hero; var y := 10
 	for i in h.team.size():
 		var m: Dictionary = h.team[i]; var k: Dictionary = Kit.HEROES[m.id]; var on := i == h.now; var e: String = k.elem; var x := 10; var c := Elements.color(e, 2) if not m.down else Color("5a5560"); var z := 22 if on else 18
@@ -466,7 +498,7 @@ func _party() -> void:
 	var full := h.surge >= 100; var e2: String = Elements.EVOLVED[h.kit.elem]; var P := Vector2(34, 334); var v: float = h.form / (Kit.FORM_TIME + game.mods.form) if h.form > 0 else h.surge / 100.0
 	for i in 40: var a := -PI / 2 + TAU * i / 40.0; var lit_: bool = i / 40.0 < v; draw_rect(Rect2((P + Vector2(cos(a), sin(a)) * 17).round() - Vector2(1, 1), Vector2(3, 3)), (Elements.color(e2, 2 if not full or fmod(game.clock, 0.3) < 0.15 else 3)) if lit_ else Color("2a2230"))
 	sign_(P - Vector2(7, 7), e2, Elements.color(e2, 3 if full or h.form > 0 else 1) if v > 0.02 else Color("4a4250"), 2.0)
-	if full: text(P + Vector2(24, 4), ("R: " if not game.touch.on else "FORM: ") + h.kit.form, 12, Elements.color(e2, 2 if fmod(game.clock, 0.6) < 0.4 else 3))
+	if full and not quiet: text(P + Vector2(24, 4), ("R: " if not game.touch.on else "FORM: ") + h.kit.form, 12, Elements.color(e2, 2 if fmod(game.clock, 0.6) < 0.4 else 3))
 
 ## The arts you have learned, each with how soon it is ready.
 const ICONS := ["root", "hit1", "hit2", "hit3", "art1", "art2", "art3", "call", "form", "long", "deep", "high", "rush", "ward", "edge", "str4", "str5", "str6", "leap", "dive", "soar", "ally", "great"]

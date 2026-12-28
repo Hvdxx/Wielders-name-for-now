@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnle6d8fgb3qv"
-path="res://.godot/imported/kestrel_t_glow.png-32761594076681fe081915cdb1d74c42.ctex"
+uid="uid://5wv7ifty5hl3"
+path="res://.godot/imported/change_wind.png-803d36acd3544ca20d3f8548589f6aa0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kestrel_t_glow.png"
-dest_files=["res://.godot/imported/kestrel_t_glow.png-32761594076681fe081915cdb1d74c42.ctex"]
+source_file="res://assets/sprites/change_wind.png"
+dest_files=["res://.godot/imported/change_wind.png-803d36acd3544ca20d3f8548589f6aa0.ctex"]
 
 [params]
 

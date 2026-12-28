@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dr16ws7cahspi"
-path="res://.godot/imported/ashka_t_glow.png-ef261388286fdcc7c52a0bb2226fc599.ctex"
+uid="uid://5y3n1dcuq28k"
+path="res://.godot/imported/ashka_x.png-23f6c699c4ea7c7ae96dab6e6da6b637.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ashka_t_glow.png"
-dest_files=["res://.godot/imported/ashka_t_glow.png-ef261388286fdcc7c52a0bb2226fc599.ctex"]
+source_file="res://assets/sprites/ashka_x.png"
+dest_files=["res://.godot/imported/ashka_x.png-23f6c699c4ea7c7ae96dab6e6da6b637.ctex"]
 
 [params]
 

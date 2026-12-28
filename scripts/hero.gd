@@ -204,7 +204,8 @@ func tick(dt: float) -> void:
 			if act_t >= 1: state = "free"
 		"change":
 			act_t += dt; vel = Vector2.ZERO
-			if act_t >= 1.15: _grow()
+			var u := minf(1, act_t / CHANGE); spr.tint = Color(Elements.color(kit.elem if u < 0.34 else Elements.EVOLVED[kit.elem], 2), u * 0.9); game.gather(self, u, dt)
+			if act_t >= CHANGE: _grow()
 		"down": vel.x = move_toward(vel.x, 0, dt * 400)
 	_gait(dt, move)
 	if aloft: _fly(dt, move)
@@ -220,7 +221,7 @@ func _show(dt: float, speed: float) -> void:
 	if fast and ride.elem != kin: ride.start(kin, spr.face)
 	ride.hue = elem
 	ride.step(position, fast and (state != "dash" or act_t > 0.4), dt, aloft); game.sfx.rush(kit.elem if fast else "")
-	melt = move_toward(melt, 1.0 if state == "dash" else 0.0, dt * (14.0 if state == "dash" else 5.0)); spr.tint = Color(Elements.color(elem, 2), melt * 0.92)
+	melt = move_toward(melt, 1.0 if state == "dash" else 0.0, dt * (14.0 if state == "dash" else 5.0)); if state != "change": spr.tint = Color(Elements.color(elem, 2), melt * 0.92)
 	for a in auras: a.tick(dt, elem, form > 0 or ground and absf(vel.x) < 12 and state == "free", state not in ["down", "change"] and (form > 0 or state != "dash" and not fast), 1.0, kit.tall)
 	_air(fast)
 	tumble -= dt; sink = lerpf(sink, 0.0, 1.0 - exp(-20.0 * dt)); spr.position.y = roundf(sink * 4) / 4 - ride.lift()
@@ -331,7 +332,7 @@ func _begin(what: String) -> void:
 		"form":
 			if form > 0 or surge < 100: return
 			if game.mods.can_form <= 0: hint_form(); return
-			state = "change"; act_t = 0; sprint = false; safe = 2.4; surge = 0; spr.play("transform", 1.15); game.begin_change(self)
+			state = "change"; act_t = 0; sprint = false; safe = 3.4; surge = 0; spr.play("transform", CHANGE); game.begin_change(self)
 
 ## Cinder Step: a dash that burns at both ends.
 func _cinder() -> void: game.glow.spikes(position, "fire", 40, 0.5); game.glow.ring(position, 34, "fire", 0.3, 0.4); game.sfx.hit("fire", -5, 1.2); if not game.calm(): game.strike(Rect2(position.x - 40, position.y - 54, 80, 60), 11 * game.might(), "fire", 60, false, position.x)
@@ -345,7 +346,7 @@ func hint_form() -> void: game.title_text("LEARN " + kit.form + " FIRST", Elemen
 
 var aim: Foe = null     ## who the blow is meant for: it leans toward them a little
 func _do(a: Dictionary, s: String) -> void:
-	act = a; state = s; act_t = 0; landed = false; spr.play(a.move, a.len, false); spr.squash = 0.12 if form <= 0 and s == "attack" else spr.squash; aim = _mark(a.get("reach", 170) + (150 if form > 0 and kin == "fire" else 60)); if form > 0 and kin == "fire" and aim and not a.has("skill") and not a.has("dive"): _blink()
+	act = a; state = s; act_t = 0; landed = false; spr.play(a.move, a.len, false); spr.squash = 0.12 if s == "attack" else spr.squash; aim = _mark(a.get("reach", 170) + (150 if form > 0 and kin == "fire" else 60)); if form > 0 and kin == "fire" and aim and not a.has("skill") and not a.has("dive"): _blink()
 	game.sfx.hit("whoosh", -7, (1.25 if form > 0 else 1.0) + 0.05 * (chain % 6))
 	if aloft: vel.x += spr.face * 40; return
 	var go: float = a.get("step", 0) * (2.2 if ground else 1.4)
@@ -390,8 +391,8 @@ func _diving() -> void:
 
 ## The moment a move connects.
 func _land() -> void:
-	if form <= 0: spr.squash = -0.16 if act.has("lift") or act.get("like", "") in ["flare", "rise", "updraft"] else 0.2 if act.get("heavy", false) else 0.13 # drawn in, then thrown out
-	var back_ := game.glow if form <= 0 else game.grove # behind so great a body, not over it
+	spr.squash = -0.16 if act.has("lift") or act.get("like", "") in ["flare", "rise", "updraft"] else 0.2 if act.get("heavy", false) else 0.13 # drawn in, then thrown out
+	var back_ := game.glow
 	var f := spr.face; var e := elem; var dmg: float = act.dmg * (1 + game.mods.dmg) * game.might(); var g := game.glow; if act.get("skill", false): dmg *= 1 + game.mods.power
 	if act.get("skill", false):
 		if form > 0: _power(dmg)
@@ -407,7 +408,7 @@ func _land() -> void:
 		for i in act.seeds: game.shoot({"p": at, "v": way.rotated((i - (act.seeds - 1) / 2.0) * 0.16) * 350, "elem": e, "dmg": dmg, "mine": true, "r": 7, "push": act.push, "last": act.get("heavy", false) and not act.has("rush"), "life": 0.9 * (1 + game.mods.reach)})
 		g.jet(at, way, e, 8, 110); g.ring(at, 12, e, 0.18)
 		if not act.has("reach"): return
-	var r: float = act.reach * (1 + game.mods.reach) * (1.0 if form <= 0 else 1.2); var c := position + Vector2(f * r * 0.12, -27 if form <= 0 else -50)
+	var r: float = act.reach * (1 + game.mods.reach) ; var c := position + Vector2(f * r * 0.12, -27)
 	game.sfx.hit({"fire": "fire", "water": "splash", "azure": "wildfire", "abyss": "splash", "elder": "roots", "wind": "gust", "gale": "gust"}.get(e, "leaf"), -6 if not act.get("heavy", false) else -2)
 	match act.get("like", act.move):
 		"jab": # straight, then a hook from under it
@@ -467,7 +468,7 @@ func _land() -> void:
 			for i in range(-4, 5): if i: game.later(absi(i) * 0.04, func(): var x := position.x + i * 32; g.tree(Vector2(x, game.floor_at(x, position.y - 6)), 40 + 16 * randf(), 1.3))
 			var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + me.max * 0.05)
 	var hi := 66.0 if ground else 92.0; var box := Rect2(position.x - (r if act.get("both", false) else 14.0) if f > 0 else position.x - r, position.y - hi, r + (r if act.get("both", false) else 14.0), hi + (16.0 if ground else 44.0))
-	if form > 0: box = box.grow_individual(0, 60, 0, 0)
+	if form > 0: box = box.grow_individual(0, 16, 0, 0)
 	game.strike(box, dmg, e, act.push, act.get("heavy", false), position.x)
 	if act.get("heavy", false) and not act.has("lift") and game.struck.size(): game.impact(game.struck[0].mid, e)
 	if act.has("scar"): game.scar(position, e, act.scar, 9.0)
@@ -642,9 +643,10 @@ func _cast(which: String, dmg: float) -> void:
 		"ally_water": Call.new().begin(game, "manta", mid + Vector2(-f * 40, -30), f, dmg, e); g.ring(mid, 60, e, 0.4); g.burst(mid, e, 34, 200, 60, 4, 0.7); game.sfx.hit("splash", 1, 0.8)
 		"ally_grass": var x := position.x + f * 34; Call.new().begin(game, "sapling", Vector2(x, game.floor_at(x, position.y - 6)), f, dmg, e); game.sfx.hit("roots", 1); g.burst(Vector2(x, position.y), e, 24, 120, 80, 4, 0.8)
 
+const CHANGE := 1.5     ## how long it takes to let go
 func _grow() -> void:
-	form = Kit.FORM_TIME + game.mods.form; game.tips.form = true; state = "free"; var f := spr.face; spr.setup(id + "_t"); spr.face = f; for a in team[now].arts: team[now].arts[a] = 0.0
-	spr.squash = -0.3; safe = 1.0; chain = 0; team[now].cd = 0; team[now].hp = minf(team[now].max, team[now].hp + team[now].max * 0.25); game.end_change(self)
+	form = Kit.FORM_TIME + game.mods.form; game.tips.form = true; state = "free"; var f := spr.face; spr.setup(id + "_x"); spr.face = f; for a in team[now].arts: team[now].arts[a] = 0.0
+	spr.squash = -0.3; safe = 1.0; chain = 0; team[now].cd = 0; team[now].hp = minf(team[now].max, team[now].hp + team[now].max * 0.25); game.end_change(self); _do({"move": "roar", "len": 0.55, "at": 2.0}, "attack")
 
 func _shrink() -> void:
 	form = 0; var f := spr.face; spr.setup(id); spr.face = f; state = "free"; safe = 1.2; game.glow.burst(mid, Elements.EVOLVED[kit.elem], 40, 190, 30, 4, 0.7); game.sfx.hit("swap", 0, 0.7)

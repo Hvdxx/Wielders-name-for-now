@@ -32,14 +32,14 @@ func fr_() -> Dictionary: return Save.FRESH
 func _more() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
 	for h in Kit.ORDER:
-		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(h + "_t") and Kit.FORM.has(h) and Kit.ARTS.has(h), "has a sheet, a form and arts: " + h)
+		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(h + "_x") and Kit.FORM.has(h) and Kit.ARTS.has(h), "has a sheet, a form and arts: " + h)
 		for m in ["idle", "run", "sprint", "air", "roll", "skid", "land", "dash", "hurt", "fall", "transform", "victory", k.skill.move]: ok(info[h].moves.has(m), h + " can " + m)
 		for c in k.combo: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " combo: " + c.move)
-		var F: Dictionary = Kit.FORM[h]; for c in F.combo + F.air + [F.skill]: ok(info[h + "_t"].moves.has(c.move) and c.at > 0 and c.at < 1, h + " let loose can " + c.move)
-		for m in info[h].moves: ok(info[h + "_t"].moves.has(m), h + " keeps in the form: " + m)
+		var F: Dictionary = Kit.FORM[h]; for c in F.combo + F.air + [F.skill]: ok(info[h + "_x"].moves.has(c.move) and c.at > 0 and c.at < 1, h + " let loose can " + c.move)
+		for m in info[h].moves: ok(info[h + "_x"].moves.has(m), h + " keeps in the form: " + m)
 		ok(F.speed > 1 and F.rush > 1 and F.combo.any(func(c): return c.has("scar")), h + " is faster in the form, and marks the land")
 		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 1.5 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
-		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_t"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
+		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_x"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
 		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"], "kestrel": ["soar"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
 		for c in k.air: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " air string: " + c.move)
@@ -53,9 +53,9 @@ func _more() -> void:
 	for a in Elements.BASE: var d_: String = Elements.BEATS[a]; ok(Elements.matchup(a, d_, true) > 1 and Elements.matchup(a, d_, true) < Elements.matchup(a, d_) and Elements.matchup(d_, a, true) == Elements.matchup(d_, a), "the right element helps against a boss, but less: " + a)
 	for id in Trees.SHAPE: ok(Trees.SHAPE[id].k.keys().any(func(q): return q in ["art", "string", "leap", "dive", "soar", "low", "high", "rush", "ally", "ward", "edge", "great", "can_form"]), "a point buys something you can do: " + id)
 	ok(Trees.sum([], 1).dmg == 0 and Trees.sum([], Trees.TOP).dmg > 0 and Trees.sum([], Trees.TOP).skill > 0 and Trees.sum([], Trees.TOP).crit > 0, "the rest comes with levels, free"); ok(Trees.points(9, ["root", "form"]) == 6 + Trees.extra, "a great art costs two")
-	for h in Kit.ORDER: # each hero can be challenged, waits on level ground by a fire, and has a titan to become
-		var Q: Dictionary = Kit.RIVALS[h]; ok(World.CAMPS.any(func(c): return absf(c - Q.at) == 100), "waits by a fire: " + h); ok(info.has(h + "_t") and ["idle", "run", "air", "hit1", "hit2", "slam", "roar"].all(func(q): return info[h + "_t"].moves.has(q)), "has a titan: " + h)
-		for m in ["punch1", "punch2", "comet", "blast", "upper", "whip1", "whip2", "lance", "raise", "crash", "lash", "cast1", "plant", "sweep", "slam", "oak", "undertow", "meteor", "burst"]: if info[h].moves.has(m) or info[h + "_t"].moves.has(m): ok(info[h + "_t"].moves.has(m), "%s, as a titan, can %s" % [h, m])
+	for h in Kit.ORDER: # each hero can be challenged, waits on level ground by a fire, and has a form to take
+		var Q: Dictionary = Kit.RIVALS[h]; ok(World.CAMPS.any(func(c): return absf(c - Q.at) == 100), "waits by a fire: " + h); ok(info.has(h + "_x") and ["idle", "run", "air", "hurt", "roar"].all(func(q): return info[h + "_x"].moves.has(q)), "has a form: " + h)
+		for m in ["punch1", "punch2", "comet", "blast", "upper", "whip1", "whip2", "lance", "raise", "crash", "lash", "cast1", "plant", "sweep", "slam", "oak", "undertow", "meteor", "burst"]: if info[h].moves.has(m) or info[h + "_x"].moves.has(m): ok(info[h + "_x"].moves.has(m), "%s, let loose, can %s" % [h, m])
 		var own: Dictionary = Kit.HEROES[h]; ok(Q.hp > own.hp * 4 and Q.has("boss"), "is a real opponent: " + h)
 	ok(Rival.fair("water", "grass") < 1 and Rival.fair("grass", "water") == 1.0 and Rival.fair("fire", "water") < 1, "a rival with the better element holds back")
 	for h in Kit.ORDER: ok(Kit.ARTS[h].has("great") and info[h].moves.has(Kit.ARTS[h].great.move) and Trees.WORDS[Kit.HEROES[h].elem].has("great"), "has a great art: " + h)
@@ -69,6 +69,10 @@ func _more() -> void:
 		for r in Fx.STROKES.size():
 			var full := im.get_region(Rect2i(240, r * 176, 240, 176)).get_used_rect(); var first := im.get_region(Rect2i(0, r * 176, 240, 176)).get_used_rect(); ok(first.get_area() > full.get_area() * 0.85, "a blow is there whole at once: %s %s" % [e, Fx.STROKES[r]])
 	for k in Fx.AS_STROKE.values(): ok(k in Fx.STROKES, "a stroke that exists: " + k)
+	for e in Elements.COLORS: var ch: Texture2D = load("res://assets/sprites/change_%s.png" % e); ok(ch != null and ch.get_size() == Vector2(4080, 200), "a change is painted for " + e)
+	for h in Kit.ORDER: # what they become is no larger than they are
+		var tall_ := func(w: String) -> int: var q: Array = info[w].lit[int(info[w].moves.idle[0])]; return -int(q[5])
+		ok(tall_.call(h + "_x") < tall_.call(h) * 1.75, "%s stays their own size: %d, %d" % [h, tall_.call(h), tall_.call(h + "_x")])
 	var fr := Save.FRESH; ok(fr.allies.is_empty() and not fr.stone, "you begin with one hero")
 	for d in Puzzle.HALLS: # every shrine has a hall, every hall an answer, and nothing is solved before you touch it
 		ok(World.ALTARS.any(func(q): return q[0] == d.at and q[1] == d.elem) and Puzzle.BOONS.has(d.boon), "stands behind a shrine: " + d.name)

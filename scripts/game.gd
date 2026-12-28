@@ -740,11 +740,19 @@ func _rollers(dt: float) -> void:
 
 # ------------------------------------------------------------------ becoming the element
 func begin_change(h: Hero) -> void:
-	slow = 0.35; sfx.hit("transform", 2); lens.wave(h.mid, 190, -7, 0.55); later(0.3, func(): lens.wave(h.mid, 150, -6, 0.4)); if not tips.has("form") and boss == null: hud.lore(h.kit)
-	var e: String = Elements.EVOLVED[h.kit.elem]
-	for i in 26: later(i * 0.028, func(): var a := randf() * TAU; var d := randf_range(60, 130); var p = h.mid + Vector2(cos(a), sin(a) * 0.7) * d; glow.bits.append([p.x, p.y, -cos(a) * d * 2.4, -sin(a) * d * 1.7, 0.42, 0.42, 3.0, h.kit.elem if i < 14 else e, 0.0, 0.0]))
+	slow = 0.6; dusk = 1.6; sfx.hit("transform", 2); lens.wave(h.mid, 190, -7, 0.55); if not tips.has("form") and boss == null: hud.lore(h.kit)
+	glow.change(h.position, h.kit.elem, Elements.EVOLVED[h.kit.elem], Hero.CHANGE); ticks = 0
+var ticks := 0
+## Everything near that is made of it goes to them: more of it, and faster, until they cannot hold any more.
+func gather(h: Hero, u: float, dt: float) -> void:
+	var e: String = h.kit.elem if u < 0.34 else Elements.EVOLVED[h.kit.elem]; var p := h.mid + Vector2(0, -8)
+	if u < 0.8: for i in int(randf() + dt * (60 + 200 * u)): var a := randf() * TAU; var d := randf_range(90, 240); var o := Vector2(cos(a), sin(a) * 0.7) * d; var L := 0.42; glow.bits.append([p.x + o.x, p.y + o.y, -o.x / L * 1.05 - o.y * 0.8, -o.y / L * 1.05 + o.x * 0.8, L, L, randf_range(2, 5), e, 0.0, 0.0])
+	if randf() < dt * 40 * u: var x := h.position.x + randf_range(-80, 80); lit.bits.append([x, float(world.ground(x)), 0.0, randf_range(-60, -20), 0.9, 0.9, randf_range(2, 4), Color("6b6a5e"), -60.0, 0.4]) # the ground lets go of what is loose
+	var n := int(u * 7); if n > ticks: ticks = n; sfx.hit({"fire": "fire", "water": "splash", "grass": "roots", "wind": "gust"}[h.kit.elem], -6 + n, 0.7 + n * 0.09); shake(1.5 + n); lens.wave(p, 220 - n * 14, -4 - n * 0.6, 0.35); blaze(p, e, 0.4 + n * 0.14)
+	if u > 0.5: blaze(p, e, 0.7 + 0.3 * sin(clock * 30))
 func end_change(h: Hero) -> void:
-	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); scar(h.position, h.elem, 80, 8.0); grove.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); own_text(h.kit.form, h.elem)
+	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); scar(h.position, h.elem, 80, 8.0); hit_t = 9.0; impact(h.mid, h.elem); blaze(h.mid, h.elem, 2.4); glow.burst(h.mid, h.elem, 60, 330, 60, 5, 1.0); for i in [-4, -3, -2, 2, 3, 4]: later(absi(i) * 0.05, func(): var x: float = h.position.x + i * 34; grove.pillar(Vector2(x, floor_at(x, h.position.y - 6)), h.elem, 0.45, 20 - absi(i) * 4))
+	sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); own_text(h.kit.form, h.elem)
 
 # ------------------------------------------------------------------ testing
 var perf := []
@@ -817,6 +825,7 @@ func _bot(dt: float) -> void:
 	if opts.has("titan"): hero.surge = 100.0; if mode == "play" and hero.form <= 0 and hero.state == "free" and hero.ground: input.form = true
 	if opts.has("string"): # only the plain blows, for looking at
 		input.hold_jump = false; input.hold_dash = false; input.attack = mode == "play" and fmod(clock, 0.12) < 0.04
+		if opts.has("hop"): input.hold_jump = true; input.jump = mode == "play" and hero.ground; input.attack = input.attack and not hero.ground # and the same off the ground
 		if mode == "play" and foes.is_empty(): spawn("brute", opts.string, hero.position.x + 80, int(opts.get("foe", "14")))
 		return
 	if opts.has("air"): _flight(); return

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://u24opyjfyrby"
-path="res://.godot/imported/linden_t_glow.png-66baf4ff713621f147e2dca69413415e.ctex"
+uid="uid://bd6v3c2kak4xe"
+path="res://.godot/imported/change_abyss.png-90010e5c47d653a4b96e1486380c83a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/linden_t_glow.png"
-dest_files=["res://.godot/imported/linden_t_glow.png-66baf4ff713621f147e2dca69413415e.ctex"]
+source_file="res://assets/sprites/change_abyss.png"
+dest_files=["res://.godot/imported/change_abyss.png-90010e5c47d653a4b96e1486380c83a4.ctex"]
 
 [params]
 
