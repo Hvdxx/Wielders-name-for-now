@@ -58,14 +58,14 @@ def b_water(c, i, D=WAVE_, F=FOAM_): # a crown, the moment after something fell 
         for z in range(9):
             a = z / 9 * 2 * pi + .3; y0 = sin(a) * 3.6
             if (y0 < 0) != bool(back): continue
-            c.dim = .72 if back else 1; h = (27 + 8 * sin(z * 2.3)) * k; x = X + cos(a) * w * .62; q = bend([(x, Y - 1 + y0), (x + cos(a) * 3, Y - h * .6 + y0), (x + cos(a) * (6 + 2 * i), Y - h + y0)], 6); c.tube(q, np.linspace(5.2, 1.5, 13), D[z % 2:4 + z % 2], base=.52); c.tex = None; c.ball(q[-1], 2.5 * k, 2.5 * k, F, base=.68); c.tex = 'water'
+            c.dim = .72 if back else 1; h = (27 + 8 * sin(z * 2.3)) * k; x = X + cos(a) * w * .62; q = bend([(x, Y - 1 + y0), (x + cos(a) * 3, Y - h * .6 + y0), (x + cos(a) * (6 + 1.3 * i), Y - h + y0)], 6); c.tube(q, np.linspace(5.2, 1.5, 13), D[z % 2:4 + z % 2], base=.52); c.tex = None; c.ball(q[-1], 2.5 * k, 2.5 * k, F, base=.68); c.tex = 'water'
         c.dim = 1
         if back: c.tube([(X, Y), (X, Y - 40 * k)], [5, 1.6], D[1:], base=.5); c.tex = None; c.ball((X, Y - 44 * k - i), 3 * k, 3.3 * k, F, base=.7); c.tex = 'water'
-    c.tex = 'moss'; c.cloud([(X - w * 1.5 + z * w * .34, Y, 3.4 + sin(z * 2 + i)) for z in range(10)], F, .56); c.tex = None; [c.ball((X + 28 * sin(z * 2.4), Y - (14 + z * 37 % 34) * k), .8 + z % 3 * .5, .9 + z % 3 * .5, F, base=.7) for z in range(8)]
+    c.tex = 'moss'; c.cloud([(X - w * 1.2 + z * w * .27, Y, 3.4 + sin(z * 2 + i)) for z in range(10)], F, .56); c.tex = None; [c.ball((X + 28 * sin(z * 2.4), Y - (14 + z * 37 % 34) * k), .8 + z % 3 * .5, .9 + z % 3 * .5, F, base=.7) for z in range(8)]
 
 def b_grass(c, i, G=GREEN): # briars, whipping over, and leaves you could shave with
     X, Y = 36, 60; k = POP[i]
-    for n, (s, h, o, R_) in enumerate(((-1, 44, 22, THORN), (1, 50, 20, THORN), (-1, 30, 26, G[:5]), (1, 34, 27, G[:5]))):
+    for n, (s, h, o, R_) in enumerate(((-1, 37, 22, THORN), (1, 41, 20, THORN), (-1, 30, 26, G[:5]), (1, 34, 27, G[:5]))):
         q = bend([(X - s * 3, Y + 1), (X - s * 7, Y - h * k * .9), (X + s * o * .5, Y - h * k * 1.12), (X + s * o * k, Y - h * k * .46)], 7); c.tex = 'bark'; c.tube(q, np.linspace(4.4, .7, len(q)), R_, base=.54); c.tex = None
         for z in range(3, len(q) - 2, 3): p = np.array(q[z]); d = p - np.array(q[z - 1]); d = d / (np.hypot(*d) or 1); u = np.array([d[1], -d[0]]) * s; c.tube([p, p + u * 4 * k + d, p + u * 7.4 * k + d * 3], [1.8, 1.1, .2], TOOTH, base=.64)
     c.tex = 'leaf'
@@ -74,7 +74,7 @@ def b_grass(c, i, G=GREEN): # briars, whipping over, and leaves you could shave 
 
 def b_elder(c, i): # a lotus, opening all at once
     X, Y = 36, 60; o = (.15, .7, 1, 1, .9, .5)[i]; k = POP[i]; P = more(PINK); c.tex = 'leaf'; [c.poly([(X + s * 4, Y), (X + s * 17, Y - 8 * k), (X + s * 30 * k, Y - 5), (X + s * 16, Y + 1)], GREEN[1:5], curve=True, base=.55) for s in (-1, 1)]; c.tex = None
-    for ring, (n, l, ram) in enumerate(((7, 42, P[:4]), (6, 36, P[1:]), (5, 27, P[2:]))):
+    for ring, (n, l, ram) in enumerate(((7, 33, P[:4]), (6, 29, P[1:]), (5, 22, P[2:]))):
         for z in sorted(range(n), key=lambda z: -abs(z / (n - 1) - .5)):
             a = -pi / 2 + (z / (n - 1) - .5) * 2.5 * o * (1 - ring * .16); d = np.array([cos(a), sin(a)]); m = np.array([-d[1], d[0]]); p = np.array([X, Y - 4.]); w = 6.4 - ring; c.poly([p, p + d * l * k * .5 - m * w, p + d * l * k * .84 - m * w * .6, p + d * l * k, p + d * l * k * .84 + m * w * .6, p + d * l * k * .5 + m * w], ram, curve=False, base=.52 + .1 * ring, axis=(p, p + d * l * k)); c.tube([p + d * 6, p + d * l * k * .86], [.4, .3], P[:2])
     if i: [c.ball((X + 5 * sin(z * 2.2), Y - 17 * k - 3 * cos(z * 1.7)), 1.5, 1.5, ramp('#c88a3a', '#f0c060', '#fff0b0')) for z in range(7)]
@@ -87,7 +87,7 @@ def b_wind(c, i): # a small one, with a temper
 def tree(c, n): # an old cherry, twisted, with its blossom in heavy clusters
     X, Y = 72, 133; r = np.random.default_rng(40 + n); B = more(ramp('#241614', '#46302a', '#6c4a38', '#94704e', '#c0a078')); P = more(ramp('#5c2c44', '#94506c', '#cc7c98', '#f0b0c0', '#fff0ee')); s = 1 if n % 2 else -1; L = GREEN[:5]
     J = lambda u, v: (X + s * u, Y - v); trunk = bend([J(-2, 0), J(10, 30), J(-9, 52), J(3, 82)], 8); arms = [bend([J(0, 40), J(-20, 58), J(-40, 74)], 6), bend([J(0, 52), J(20, 66), J(42, 80)], 6), bend([J(2, 74), J(-10, 92), J(-20, 108)], 5), bend([J(2, 74), J(18, 94), J(24, 106)], 5)]
-    tufts = [(-44, 78, 17), (44, 82, 18), (-20, 108, 19), (24, 108, 19), (2, 94, 20), (-26, 88, 17), (26, 90, 17), (4, 116, 15)]
+    tufts = [(-44, 78, 17), (44, 82, 18), (-20, 105, 18), (24, 105, 18), (2, 94, 20), (-26, 88, 17), (26, 90, 17), (4, 111, 14)]
     c.tex = 'moss'; c.dim = .66; [c.cloud([(*J(a + r.uniform(-1, 1) * q * .7, b + 4 + r.uniform(-.6, .6) * q * .7), q * r.uniform(.4, .56)) for _ in range(6)], L, .4) for a, b, q in tufts]; c.dim = 1; c.tex = 'bark'
     for a in (-13, -7, 8, 15): c.tube(bend([J(a * .3, 9), J(a, 3), J(a * 1.7, -1)], 4), np.linspace(4.4, .8, 9), B)
     c.tube(trunk, np.interp(np.linspace(0, 1, len(trunk)), [0, .2, 1], [10, 6.8, 4]), B); [c.tube(q, np.linspace(4, 1.2, len(q)), B) for q in arms]; c.tex = None; c.ball(J(4, 34), 2.4, 3.2, B[:2])

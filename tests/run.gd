@@ -26,20 +26,26 @@ func _init() -> void:
 func _more() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
 	for h in Kit.ORDER:
-		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(h + "_x") and Kit.FORM.has(h) and Kit.ARTS.has(h), "has a sheet, a form and arts: " + h)
+		var k: Dictionary = Kit.HEROES[h]; ok(info.has(h) and info.has(h + "_t") and Kit.FORM.has(h) and Kit.ARTS.has(h), "has a sheet, a form and arts: " + h)
 		for m in ["idle", "run", "sprint", "air", "roll", "skid", "land", "dash", "hurt", "fall", "transform", "victory", k.skill.move]: ok(info[h].moves.has(m), h + " can " + m)
 		for c in k.combo: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " combo: " + c.move)
-		var F: Dictionary = Kit.FORM[h]; for c in F.combo + F.air + [F.skill]: ok(info[h + "_x"].moves.has(c.move) and c.at > 0 and c.at < 1, h + " let loose can " + c.move)
-		for m in info[h].moves: ok(info[h + "_x"].moves.has(m), h + " keeps in the form: " + m)
+		var F: Dictionary = Kit.FORM[h]; for c in F.combo + F.air + [F.skill]: ok(info[h + "_t"].moves.has(c.move) and c.at > 0 and c.at < 1, h + " let loose can " + c.move)
+		for m in info[h].moves: ok(info[h + "_t"].moves.has(m), h + " keeps in the form: " + m)
 		ok(F.speed > 1 and F.rush > 1 and F.combo.any(func(c): return c.has("scar")), h + " is faster in the form, and marks the land")
 		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 1.5 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
-		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_x"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
+		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_t"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
 		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
 		for c in k.air: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " air string: " + c.move)
 		var seen := {}; for c in k.combo: seen[c.move] = 1
 		ok(k.combo.size() >= 6 and seen.size() >= 4, h + " has a long, varied string")
 		ok(k.lore.size() == 2, "has its lore: " + h)
+	for h in Kit.ORDER: # each hero can be challenged, waits on level ground by a fire, and has a titan to become
+		var Q: Dictionary = Kit.RIVALS[h]; ok(World.CAMPS.any(func(c): return absf(c - Q.at) == 100), "waits by a fire: " + h); ok(info.has(h + "_t") and ["idle", "run", "air", "hit1", "hit2", "slam", "roar"].all(func(q): return info[h + "_t"].moves.has(q)), "has a titan: " + h)
+		for m in ["punch1", "punch2", "comet", "blast", "upper", "whip1", "whip2", "lance", "raise", "crash", "lash", "cast1", "plant", "sweep", "slam", "oak", "undertow", "meteor", "burst"]: if info[h].moves.has(m) or info[h + "_t"].moves.has(m): ok(info[h + "_t"].moves.has(m), "%s, as a titan, can %s" % [h, m])
+		var own: Dictionary = Kit.HEROES[h]; ok(Q.hp > own.hp * 4 and Q.has("boss"), "is a real opponent: " + h)
+	ok(Rival.fair("water", "grass") < 1 and Rival.fair("grass", "water") == 1.0 and Rival.fair("fire", "water") < 1, "a rival with the better element holds back")
+	var fr := Save.FRESH; ok(fr.allies.is_empty() and not fr.stone, "you begin with one hero")
 	for d in Puzzle.HALLS: # every shrine has a hall, every hall an answer, and nothing is solved before you touch it
 		ok(World.ALTARS.any(func(q): return q[0] == d.at and q[1] == d.elem) and Puzzle.BOONS.has(d.boon), "stands behind a shrine: " + d.name)
 		var p := Puzzle.new().setup(d); var way := p.solve(); ok(way.size() > 2 and not p.solved, "has an answer worth finding: " + d.name)

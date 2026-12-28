@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8vd4ou8auj7t"
-path="res://.godot/imported/linden_x_glow.png-540ff2809035a51ec19788ed30b4c5bc.ctex"
+uid="uid://c52vecnddwdgf"
+path="res://.godot/imported/linden_t.png-d3d5019fbd2638a15f9b94c9e7773ade.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/linden_x_glow.png"
-dest_files=["res://.godot/imported/linden_x_glow.png-540ff2809035a51ec19788ed30b4c5bc.ctex"]
+source_file="res://assets/sprites/linden_t.png"
+dest_files=["res://.godot/imported/linden_t.png-d3d5019fbd2638a15f9b94c9e7773ade.ctex"]
 
 [params]
 

@@ -5,9 +5,12 @@ extends Foe
 var angry := false
 var step := 0           ## how far through the present attack it has got
 var from := 0.0
+var chain := 0          ## more to come without a rest
+var forced := []        ## what it has already decided to do next
+var last_stand := false ## the last quarter
 
 func setup(g: Game, k: String, _e: String, x: float, lv := 1) -> void:
-	game = g; kind = k; cfg = Kit.BEASTS[k]; elem = cfg.elem; level = lv; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup(k); spr.face = 1 if game.hero.position.x > x else -1; spr.modulate.a = 0; t = 0; rest = 1.2; state = "in"
+	game = g; kind = k; cfg = Kit.BEASTS[k]; elem = cfg.elem; level = lv; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top * float(g.opts.get("weak", "1")); position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup(k); spr.face = 1 if game.hero.position.x > x else -1; spr.modulate.a = 0; t = 0; rest = 1.2; state = "in"
 	game.glow.pillar(Vector2(x, game.world.ground(x)), elem, 1.0, 46); game.glow.burst(mid, elem, 60, 260, 60, 5, 1.0); game.shake(14); spr.play("b", 1.4)
 
 func _dmg() -> float: return cfg.dmg * (1 + (level - 1) * 0.085)
@@ -22,9 +25,35 @@ func _move(dt: float, d: float) -> void:
 
 func _attack(a: float) -> void:
 	var opts := ["a", "b", "c"]; if a > 190: opts = {"antler": ["a", "b"], "lure": ["b", "c"], "kiln": ["b", "a"], "roc": ["a", "c"]}[kind]
-	opts.erase(act); act = opts[randi() % opts.size()]; hit = false; step = 0; from = position.x; _go("strike"); spr.play(act, cfg.secs[act] * (0.84 if angry else 1.0), false); game.sfx.hit("warn", -4); game.glow.number(position + Vector2(0, -cfg.h - 26), "!", Elements.color(elem, 2), 24)
+	if angry: opts.append_array({"antler": ["cage", "feed"], "lure": ["dark", "pull"], "kiln": ["vents", "coals"], "roc": ["storm", "gap"]}[kind])
+	if last_stand: opts.append({"antler": "vents", "lure": "gap", "kiln": "gap", "roc": "closing"}[kind])
+	if kind == "antler" and game.foes.size() > 1: opts.erase("feed")
+	opts.erase(last); last = forced.pop_front() if forced.size() else opts[randi() % opts.size()]; warn_()
+	if chain <= 0 and angry: chain = 1 if not last_stand else 2
+	if last.length() > 1: _great(last); return
+	act = last; hit = false; step = 0; from = position.x; _go("strike"); spr.play(act, cfg.secs[act] * (0.84 if angry else 1.0), false);
+
+var last := ""
+## What they only do once they are hurt.
+func _great(what: String) -> void:
+	var g := game.glow; var h := game.hero; var d := _dmg() * 0.85
+	match what:
+		"vents": pat_vents(d, "b")
+		"closing", "cage": pat_closing(d, "b" if kind != "roc" else "c")
+		"gap": pat_gap(d, "b" if kind != "lure" else "a", 3 if last_stand else 2)
+		"feed": # it calls its young, and lives on them while they live
+			perform("b", 1.5, [[0.56, func(): game.shake(12); game.sfx.hit("roots", 4); game.title_text("IT FEEDS ON THEM", elem); for s in [-1, 1]: game.spawn("spitter", "grass", clampf(position.x + s * 190, game.left + 40, game.right - 40), level)]])
+		"dark": # the only light left is the one you should not follow
+			forced = ["c", "a", "c"]; chain = 3; perform("b", 1.0, [[0.3, func(): game.dusk = 9.0; game.sfx.hit("roar", 2, 0.6); game.title_text("LIGHTS OUT", elem)]])
+		"pull": forced = ["a"]; chain = 1; perform("b", 1.6, [[0.1, func(): game.pull = [position.x + spr.face * 70, 1.35, 300.0]; game.sfx.hit("splash", 3, 0.5); game.lens.wave(mid, 300, -9, 1.2)], [0.7, func(): for i in 6: g.jet(position + Vector2(randf_range(-80, 80), 0), Vector2(0, -1), elem, 6, 260, 0.4, 420)]])
+		"coals": perform("a", 2.0, [[0.4, func(): game.shake(14); game.sfx.hit("slam", 3); game.wave(position, elem, d)], [0.62, func(): game.shake(14); game.sfx.hit("slam", 3); game.wave(position, elem, d)], [0.84, func(): game.shake(16); game.sfx.hit("slam", 4); game.wave(position, elem, d); if last_stand: for i in 5: game.warn_at(h.position.x + (i - 2) * 70, 24, 0.8, elem, d)]])
+		"storm": # whirlwinds, some fast and some slow
+			perform("b", 2.2, [[0.15, func(): _twister(150)], [0.4, func(): _twister(250)], [0.65, func(): _twister(190)], [0.85, func(): if last_stand: _twister(300)]])
+func _twister(v: float) -> void: game.sfx.hit("whoosh", 3, 0.6); var s := 1 if randf() < 0.5 else -1; game.rollers.append({"x": game.left + 10 if s > 0 else game.right - 10, "v": s * v, "t": 4.0, "elem": elem, "dmg": _dmg() * 0.8, "tall": true, "n": 0.0, "hit": false}); g_warn(game.left + 14 if s > 0 else game.right - 14)
+func g_warn(x: float) -> void: game.glow.number(Vector2(x, 210), "!", Color("ffe9a8"), 24)
 
 func _strike(_dt: float) -> void:
+	if act == "script": vel = vel.move_toward(Vector2.ZERO, 400 * _dt); _perform(); _next(); return
 	var k := spr.t; var f := spr.face; var g := game.glow; var h := game.hero; var dt := _dt
 	match kind + "_" + act:
 		"antler_a": # lowers its head, and then the head arrives
@@ -88,7 +117,10 @@ func _strike(_dt: float) -> void:
 				step = 1; game.shake(8); game.sfx.hit("whoosh", 4, 0.5); var n := 13 if angry else 9
 				for i in n: var a := PI * (0.12 + 0.76 * i / (n - 1.0)); game.shoot({"p": mid + Vector2(0, 10), "v": Vector2(cos(a), sin(a)) * 270, "elem": elem, "dmg": _dmg() * 0.55, "mine": false, "r": 8, "life": 2.6})
 				if angry: for i in range(-2, 3): game.warn_at(h.position.x + i * 74, 26, 0.9, elem, _dmg() * 0.7)
-	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (0.7 if angry else 1.0); spr.modulate.a = 1; _go("move")
+	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (0.7 if angry else 1.0); spr.modulate.a = 1; _go("move"); _next()
+
+## One after another, when it is angry: no time to stand and hit it.
+func _next() -> void: if state == "move" and chain > 0: chain -= 1; rest = 0.12
 
 ## Roots that break the ground in a row, further and further out.
 func _line(way: int, n: int) -> void:
@@ -106,8 +138,20 @@ func _hover(dt: float) -> void:
 	position.x = clampf(position.x + vel.x * dt, game.left + 40, game.right - 40); position.y = clampf(position.y + vel.y * dt, game.world.ground(position.x) - 230.0, game.world.ground(position.x) - 4.0)
 
 func _turn() -> void:
+	if angry and not last_stand and hp <= top * 0.25: last_stand = true; phase = 2; game.dusk = 1.4; game.shake(16); game.sfx.hit("roar", 4, 0.7); game.lens.shock(5); game.flash(0.3, Elements.color(elem, 2)); game.title_text("ITS LAST STAND", elem); game.glow.burst(mid, elem, 80, 330, 60, 5, 1.0); rest = 0.3; return
 	if angry or hp > top * 0.5: return
 	angry = true; phase = 1; held = 0; mark = ""; act = "b"; step = 0; hit = false; _go("strike"); spr.play("b", cfg.secs.b); game.shake(16); game.stop(0.12); game.sfx.hit("roar", 3); game.lens.shock(4); game.flash(0.3, Elements.color(elem, 2)); game.glow.ring(mid, 190, elem, 0.7); game.glow.burst(mid, elem, 70, 330, 60, 5, 1.0); game.title_text(cfg.rage, elem)
+func tick(dt: float) -> void:
+	super(dt)
+	if state == "dead": return
+	if kind == "antler" and game.foes.size() > 1 and hp < top: hp = minf(top, hp + top * 0.012 * dt * (game.foes.size() - 1)); if randf() < dt * 20: game.glow.burst(mid + Vector2(randf_range(-50, 50), 20), "grass", 1, 40, 60, 3, 0.9, -20)
+	if last_stand and randf() < dt * 30: game.glow.jet(mid + Vector2(randf_range(-60, 60), randf_range(-30, 40)), Vector2(0, -1), elem, 1, 90, 0.5, -30)
+	if kind == "kiln" and held <= 0 and not open_(): spr.tint = Color(0.1, 0.09, 0.12, 0.16)
+	elif kind == "kiln": spr.tint = Color(0, 0, 0, 0)
+## The Kiln is brick all round, until it opens its door or loses its balance.
+func open_() -> bool: return kind != "kiln" or broken or held > 0 or state == "strike" and (act == "c" or spr.t > 0.55)
+func take(dmg: float, push: float, heavy: bool, from_x: float) -> void: super(dmg if open_() else dmg * 0.5, push, heavy, from_x)
+
 func hold(secs: float) -> void:
 	if state == "strike" and act == "c" and kind == "lure": return # nothing to take hold of
 	super(secs)

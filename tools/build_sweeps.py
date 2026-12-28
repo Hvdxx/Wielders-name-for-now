@@ -13,7 +13,7 @@ K = (.45, .9, 1, 1, .84, .56); BL = lambda r: r[:, ::-1]; ABF = more(ramp('#58c8
 def wings(c, i, F=FIRE, D=CHARR): # two wings of fire, thrown open
     k = K[i]; op = (.3, .8, 1.06, 1.12, 1.16, 1.2)[i]
     for s in (-1, 1):
-        for lay, (R_, n, l0, w) in enumerate(((F[:4], 9, 92, 7), (F[1:5], 8, 72, 5.6), (F[3:], 6, 48, 4))):
+        for lay, (R_, n, l0, w) in enumerate(((F[:4], 9, 84, 7), (F[1:5], 8, 72, 5.6), (F[3:], 6, 48, 4))):
             for z in range(n): u = z / (n - 1); a = .3 - u * 1.5 * op; l = l0 * k * (1 - .5 * abs(u - .34)); lick(c, (X + s * (7 + u * 5), Y + 9 - u * 11), a if s > 0 else pi - a, l, w * (1 - .3 * u), i * 1.3 + z * 1.1 + lay, R_, .55)
         c.tex = None; c.tube(bend([(X + s * 6, Y + 6), (X + s * 24 * k, Y - 26 * op), (X + s * 58 * k, Y - 44 * op)], 6), np.linspace(3.6, .8, 13), F[4:], True)
 
@@ -26,14 +26,14 @@ def claws(c, i, F=FIRE, D=CHARR): # something with three talons, straight down t
 
 def nova(c, i, F=FIRE): # it all goes off at once, further one way than another
     k = K[i]; r = np.random.default_rng(6); c.tex = 'flame'
-    for lay, (R_, n, l0, w) in enumerate(((F[:4], 13, 82, 9), (F[1:5], 11, 62, 7), (F[3:], 9, 40, 5))):
+    for lay, (R_, n, l0, w) in enumerate(((F[:4], 13, 72, 9), (F[1:5], 11, 62, 7), (F[3:], 9, 40, 5))):
         for z in range(n): a = pi + pi * (z + .5) / n + r.uniform(-.1, .1); l = l0 * k * r.uniform(.5, 1.12) * (1.1 if abs(cos(a)) > .5 else .8); lick(c, (X + cos(a) * 6, Y + 14 + sin(a) * 4), a, l, w * r.uniform(.7, 1.1), i * 1.5 + z, R_, .5)
     c.tex = None; [c.poly([(X + cos(a) * d - 3, Y + 10 + sin(a) * d), (X + cos(a) * d, Y + 6 + sin(a) * d), (X + cos(a) * d + 3, Y + 10 + sin(a) * d), (X + cos(a) * d, Y + 13 + sin(a) * d)], F[2:5], True) for a, d in ((-2.8, 50 + i * 6), (-2.1, 40 + i * 6), (-1.2, 44 + i * 5), (-.5, 48 + i * 6), (-.1, 60 + i * 4))]
 
 def koi(c, i, D=WAVE_, F=FOAM_): # two great carp, out of nothing, one to each side
     t = (.12, .4, .62, .8, .93, 1.04)[i]
     for s in (-1, 1):
-        at = lambda u: np.array([X + s * (4 + 82 * u), Y + 20 - 46 * sin(pi * min(1.05, u * .92 + .04))]); c.tex = 'water'
+        at = lambda u: np.array([X + s * (4 + 58 * u), Y + 20 - 46 * sin(pi * min(1.05, u * .92 + .04))]); c.tex = 'water'
         tr = [at(u) for u in np.linspace(max(0, t - .62), max(.03, t - .16), 12)]; c.tube(tr, np.linspace(.8, 6, 12), D[1:5], base=.5); c.tex = None; c.tube([p + (0, -2.4) for p in tr], np.linspace(.4, 1.6, 12), F, base=.7); [c.ball(tr[z] + (3 * sin(z * 2.4), 6 + z % 3 * 3), 1.4, 1.5, F, base=.7) for z in range(0, 12, 2)]
         h = at(t); d = at(t + .04) - at(t - .04); d /= np.hypot(*d); n = np.array([-d[1], d[0]]); n = n if n[1] < 0 else -n; q = lambda u, v: h + d * u + n * v
         c.tex = 'feather'; [c.poly([q(-19, 0), q(-32, 11 * v), q(-39, 15 * v), q(-33, 4 * v)], F, base=.56) for v in (-1, 1)]; c.poly([q(-9, 7), q(-13, 17), q(-1, 15), q(4, 7)], D[2:], base=.6); c.poly([q(2, -6), q(-7, -17), q(-11, -15), q(-6, -5)], F, base=.5); c.tex = 'scale'; c.tube([q(-22, 0), q(-10, 1), q(3, 1), q(12, 0)], [2.6, 7.4, 8.6, 5.4], D[1:], base=.55); c.tex = 'flesh'; c.tube([q(-15, -4), q(0, -5), q(10, -3)], [1.6, 3.6, 2.4], F, base=.5); c.tex = None
@@ -41,7 +41,7 @@ def koi(c, i, D=WAVE_, F=FOAM_): # two great carp, out of nothing, one to each s
 
 def kraken(c, i): # what lives further down, reaching up both ways
     k = K[i]; t = i * .9
-    for n, (s, a, b, w) in enumerate(((-1, 88, 58, 8), (1, 88, 52, 8), (-1, 62, 74, 6.4), (1, 66, 80, 6.4), (-1, 90, 14, 7), (1, 90, 18, 7))):
+    for n, (s, a, b, w) in enumerate(((-1, 88, 58, 8), (1, 88, 52, 8), (-1, 60, 60, 6.4), (1, 64, 64, 6.4), (-1, 90, 14, 7), (1, 90, 18, 7))):
         P = [np.array(p) for p in bend([(X + s * 5, G + 3), (X + s * a * .34 * k, G - b * 1.1 * k), (X + s * a * .84 * k, G - b * 1.04 * k + 5 * sin(t + n)), (X + s * a * k, G - b * .4 * k + 7 * sin(t + n * 2))], 9)]; m = len(P); R_ = np.linspace(w * (.6 + .4 * k), .8, m); c.dim = .74 if n in (2, 3) else 1; c.tex = 'scale'; c.tube(P, R_, AB[:5], base=.52); N = [(lambda d: np.array([-d[1], d[0]]) / (np.hypot(*d) or 1) * -s)(P[min(m - 1, z + 1)] - P[max(0, z - 1)]) for z in range(m)]; c.tex = None
         [c.ball(P[z] - N[z] * R_[z] * .6, max(.7, R_[z] * .36), max(.6, R_[z] * .32), ABF, base=.6) for z in range(3, m - 2, 2)]; [c.poly([P[z] + N[z] * R_[z] * .8 + (-2, 0), P[z] + N[z] * (R_[z] + 5), P[z] + N[z] * R_[z] * .8 + (2, 0)], AB[3:], base=.7) for z in range(4, m - 4, 4)]; c.dim = 1
     c.tex = 'moss'; c.cloud([(X - 26 + z * 7.4, G, 4.6 + 1.6 * sin(z * 2 + t)) for z in range(8)], ABF, .56); c.tex = None; [c.ball((X + 70 * sin(z * 2.4) * k, G - 20 - z * 29 % 62), 1 + z % 3 * .5, 1.1 + z % 3 * .5, ABF, base=.7) for z in range(12)]

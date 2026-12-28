@@ -49,7 +49,7 @@ def sapling(c, i): # 0..3 it stands and sways, 4..5 it spits
     if i == 4: c.ball(h + (9, 1.4), 2.6, 2.6, ramp('#d8e08c', '#f8ffc8'), True)
 def serpent(c, i): # a long neck of water with a head on it, jaws working
     c.tex = 'scale'
-    X, Y = 66, 46; a = math.sin(i / 6 * 2 * math.pi); o = (3, 9, 12, 9, 4, 2)[i]; D = ramp('#0c2c50', '#14507c', '#1f7a98', '#3fb0bc', '#8ce8e4'); P = [(X - 66 + n * 6.6, Y + 6 * math.sin(n * .75 + i / 6 * 2 * math.pi) * (1 - n / 14)) for n in range(12)]; c.tube(P, np.linspace(7, 11, 12), D[:4], base=.5); c.tube([(p[0], p[1] - 4) for p in P], np.linspace(1.4, 2.6, 12), FOAM, base=.6); [c.poly([(p[0] - 4, p[1] - 8), (p[0] - 11, p[1] - 17 - a * 2), (p[0] + 3, p[1] - 9)], D[1:], base=.7) for p in P[1::2]]
+    X, Y = 66, 46; a = math.sin(i / 6 * 2 * math.pi); o = (3, 9, 12, 9, 4, 2)[i]; D = ramp('#0c2c50', '#14507c', '#1f7a98', '#3fb0bc', '#8ce8e4'); P = [(X - 58 + n * 5.9, Y + 6 * math.sin(n * .75 + i / 6 * 2 * math.pi) * (1 - n / 14)) for n in range(12)]; c.tube(P, np.interp(range(12), [0, 3, 6, 11], [.8, 4.4, 8, 11]), D[:4], base=.5); c.tube([(p[0], p[1] - 4 * min(1, k / 4)) for k, p in enumerate(P)], np.interp(range(12), [0, 4, 11], [.4, 1.6, 2.6]), FOAM, base=.6); [c.poly([(p[0] - 4, p[1] - 8), (p[0] - 11, p[1] - 17 - a * 2), (p[0] + 3, p[1] - 9)], D[1:], base=.7) for p in P[1::2]]
     c.poly([(X + 4, Y - 11), (X + 20, Y - 14), (X + 38, Y - 8 - o * .4), (X + 52, Y - 2 - o * .6), (X + 48, Y + 2 - o * .4), (X + 24, Y + 2), (X + 6, Y + 8)], D, curve=True, base=.62); c.poly([(X + 4, Y + 2), (X + 22, Y + 4), (X + 42, Y + 5 + o), (X + 38, Y + 10 + o), (X + 20, Y + 12 + o * .5), (X + 4, Y + 11)], D[:4], curve=True, base=.56)
     [c.tube([(X + u, Y + 1 - o * .3), (X + u + 1, Y + 6 - o * .2)], [1.6, .3], FOAM) for u in (28, 36, 44)]; [c.tube([(X + u, Y + 6 + o * .7), (X + u + 1, Y + 1 + o * .7)], [1.4, .3], FOAM) for u in (26, 34)]; c.tube([(X + 20, Y - 7), (X + 29, Y - 5)], [1.7, .9], ramp('#8df0ff', '#e2fdff', '#ffffff'), True); [c.tube(bend([(X + 10, Y - 11), (X - 2, Y - 20 - q), (X - 18, Y - 22 - q + a * 3)], 4), np.linspace(3, .4, 9), D[1:]) for q in (0, 7)]
 
@@ -61,6 +61,22 @@ def lick(c, p, a, l, w, ph, ram=FIRE, bendy=.5): # one tongue of fire: a is the 
     p = np.array(p, float); d = np.array([cos(a), sin(a)]); n = np.array([-d[1], d[0]]); c.tex = 'flame'; c.tube(bend([p, p + d * l * .45 + n * sin(ph) * l * .16 * bendy, p + d * l * .8 - n * sin(ph + .8) * l * .2 * bendy, p + d * l + n * sin(ph + 1.6) * l * .16 * bendy], 5), np.interp(np.linspace(0, 1, 16), [0, .3, .7, 1], [w * .8, w, w * .5, .3]), ram, True)
 def ember(c, x, y, i, n, k=9): [c.ball((x + (z * 37 % k * 2 - k) * 1.6 - i * 2.2, y + (z * 53 % k * 2 - k) * 1.5 + sin(i + z) * 2), .5 + .5 * (z % 3 == 0), .5 + .5 * (z % 3 == 0), E_(('#ffc84a', '#ff8a28', '#ffec98')[z % 3]), True) for z in range(n)]
 def drops(c, pts, i): [c.ball((x + sin(i + k) * 1.4, y - 3 * abs(sin(i * .8 + k))), r_, r_ * 1.15, FOAM_, base=.66) for k, (x, y, r_) in enumerate(pts)]
+
+
+def phoenix(c, i, F=None, D=None): # wings first
+    F, D = FIRE if F is None else F, CHARR if D is None else D; X, Y = 64, 48; w = (-.1, .7, 1.05, .5, -.35, -.6)[i]; t = i * 1.05
+    for k in range(5): lick(c, (X - 12, Y + 2), pi + .16 * (k - 2) + .1 * sin(t + k), 34 + 9 * (2 - abs(k - 2)), 3.6, t + k, F[k % 2:5], .9) # its tail, long
+    for far in (1, 0):
+        c.dim = .72 if far else 1; root = (X - 2 + far * 4, Y - 3)
+        for lay, (R_, n, l0, r_) in enumerate(((F[:4], 8, 46, 5), (F[1:5], 7, 35, 4), (F[3:], 5, 22, 3))):
+            for z in range(n): u = z / (n - 1); lick(c, (root[0] - u * 6, root[1] - (3 if w > 0 else -2) * u), -pi / 2 * w - .9 - u * 1.0 if w > 0 else -pi / 2 * w - .1 + pi * .62 + u * .7, l0 * (1 - .36 * abs(u - .3)) * (.8 + .2 * abs(w)), r_, t + z + lay, R_, .4)
+    c.dim = 1; c.tex = 'flame'; c.tube(bend([(X - 15, Y + 3), (X - 2, Y + 3), (X + 10, Y - 4), (X + 19, Y - 8)], 5), [3, 5.4, 7, 8, 8.4, 8, 7.4, 6.6, 6, 5.4, 5, 4.8, 4.6, 4.6, 4.8, 5], F[1:6], True); c.tube(bend([(X - 8, Y + 5), (X + 4, Y + 4), (X + 15, Y - 5)], 5), np.linspace(1.6, 3.2, 11), F[4:], True)
+    c.ball((X + 21, Y - 9), 6, 5.2, F[2:6], True); c.tex = None; c.poly([(X + 25, Y - 12), (X + 37, Y - 7), (X + 26, Y - 5)], D[1:], True); c.tube([(X + 20, Y - 10), (X + 25, Y - 9)], [1.3, .7], D[:2], True); [lick(c, (X + 18, Y - 13), -pi * (.62 + .1 * k), 15 - 2 * k, 2.4, t + k, F[2:], .8) for k in range(3)]; [c.tube(bend([(X + a, Y - 1), (X + a + 3, Y + 2), (X + a, Y + 5)], 3), [.6, .7, .8, .8, .7, .6, .5], D[1:], True) for a in (-6, 0, 6)]; ember(c, X - 26, Y + 6, i, 9, 11)
+def ray(c, i): # it flies as it swims
+    X, Y = 66, 48; w = (.1, .8, 1.1, .5, -.5, -.8)[i]; t = i * 1.05; D = WAVE_
+    c.tex = None; c.tube(bend([(X - 16, Y + 2), (X - 36, Y + 4 + 6 * sin(t)), (X - 56, Y - 2 + 8 * sin(t + 1))], 6), np.linspace(3, .5, 13), D[1:5]); c.tex = 'flesh'; c.dim = .7; c.poly([(X + 12, Y - 2), (X + 2, Y - 6 - 30 * w), (X - 13, Y - 10 - 34 * w), (X - 9, Y - 4 - 10 * w), (X - 18, Y + 1)], D[:5], base=.5); c.dim = 1
+    c.tex = 'scale'; c.poly([(X + 27, Y), (X + 16, Y - 8), (X - 4, Y - 9), (X - 20, Y - 1), (X - 8, Y + 7), (X + 14, Y + 8)], D[:5], curve=True, base=.56); c.tex = 'flesh'; c.poly([(X + 18, Y + 2), (X + 6, Y + 5 + 30 * w * .8), (X - 12, Y + 8 + 40 * w * .8), (X - 9, Y + 5 + 14 * w), (X - 18, Y + 2), (X, Y - 3)], D[1:], base=.6)
+    c.tube(bend([(X - 8, Y + 6), (X + 6, Y + 8), (X + 22, Y + 4)], 5), np.linspace(1.6, 3, 11), FOAM_, base=.5); c.tex = None; [c.tube([(X + 23, Y + s * 3), (X + 33, Y + s * 5 + 2), (X + 36, Y + s * 3 + 5)], [2, 1.6, .5], D[2:]) for s in (-1, 1)]; [c.ball((X + 12 - k * 7, Y - 4 + k % 2 * 3), 1.6, 1.4, FOAM_, base=.7) for k in range(5)]; [c.tube(bend([(X + 10 - k * 4, Y + 4), (X + 8 - k * 4, Y + 7), (X + 9 - k * 4, Y + 9)], 3), [.6] * 7, D[:2]) for k in range(3)]; c.ball((X + 21, Y - 3), 1.3, 1.1, ramp('#06101c', '#0a1828')); drops(c, [(X - 20 - z * 7, Y + 8 * sin(z * 2.2), .9 + z % 2 * .5) for z in range(6)], i)
 
 
 def blow(c, i): # a fist made of fire, thrown
@@ -76,7 +92,7 @@ def blow(c, i): # a fist made of fire, thrown
 
 
 def lion(c, i): # its mane is most of it
-    X, Y = 66, 48; op = (5, 14, 22, 12, 2, 3)[i]; k = (.7, .95, 1.1, 1.06, 1, .86)[i]; t = i / 6 * 2 * pi; J = lambda u, v: (X + u, Y + v)
+    X, Y = 66, 48; op = (5, 12, 17, 10, 2, 3)[i]; k = (.66, .86, .93, .92, .88, .78)[i]; t = i / 6 * 2 * pi; J = lambda u, v: (X + u, Y + v)
     for lay, (n, l0, w, ram, r0) in enumerate(((22, 40, 5.6, FIRE[:4], 9), (20, 31, 4.6, FIRE[1:5], 10), (15, 21, 3.6, FIRE[3:], 10))): # three depths of mane
         for z in range(n): a = 1.05 + z / (n - 1) * 4.35 + lay * .09; lick(c, (X - 3 + cos(a) * r0, Y + sin(a) * r0 * .9), a + .22 * sin(t + z) + (.3 if sin(a) < 0 else -.12), l0 * k * (.74 + .32 * abs(sin(z * 2.3 + lay))), w, t + z, ram, .7)
     c.tex = None; c.poly([J(2, 1), J(29, 0 - op * .2), J(28, 5 + op), J(8, 8 + op * .5)], CHARR[:2], True); c.tex = 'flame'; c.tube([J(8, 6 + op * .4), J(18, 6 + op * .7), J(24, 5 + op * .66)], [2.6, 2.8, 1.8], FIRE[2:5], True)
@@ -91,7 +107,7 @@ def lion(c, i): # its mane is most of it
 
 
 def wyrm(c, i): # a dragon that is only its own heat
-    X, Y = 66, 48; o = (3, 9, 13, 10, 5, 2)[i]; t = i / 6 * 2 * pi; P = [(X - 66 + n * 4.8, Y + 8 * sin(n * .58 + t) * (1 - n / 19)) for n in range(16)]; W_ = np.linspace(7, 13, 16)
+    X, Y = 66, 48; o = (3, 9, 13, 10, 5, 2)[i]; t = i / 6 * 2 * pi; P = [(X - 58 + n * 4.3, Y + 8 * sin(n * .58 + t) * (1 - n / 19)) for n in range(16)]; W_ = np.interp(range(16), [0, 3, 7, 15], [.8, 4.4, 8.6, 13])
     for n in range(1, 16): lick(c, (P[n][0], P[n][1] - W_[n] * .6), -pi * .72 + .16 * sin(t + n), 17 + 9 * abs(sin(n * 1.7)), 4.4, t + n, FIRE[:5]); lick(c, (P[n][0], P[n][1] + W_[n] * .6), pi * .8 + .1 * sin(t + n), 9 + 4 * abs(sin(n * 2.1)), 2.6, t + n, FIRE[1:4])
     c.tex = None; c.tube(P, W_ + 1, CHARR[1:], True); c.tex = 'flame'; c.tube(P, W_, FIRE[1:5], True); c.tube([(p[0], p[1] + r_ * .5) for p, r_ in zip(P, W_)], W_ * .42, FIRE[4:], True); c.tex = None
     for n in range(15): # scales, and the plates of its belly
@@ -113,8 +129,8 @@ def shark(c, i): # out of the ground, over, and shut
     o = math.radians(op); up = lambda u, v: q(18 + u * cos(o * .5) - v * sin(o * .5), 2 + u * sin(o * .5) + v * cos(o * .5)); dn = lambda u, v: q(16 + u * cos(o) + v * sin(o), -2 - u * sin(o) + v * cos(o)); c.tex = 'flesh'; c.poly([q(10, 5), up(26, 2), dn(23, -1), q(10, -6)], GUM_, base=.4); c.tex = 'scale'; c.poly([up(-8, 13), up(4, 15), up(18, 12), up(34, 5), up(30, 0), up(4, 0), up(-8, 0)], D, curve=True, base=.6); c.tex = 'flesh'; c.poly([dn(-4, 0), dn(25, 0), dn(21, -7), dn(6, -11), dn(-3, -9)], FOAM_, curve=True, base=.46); c.tex = None; c.tube([up(3, .8), up(29, 1.4)], [1.4, 1], GUM_[1:], base=.6); c.tube([dn(2, -.4), dn(23, -.4)], [1.3, .9], GUM_[1:], base=.6)
     [c.tube([up(u, 1), up(u + 1 - k % 2, -4.4 - 2 * (k % 3 == 1))], [1.5, .25], TOOTH, base=.66) for k, u in enumerate((5, 9, 13, 17, 21, 25, 28))]; [c.tube([dn(u, -1), dn(u + 1, 3.6 + 2 * (k % 2))], [1.4, .25], TOOTH, base=.66) for k, u in enumerate((6, 10, 14, 18, 22))]; c.ball(up(10, 8.6), 2.7, 2.1, E_('#06101c')); c.ball(up(10.6, 8.6), 1.3, .9, ramp('#8df0ff', '#e2fdff'), True); c.tube([up(6, 11), up(14, 9.6)], [1.1, .6], D[:2]); [c.ball(up(26 + z, 5.4 - z * .4), .6, .6, D[:2]) for z in (0, 3)]
     for k in range(4): c.tube(bend([q(3 - k * 4.4, 6), q(1 - k * 4.4, 0), q(3 - k * 4.4, -6)], 3), [.6, .8, 1, 1.1, 1, .8, .6], D[:2])
-    X0 = 40 if i < 3 else 96
-    if i in (0, 1, 4, 5): c.tex = 'water'; [c.tube(bend([(X0 + b, 92), (X0 + b * 1.4, 74 + 5 * sin(i + b)), (X0 + b * 2.1, 78 + 3 * sin(b)), (X0 + b * 2.5, 90)], 5), np.interp(np.linspace(0, 1, 16), [0, .4, 1], [4.4, 3, .5]), FOAM_ if k % 2 else WAVE_[2:], base=.58) for k, b in enumerate((-17, -11, -6, 6, 11, 17))]; c.tex = None; [c.ball((X0 - 26 + z * 6, 90), 3.4 + sin(z * 2 + i), 2.6, FOAM_, base=.6) for z in range(10)]
+    X0 = 47 if i < 3 else 85
+    if i in (0, 1, 4, 5): c.tex = 'water'; [c.tube(bend([(X0 + b, 92), (X0 + b * 1.4, 74 + 5 * sin(i + b)), (X0 + b * 1.9, 78 + 3 * sin(b)), (X0 + b * 2.2, 90)], 5), np.interp(np.linspace(0, 1, 16), [0, .4, 1], [4.4, 3, .5]), FOAM_ if k % 2 else WAVE_[2:], base=.58) for k, b in enumerate((-17, -11, -6, 6, 11, 17))]; c.tex = None; [c.ball((X0 - 24 + z * 5.4, 90), 3.4 + sin(z * 2 + i), 2.6, FOAM_, base=.6) for z in range(10)]
     c.tex = None; drops(c, [((X0 if i in (0, 1, 4, 5) else x - 20) + (z * 29 % 60 - 30), 84 - z * 17 % 46, .8 + z % 3 * .5) for z in range(15)], i)
 
 
@@ -129,14 +145,14 @@ def tentacle(c, i): # it comes up, and round, and down
 
 
 def breaker(c, i): # one great wave with its crest coming over
-    X, Y = 66, 91; t = i / 6 * 2 * pi; w = sin(t) * 2; f = lambda u, v: (X + u, Y - v); c.tex = 'water'; body_ = [f(-65, 0), f(-52, 12), f(-32, 31 + w), (f(-9, 57 + w)), f(13, 71 + w), f(33, 71), f(47, 60), f(51, 48), f(42, 53), f(30, 52), f(23, 38), (f(28, 18)), f(42, 0)]; c.poly(body_, WAVE_[:5], curve=True, base=.46, axis=(f(-60, 0), f(30, 70)), round_=12)
+    X, Y = 66, 91; t = i / 6 * 2 * pi; w = sin(t) * 2; f = lambda u, v: (X + u * .93, Y - v * .94); c.tex = 'water'; body_ = [f(-65, 0), f(-52, 12), f(-32, 31 + w), (f(-9, 57 + w)), f(13, 71 + w), f(33, 71), f(47, 60), f(51, 48), f(42, 53), f(30, 52), f(23, 38), (f(28, 18)), f(42, 0)]; c.poly(body_, WAVE_[:5], curve=True, base=.46, axis=(f(-60, 0), f(30, 70)), round_=12)
     for z in range(8): # it draws itself up in long strands, each its own colour
         u = z / 7; q = bend([f(-56 + z * 13, 2), f(-40 + z * 11.4, 20 + z * 1.6 + w * .5), f(-16 + z * 6.8, 46 + z * 1.2 + w), f(12 + z * 2.6, 64 - z * 2.6)], 7); c.tube(q, np.interp(np.linspace(0, 1, 22), [0, .3, 1], [.8, 3.4 - u * .8, 1.1]), WAVE_[1 + z % 2:5 + z % 2], base=.5 + .16 * (z % 3 - 1))
     c.poly([f(24, 50), f(20, 36), f(25, 18), f(38, 2), f(48, 0), f(36, 20), f(33, 36), f(36, 50)], WAVE_[:3], curve=True, base=.4); [c.tube(bend([f(27 + z * 3, 4), f(24 + z * 2, 22), f(27 + z * 2.4, 44)], 5), np.linspace(.7, 1.3, 11), WAVE_[2:5], base=.62) for z in range(3)] # the hollow of it
     c.tex = 'moss'; cr = bend([f(-36, 27 + w), f(-12, 56 + w), f(12, 75 + w), f(34, 74), f(50, 58), f(52, 43), f(45, 36 - w)], 6); c.cloud([(*(np.array(p) + (sin(k * 2.1 + t) * 1.4, cos(k * 1.7 + t) * 1.2)), 2.4 + 4.6 * sin(min(1, k / 24) * pi * .72)) for k, p in enumerate(cr)], FOAM_, .66); c.tex = None
     for k in range(6, len(cr) - 1, 3): p = np.array(cr[k]); c.tube(bend([p, p + (5, 5 + k * .12), p + (4, 13 + k * .2 + 2 * sin(t + k))], 4), np.linspace(1.9, .4, 9), FOAM_, base=.66) # fingers of foam
     [c.tube(bend([f(-46 + z * 14, 8 + z * 4), f(-38 + z * 13, 15 + z * 6 + w), f(-30 + z * 12, 26 + z * 6 + w)], 4), np.linspace(.5, 1.2, 9), FOAM_, base=.7) for z in range(5)]
-    c.cloud([(X - 60 + z * 8.4, Y - 1, 4.4 + 1.6 * sin(z * 2.3 + t)) for z in range(14)], FOAM_, .56); drops(c, [(X + a, Y - b, r_) for a, b, r_ in ((57, 40, 1.7), (52, 28, 1.3), (60, 52, 1.1), (48, 82, 1.5), (30, 86, 1.8), (10, 88, 1.2), (-6, 78, 1.4), (58, 24, 1), (-24, 60, 1.2), (61, 34, .8), (40, 88, .9), (56, 64, 1.2), (-42, 40, 1))], i)
+    c.cloud([(X - 55 + z * 7.9, Y - 1, 4.2 + 1.6 * sin(z * 2.3 + t)) for z in range(14)], FOAM_, .56); drops(c, [(X + a * .93, Y - b * .92, r_) for a, b, r_ in ((57, 40, 1.7), (52, 28, 1.3), (60, 52, 1.1), (48, 82, 1.5), (30, 86, 1.8), (10, 88, 1.2), (-6, 78, 1.4), (58, 24, 1), (-24, 60, 1.2), (61, 34, .8), (40, 88, .9), (56, 64, 1.2), (-42, 40, 1))], i)
 
 
 def hedge(c, i): # thorns, all the way across
@@ -151,7 +167,7 @@ def hedge(c, i): # thorns, all the way across
 
 
 if __name__ == '__main__':
-    R = (jaw, fist, bird, blue, manta, sapling, serpent, blow, lion, wyrm, shark, tentacle, breaker, hedge); A = Image.new('RGBA', (W * 6, H * len(R))); B = A.copy()
+    R = (jaw, fist, phoenix, lambda c, i: phoenix(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), ray, sapling, serpent, blow, lion, wyrm, shark, tentacle, breaker, hedge); A = Image.new('RGBA', (W * 6, H * len(R))); B = A.copy()
     for j, fn in enumerate(R):
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); A.paste(c.image(), (i * W, j * H)); B.paste(c.glow_image(), (i * W, j * H))
     for im, n in ((A, 'calls_blue'), (B, 'calls_blue_glow')): q = np.asarray(im).copy(); q[..., :3] = q[..., [2, 1, 0]]; q[:H * 7] = 0; q[H * 10:] = 0; Image.fromarray(q).save(f'{OUT}/{n}.png', optimize=True)  # fire burning blue is the same fire

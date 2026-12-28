@@ -42,7 +42,7 @@ func _stream(s: Dictionary) -> void:
 		"fire":
 			for l in 2: for i in int(L / 8) + 1: var p := a + d * i * 8.0; var z: float = (15.0 - l * 7) * k * (0.6 + 0.5 * absf(sin(i * 2.3 + l))) * (0.5 + 0.5 * i * 8 / L); _tri(p - d * 5 , p - d * z * 0.5 + Vector2(0, -z * 1.5) + o * sin(i * 1.7 + s.t * 20) * 3, p + d * 5, C[1 + l]); _tri(p - d * 5, p - d * z * 0.4 + Vector2(0, z * 0.5), p + d * 5, C[1 + l])
 		"water":
-			for i in int(L / 2) + 1: var u := i * 2.0 / L; var p := a + d * i * 2.0 + o * sin(i * 0.33 - s.t * 22) * 3.0; var w := (3.0 + 7.0 * u) * k + 1; draw_rect(Rect2((p - Vector2(w, w) / 2 - Vector2.ONE).round(), Vector2(w + 2, w + 2)), C[0]) if i % 2 else draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, w)), C[1 + int(i % 8 < 4)])
+			for l in 3: for i in int(L / 2) + 1: var u := i * 2.0 / L; var p := a + d * i * 2.0 + o * sin(i * 0.33 - s.t * 22) * 3.0; var w: float = (3.0 + 7.0 * u) * k + 1; if l < 2 or i % 9 < 5: draw_rect(Rect2((p - Vector2(w, w) * (0.5 if l < 2 else 0.24) - Vector2(1 - l, 1 - l) * float(l == 0)).round(), Vector2(w + 2, w + 2) if l == 0 else Vector2(w, w) if l == 1 else Vector2(w, w) * 0.42), C[l])
 			for i in 12: var u := fmod(i * 0.618 + s.t, 1.0); draw_circle((a + d * u * L + o * sin(i * 2.4) * (5 + 9 * s.t)).round(), 1.6 * k + 0.5, C[3])
 			for i in 5: var q := (i - 2) * 0.42; draw_line(b, b + d.rotated(q) * 15 * k, C[3], 2)
 		_: for i in int(L / 12) + 1: _mote(a + d * i * 12.0, s.elem, 9 * k + 1, d.angle(), k)

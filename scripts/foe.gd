@@ -30,6 +30,10 @@ var level := 1
 var trial := false      ## belongs to the shrine's trial
 var nap := false        ## far from the camera: waits, unseen, costing nothing
 var burn_t := 0.0
+var ev := []             ## what is still to come of a scripted attack: [how far through, what happens]
+var poise := 0.0         ## a great one's balance: hit it enough and it breaks
+var broken := false
+const HOLD := 3.0        ## how long it stays open then
 var mid: Vector2: get = _mid
 func _mid() -> Vector2: return position + Vector2(0, -cfg.h * 0.5)
 
@@ -52,9 +56,10 @@ func tick(dt: float) -> void:
 		if mark_t <= 0: mark = ""
 	if state == "dead":
 		dead_t += dt; spr.modulate.a = clampf(1.6 - dead_t * 1.6, 0, 1); _fall(dt); spr.tick(dt); return
+	poise = maxf(0, poise - dt * 2.2)
 	if held > 0:
 		held -= dt; vel.x = move_toward(vel.x, 0, dt * 600); _fall(dt); spr.tick(dt)
-		if held <= 0: spr.tint = Color(0, 0, 0, 0); _go("move"); rest = 0.4
+		if held <= 0: broken = false; spr.tint = Color(0, 0, 0, 0); _go("move"); rest = 0.4
 		return
 	match state:
 		"in": spr.modulate.a = minf(1, t * 3); if t > 0.5: _go("move")
@@ -66,7 +71,32 @@ func tick(dt: float) -> void:
 		"hurt": vel.x = move_toward(vel.x, 0, dt * 460); if t > 0.28: _go("move")
 	_fall(dt); spr.tick(dt)
 
-func _go(s: String) -> void: state = s; t = 0
+## An attack written as a list: play a move, and let things happen on the way through it.
+func perform(move: String, secs: float, events: Array) -> void: act = "script"; hit = false; ev = events; _go("strike"); spr.play(move, secs * (0.88 if phase > 0 else 1.0), false)
+func _perform() -> void:
+	while ev.size() and (spr.t >= ev[0][0] or spr.done): var q: Array = ev.pop_front(); q[1].call(); if state != "strike": return
+	if spr.done and ev.is_empty(): rest = randf_range(cfg.rest[0], cfg.rest[1]) * (0.7 if phase > 0 else 1.0); _go("move")
+func warn_() -> void: game.sfx.hit("warn", -4); game.glow.number(position + Vector2(0, -cfg.h - 26), "!", Elements.color(elem, 2), 24)
+
+# ---- shapes on the floor, for anyone who can call them up. There is always somewhere to stand.
+## Every other stretch of ground, then the ones between, then the first again.
+func pat_vents(dmg: float, move: String) -> void:
+	var on := func(odd: int) -> void: for i in 7: var x: float = game.left + 30 + i * 100 + odd * 50; if x < game.right: game.warn_at(x, 25, 0.62, elem, dmg)
+	perform(move, 2.2, [[0.12, func(): game.sfx.hit("roar", 1); on.call(0)], [0.4, func(): on.call(1)], [0.68, func(): on.call(0); if phase > 1: game.wave(position, elem, dmg)]])
+## It closes in on you from both sides: get out before it meets.
+func pat_closing(dmg: float, move: String) -> void: var x: float = game.hero.position.x; perform(move, 1.7, [[0.2, func(): game.sfx.hit("roots" if Elements.FAMILY.get(elem, "") == "grass" else "roar", 2); for i in 4: for s in [-1, 1]: game.warn_at(x + s * (190 - i * 54), 27, 0.5 + i * 0.24, elem, dmg)]])
+## All of it, but for one gap.
+func pat_gap(dmg: float, move: String, times := 2) -> void:
+	var row := func(n: int) -> void:
+		var hole: float = clampf(game.hero.position.x + (150 if n % 2 else -150) * (1 if game.hero.position.x < (game.left + game.right) / 2 else -1), game.left + 60, game.right - 60); game.gap = [hole, 1.0]
+		var x: float = game.left + 20
+		while x < game.right:
+			if absf(x - hole) > 52: game.warn_at(x, 20, 0.95, elem, dmg)
+			x += 38
+	var list := []; for n in times: list.append([0.12 + n * 0.46, row.bind(n)])
+	perform(move, 1.7 * times, list)
+
+func _go(s: String) -> void: state = s; t = 0; if s != "strike": ev = []
 
 func _fall(dt: float) -> void:
 	if cfg.has("fly") and held <= 0 and state != "dead": _hover(dt); return
@@ -137,14 +167,18 @@ func _attack(a: float) -> void:
 		"brute": act = "smash"; _go("strike"); spr.play("smash", 1.15)
 		"warden":
 			var opts := ["swipeR", "smash", "orbs"] if a < 96 else ["orbs", "leap", "smash"]
-			if phase > 0: opts.append("rain")
-			opts.erase(act); act = opts[randi() % opts.size()]; _go("strike"); var q: float = 1.0 - phase * 0.1; spr.play({"orbs": "roar", "leap": "smash", "rain": "roar"}.get(act, act), {"swipeR": 0.85, "smash": 1.15, "orbs": 1.1, "leap": 1.2, "rain": 1.2}[act] * q)
+			if phase > 0: opts.append_array(["rain", "vents", "closing"])
+			if phase > 1: opts.append("gap")
+			opts.erase(act); act = opts[randi() % opts.size()]
+			if act in ["vents", "closing", "gap"]: var dd: float = cfg.dmg * (1 + (level - 1) * 0.085) * 0.8; call("pat_" + act, dd, "roar"); return
+			_go("strike"); var q: float = 1.0 - phase * 0.1; spr.play({"orbs": "roar", "leap": "smash", "rain": "roar"}.get(act, act), {"swipeR": 0.85, "smash": 1.15, "orbs": 1.1, "leap": 1.2, "rain": 1.2}[act] * q)
 			if act == "leap": vel = Vector2(clampf((game.hero.position.x - position.x) * 1.15, -300, 300), -430)
 
 ## Attacks land on the picture: `at` is how far through the move the blow comes.
 func _strike(_dt: float) -> void:
 	var f := spr.face; var g := game.glow; var h := game.hero; var k := spr.t; var dmg: float = cfg.dmg * (1 + (level - 1) * 0.085)
 	if kind in ["moth", "drifter", "toad", "shell"]: _strike_new(k, dmg); return
+	if act == "script": _perform(); return
 	if kind == "imp": vel.x = move_toward(vel.x, 0, 8)
 	elif act != "leap" or ground and k > 0.5: vel.x = move_toward(vel.x, 0, 14)
 	var at: float = {"spit": 0.7, "smash": 0.6, "swipeR": 0.42, "orbs": 0.42, "rain": 0.42, "leap": 0.6}.get(act, 0.25) if kind != "imp" else 0.25
@@ -200,16 +234,22 @@ func _bite(box: Rect2, dmg: float) -> void:
 func hold(secs: float) -> void:
 	if cfg.has("boss"): secs *= 0.3
 	held = maxf(held, secs * (1 + game.mods.hold)); if state in ["wind", "strike"]: act = ""
-	_go("move"); spr.play("stunned", 0.9, true)
+	_go("move"); reel()
 
 ## Take damage. Heavy blows and light foes flinch; big ones only shrug.
 func take(dmg: float, push: float, heavy: bool, from_x: float) -> void:
 	hp -= dmg; bar = 2.5; spr.flash = 1; spr.squash = 0.1
 	var dir := signf(position.x - from_x); if dir == 0: dir = 1
 	if hp <= 0: return die(dir)
-	if cfg.has("boss"): _turn(); vel.x += dir * push * 0.05; return
+	if cfg.has("boss"):
+		if not broken: poise += dmg / top * 100.0 * (1.5 if heavy else 1.0); if poise >= 15.0 + 4.0 * phase: _break()
+		_turn(); vel.x += dir * push * 0.05; return
 	if held <= 0 and (heavy or not cfg.has("heavy")) and not (cfg.has("heavy") and state == "strike"): _go("hurt"); spr.play("hurt", 0.28)
 	vel.x = dir * push * (0.4 if cfg.has("heavy") else 1.0); if heavy and not cfg.has("heavy"): vel.y = -110
+
+## Off its balance: it cannot act, and everything lands half as hard again.
+func _break() -> void: poise = 0; broken = true; ev = []; act = ""; _go("move"); held = HOLD; reel(); vel = Vector2.ZERO; game.stop(0.16); game.shake(14); game.lens.shock(3); game.sfx.hit("slam", 2); game.sfx.hit("gate", 2, 1.4); game.glow.burst(mid, Color("ffe9a8"), 46, 280, 50, 5, 0.8); game.tally.say(mid + Vector2(0, -cfg.h * 0.6), "STAGGERED", Color("ffe08a"), 24)
+func reel() -> void: spr.play("stunned", 0.9, true)
 
 ## The boss wears one element at a time, and changes when it is hurt enough.
 func _turn() -> void:

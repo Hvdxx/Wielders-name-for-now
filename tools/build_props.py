@@ -32,7 +32,7 @@ def flame(c, x, y, f, n=N, z=1.0):
 
 def camp():
     c = Canvas(128, 56); y = 52; stone, log, cut, iron, moss, wool = auto('#6a6a72', 4), ramp('#2a1a16', '#4a2e22', '#6e4830', '#94683f'), ramp('#7a5434', '#b98a56', '#dcb47c'), ramp('#16161e', '#2a2a36', '#444454', '#6a6a7c'), ramp('#2a3820', '#4a5a2c', '#6e7a3c'), ramp('#4a1c22', '#7a2c2c', '#a8483a', '#cc7450')
-    for x in (13, 111): # two felled trunks to sit on, one with a blanket thrown over it
+    for x in (16, 111): # two felled trunks to sit on, one with a blanket thrown over it
         c.tube([(x - 11, y - 5), (x + 11, y - 5)], [5.2, 5.0], log); e = x + (11 if x < 64 else -11); c.ball((e, y - 5), 2.6, 4.8, cut); c.ball((e, y - 5), 1.2, 2.4, cut[:2]); c.tube([(x - 8, y - 9.2), (x - 1, y - 9.8), (x + 3, y - 9)], [1.3, 1.6, .8], moss)
     c.poly([(105, y - 10.4), (115, y - 10.8), (116.4, y - 3), (113, y - 1.6), (109.6, y - 3), (104, y - 2)], wool, curve=True); c.tube([(104.6, y - 4), (115.8, y - 4.6)], [.5, .5], cut)
     for a, b in (((44, y), (63, y - 43)), ((84, y), (65, y - 43))): c.tube([a, b], [1.3, 1.0], log)
@@ -188,7 +188,7 @@ def altar(e):
     else:
         BK = more(W_('#1c1410', '#3a281e', '#5e432f', '#8a6846', '#c0a078')); c.tex = 'bark'
         for q, w in (([(-76, 0), (-50, 30), (-30, 74), (4, 98)], 8), ([(78, 0), (48, 24), (36, 74), (-2, 102)], 7.4), ([(-54, 0), (-34, 20), (-44, 60), (-14, 92)], 4.6), ([(56, 0), (30, 18), (46, 58), (16, 94)], 4.6), ([(-10, 92), (-40, 108), (-62, 84), (-72, 112)], 4), ([(8, 94), (38, 112), (58, 92), (72, 104)], 3.6)): b_ = bend([(X + a, Y - v) for a, v in q], 9); c.tube(b_, np.linspace(w, w * .3, len(b_)), BK, base=.52)
-        c.tex = 'moss'; [c.cloud([(X + a + r.uniform(-1, 1) * q, Y - v + r.uniform(-.6, .6) * q, q * r.uniform(.36, .6)) for _ in range(8)], R_, bs) for a, v, q, R_, bs in ((0, 106, 17, GREEN[:4], .44), (-26, 104, 13, GREEN[1:5], .5), (28, 106, 13, GREEN[1:5], .5), (-68, 112, 12, GREEN[:5], .5), (72, 108, 12, GREEN[:5], .5), (4, 114, 13, GREEN[2:], .6), (-56, 26, 8, GREEN[1:], .5), (58, 20, 8, GREEN[1:], .5))]
+        c.tex = 'moss'; [c.cloud([(X + a + r.uniform(-1, 1) * q, Y - v + r.uniform(-.6, .6) * q, q * r.uniform(.36, .6)) for _ in range(8)], R_, bs) for a, v, q, R_, bs in ((0, 106, 17, GREEN[:4], .44), (-26, 104, 13, GREEN[1:5], .5), (28, 106, 13, GREEN[1:5], .5), (-68, 112, 12, GREEN[:5], .5), (68, 108, 12, GREEN[:5], .5), (4, 114, 13, GREEN[2:], .6), (-56, 26, 8, GREEN[1:], .5), (58, 20, 8, GREEN[1:], .5))]
         c.tex = 'leaf'; [c.tube(bend_([(X + a, Y - v), (X + a + 3, Y - v + h * .5), (X + a - 2, Y - v + h)]), np.linspace(1.5, .5, 10), GREEN[1:5]) for a, v, h in ((-15, 82, 24), (-7, 84, 15), (9, 84, 28), (16, 80, 14), (-44, 96, 26), (-34, 100, 16), (46, 98, 30), (54, 96, 18))]; [leaf(c, (X + a, Y - v), t, 12, 4, GREEN[1:]) for a, v, t in ((-15, 58, 100), (9, 56, 80), (-44, 70, 95), (46, 68, 85), (-74, 118, -120), (78, 114, -50), (-12, 120, -110), (18, 122, -60))]
         c.tex = 'flesh'; [mush(c, X + a, Y - v, h, q, more(REEF), LIME) for a, v, h, q in ((-38, 24, 12, 7), (-30, 24, 7, 4.6), (40, 24, 9, 6), (-80, 0, 9, 5), (82, 0, 12, 7))]; c.tex = None; [c.ball((X, Y - 92), q, q * 1.2, R_, gl) for q, R_, gl in ((9, BK, False), (6.4, W_('#6a8030', '#a8c050', '#e0ec90'), True), (3, W_('#fbffd8', '#ffffff'), True))]; [c.tube(P((s * 9, 84), (s * 11, 93), (s * 5, 102)), [1.8, 1.6, .8], BK) for s in (-1, 1)]
         [c.ball((X + a, Y - b - v), .9, .9, W_('#c8dc70', '#f4ffc0'), True) for a, v in ((-9, 12), (6, 24), (-3, 38), (11, 40), (3, 8))]

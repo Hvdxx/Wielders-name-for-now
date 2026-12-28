@@ -47,7 +47,7 @@ func setup(d: Dictionary) -> Puzzle:
 		"climb": state = d.leaves.map(func(_l): return 0.0)
 	return self
 
-func count() -> int: return {"order": data.get("n", 0), "flip": data.get("n", 0), "tide": data.get("n", 0), "pipes": data.get("types", []).size(), "climb": data.get("pods", []).size()}[kind]
+func count() -> int: return {"order": data.get("n", 0), "flip": data.get("n", 0), "tide": data.get("n", 0), "pipes": data.get("types", []).size(), "climb": data.get("pods", []).size(), "duel": 0}[kind]
 
 ## Work the nth thing. Returns "right", "wrong", "turn", "done" or "".
 func hit(n: int) -> String:

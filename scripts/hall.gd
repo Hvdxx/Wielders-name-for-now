@@ -19,6 +19,8 @@ var level := []           ## tide: the water as it is drawn
 var bot_i := 0
 var bot_t := 0.0
 var plan := []
+var duel := false         ## a fight, not a riddle
+var rival: Rival = null
 var back: Texture2D       ## kept, because a drawing does not hold on to its picture
 static var bits: Texture2D = load("res://assets/scenery/hall.png")
 static var slabs: Texture2D = load("res://assets/scenery/hall_slabs.png")
@@ -26,7 +28,8 @@ static var slabs: Texture2D = load("res://assets/scenery/hall_slabs.png")
 func begin(g: Game, d: Dictionary) -> Hall:
 	back = load("res://assets/scenery/hall_%s.png" % d.elem); game = g; data = d; back_to = float(d.at); puz = Puzzle.new().setup(d); position = Vector2(X, 0); z_index = 0; flare = range(puz.count()).map(func(_i): return 0.0); turn = flare.duplicate(); level = puz.state.map(func(v): return float(v)) if puz.kind == "tide" else []; plan = puz.solve()
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
-	if data.boon in Save.run.boons: won_t = 99.0; puz.solved = true; if puz.kind == "tide": puz.state = data.goal.duplicate(); level = data.goal.map(func(v): return float(v))
+	duel = d.kind == "duel"
+	if not duel and data.boon in Save.run.boons: won_t = 99.0; puz.solved = true; if puz.kind == "tide": puz.state = data.goal.duplicate(); level = data.goal.map(func(v): return float(v))
 	return self
 
 ## Where the nth thing is, in the room.
@@ -48,6 +51,7 @@ func pick() -> int:
 	return best
 
 func strike() -> void:
+	if duel: return
 	if lock > 0 or puz.solved or puz.kind == "order" and show_t < 90: return
 	var n := pick(); if n < 0: return
 	lock = 0.3; flare[n] = 1.0; var p := spot(n) + position; var e: String = data.elem; var r := puz.hit(n)
@@ -62,12 +66,23 @@ func strike() -> void:
 		"turn": if puz.kind == "order": show_t = -0.9; game.sfx.hit("ready", -2)
 		"done": _done()
 
+## Two people, one room. When it is over there is a third set of footprints on the way out.
+func _duel(dt: float) -> void:
+	t += dt; game.world.extra = []; queue_redraw(); if won_t >= 0: won_t += dt
+	if rival == null and won_t < 0 and t > 0.5: rival = Rival.new(); rival.z_index = 1; game.stage.add_child(rival); rival.setup(game, data.who, "", X + 430, maxi(Kit.RIVALS[data.who].lv, mini(Save.run.level, Kit.RIVALS[data.who].lv + 5))); game.foes.append(rival); game.boss = rival; game.sfx.music("boss")
+	if rival and rival.state == "dead" and won_t < 0:
+		won_t = 0.0; game.boss = null; Save.run.allies.append(data.who); game.hero.join(data.who); game.refresh(); game._heal_all(); Save.write(); game.sfx.music("field"); game.sfx.hit("win", 2); game.flash(0.5, Elements.color(data.elem, 2)); game.shots = []; game.warns = []; game.rollers = []
+		game.hud.prize = {"b": {"gift": data.name, "elem": data.elem, "name": "", "gives": "\"%s\"" % Kit.RIVALS[data.who].won, "more": "%s walks with you. Q and E to trade places" % data.name.capitalize()}, "t": -1.0}
+	var p := game.hero.position - position; game.hud.near = "door" if won_t > 0.5 and p.x < DOOR + 34 and p.y > 290 else ""
+	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
+
 func _done() -> void:
 	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It is yours, whoever you walk as"}, "t": -0.6}
 	for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
 	game._heal_all()
 
 func tick(dt: float) -> void:
+	if duel: _duel(dt); return
 	t += dt; lock -= dt; puz.tick(dt); near_ = pick() if not puz.solved else -1; if won_t >= 0: won_t += dt
 	for i in flare.size(): flare[i] = move_toward(flare[i], 0.0, dt * 2.2); turn[i] = move_toward(turn[i], 0.0, dt * 6)
 	for i in level.size(): level[i] = move_toward(level[i], float(puz.state[i]), dt * 5)
@@ -125,7 +140,7 @@ func _draw() -> void:
 func play(dt: float) -> void:
 	var I := game.input; var h := game.hero; var p := h.position - position; bot_t -= dt; I.hold_jump = true
 	if game.opts.has("log") and fmod(t, 1.0) < dt: print("t=%.0f at %s step %d of %s" % [t, p.round(), bot_i, plan])
-	if puz.solved: I.x = -1.0 if won_t > 3.0 else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
+	if puz.solved or duel: I.x = -1.0 if won_t > 3.0 else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
 	if puz.kind == "order" and show_t < 90: return
 	if bot_i >= plan.size(): plan = puz.solve(); bot_i = 0; if plan.is_empty(): return
 	var a = plan[bot_i]

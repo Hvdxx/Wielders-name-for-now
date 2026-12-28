@@ -36,7 +36,7 @@ too early and it warns you, then drains your health. Campfires heal and are wher
 fall; nothing earned is lost. Pools, brambles and embers mark foes, so a lone hero can still make
 reactions.
 
-**One, then three.** You choose a hero and walk alone. At level 5 the shrine offers its trial: a
+**One, then three.** (The other two have to be beaten: see *Rivals*.) You choose a hero and walk alone. At level 5 the shrine offers its trial: a
 wave of each element. Winning gives the Braided Stone, which brings the other two heroes and lets
 you trade places at any time.
 
@@ -64,6 +64,8 @@ for each land; Steam, App Store, Play Store.
 - **Enemies** have one shape per kind, and each element grows its own things on it.
 
 Everything big is painted with `tools/fine.py`: few colours pushed far apart, a grain for each material, a dark line wherever one part passes another. Straight beams of light are kept for a light element that does not exist yet: fire comes up as flame, water as a geyser, grass as thorns (`tools/build_rises.py`).
+
+What stands behind the Hollow, the Aerie, the Heartspire and the Cinder Waste is `tools/build_vistas.py`, run after `build_scenery.py`. Nothing may touch the edge of its own frame unless it stands on the ground there.
 
 ## Light and lens
 Our own versions of effects film editors use (the kind OpenFX plugins provide), kept to whole pixels so the art stays crisp. Options has a switch, and a slow device turns them off by itself.
@@ -99,7 +101,15 @@ Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four se
 
 Each teaches something no tree has, for all three heroes: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
 
+## Rivals
+You choose one hero. The other two wait by a fire in their own lands (`Kit.RIVALS`, `scripts/rival.gd`): talk to them and you fight, one on one, in their hall. They use their own moves, slip away when crowded, and at half strength become their titan. Beat them and they join. The Braided Stone no longer calls anyone; while you hold it, whoever you trade places with arrives in the middle of a blow.
+
+## Titans
+With nothing held back a hero becomes something about twice their height (`tools/build_titans.py`): Ashka a horned knight of blue fire, Maren a queen of the deep with a trident, Linden an oak in flower. They keep the speed and the string of the form. The large shapes of a blow are drawn behind so big a body (`game.grove`).
+
 ## The great ones
+Every boss has a balance bar under its health: fill it and it staggers, cannot act for three seconds and takes half as much again. Below half they chain attacks and gain two new ones; below a quarter comes a last stand. The Kiln takes half until its door is open. Patterns anyone can call are in `scripts/foe.gd` (`pat_vents`, `pat_closing`, `pat_gap`); there is always somewhere to stand.
+
 One to a land (`Kit.BEASTS`, `scripts/beast.gd`, painted by `tools/build_bosses.py`): Old Antler, the Lure, the Kiln, the Roc. They lie asleep until someone strong enough chooses to wake them, by hand or by hitting them, so the road past them is always open. Three attacks each, worse at half health, and a trophy: a lasting gift and one more point to learn.
 
 ## The High Aerie, and the map

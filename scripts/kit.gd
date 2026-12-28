@@ -51,10 +51,16 @@ const ARTS := {
 	"linden": {"low": {"name": "Strangle", "move": "thorns", "len": 0.5, "at": 0.4, "cd": 11.0, "dmg": 22.1}, "high": {"name": "Seedfall", "move": "air4", "len": 0.5, "at": 0.42, "cd": 9.0, "dmg": 15.3}, "rush": {"name": "Leafstorm", "move": "whirl", "len": 0.5, "at": 0.34, "cd": 14.0, "dmg": 6.8}, "ward": {"name": "Thorn Hedge", "move": "plant", "len": 0.5, "at": 0.4, "cd": 22.0, "dmg": 9.3}, "ally": {"name": "Sapling", "move": "plant", "len": 0.55, "at": 0.44, "cd": 25.0, "dmg": 11.0}},
 }
 ## The great ones: one to a land. near: how close it likes to be. secs: how long each attack takes.
+## The other heroes, when you challenge them. at: the fire they wait by, and which side of it. lv: what they think you ought to be.
+const RIVALS := {
+	"linden": {"name": "LINDEN", "at": 2140, "lv": 4, "line": "Sit down, or stand up properly. I have time for either.", "won": "Ha! I will walk with you. Slowly.", "hp": 640.0, "speed": 120.0, "dmg": 13.0, "near": 120.0, "rest": [0.7, 1.3], "h": 46, "xp": 150, "heavy": true, "boss": true},
+	"maren": {"name": "MAREN", "at": -3100, "lv": 6, "line": "You are very sure of yourself, for someone who can drown.", "won": "Good. I was getting bored down here.", "hp": 720.0, "speed": 135.0, "dmg": 14.0, "near": 130.0, "rest": [0.6, 1.1], "h": 62, "xp": 190, "heavy": true, "boss": true},
+	"ashka": {"name": "ASHKA", "at": 3700, "lv": 8, "line": "Finally. Hit me as hard as you can!", "won": "Again tomorrow? Fine, I'm coming with you.", "hp": 800.0, "speed": 160.0, "dmg": 15.0, "near": 74.0, "rest": [0.5, 0.9], "h": 52, "xp": 230, "heavy": true, "boss": true},
+}
 const BEASTS := {
 	"antler": {"name": "OLD ANTLER", "line": "It was the wood, before the wood was trees", "rage": "THE WOOD REMEMBERS", "elem": "grass", "hp": 990.0, "speed": 74.0, "dmg": 15.0, "near": 130.0, "rest": [0.8, 1.5], "h": 116, "xp": 170, "heavy": true, "boss": true, "secs": {"a": 1.6, "b": 1.5, "c": 1.1}, "gift": "Heartwood", "gives": "+25 health", "k": {"hp": 25.0}},
 	"lure": {"name": "THE LURE", "line": "Do not go toward the light", "rage": "IT IS STILL HUNGRY", "elem": "water", "hp": 1140.0, "speed": 84.0, "dmg": 16.0, "near": 120.0, "rest": [0.7, 1.3], "h": 104, "xp": 200, "heavy": true, "boss": true, "fly": 10.0, "secs": {"a": 1.3, "b": 1.6, "c": 2.1}, "gift": "Deep Lantern", "gives": "Every art returns 15% sooner", "k": {"skill": 0.15}},
-	"kiln": {"name": "THE KILN", "line": "It was built to fire clay. Nobody told it to stop", "rage": "THE DOOR IS OPEN", "elem": "fire", "hp": 1400.0, "speed": 46.0, "dmg": 19.0, "near": 100.0, "rest": [0.8, 1.4], "h": 150, "xp": 240, "heavy": true, "boss": true, "secs": {"a": 1.4, "b": 1.6, "c": 1.9}, "gift": "Ember Core", "gives": "+12% damage", "k": {"dmg": 0.12}},
+	"kiln": {"name": "THE KILN", "line": "All brick, until it opens its door", "rage": "THE DOOR IS OPEN", "elem": "fire", "hp": 1400.0, "speed": 46.0, "dmg": 19.0, "near": 100.0, "rest": [0.8, 1.4], "h": 150, "xp": 240, "heavy": true, "boss": true, "secs": {"a": 1.4, "b": 1.6, "c": 1.9}, "gift": "Ember Core", "gives": "+12% damage", "k": {"dmg": 0.12}},
 	"roc": {"name": "THE ROC", "line": "The weather belongs to it", "rage": "THE SKY TURNS OVER", "elem": "wind", "hp": 1350.0, "speed": 110.0, "dmg": 18.0, "near": 120.0, "rest": [0.7, 1.2], "h": 96, "xp": 260, "heavy": true, "boss": true, "fly": 84.0, "secs": {"a": 1.6, "b": 1.7, "c": 1.2}, "gift": "Sky Feather", "gives": "One more jump, and longer flight", "k": {"leap": 1.0}},
 }
 const FOES := {

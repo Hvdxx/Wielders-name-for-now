@@ -8,7 +8,21 @@ import json, math, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-from pixels import Canvas, ramp
+from pixels import ramp
+from fine import Fine
+class Canvas(Fine):
+    """The fine brush, with a grain for what each colour is made of; colours are left as they are."""
+    def _as(self, ram, glow=False):
+        ram = np.asarray(ram, float)
+        if glow or len(ram) < 3: self.tex = None; return
+        q = ram[len(ram) // 2]; hi, lo = q.max(), q.min(); sat = (hi - lo) / max(1, hi); r, g, b = q
+        self.tex = 'stone' if sat < .24 else 'leaf' if g >= r and g > b else 'flesh' if b >= r else 'bark' if hi < 175 else None
+    def tube(self, pts, radii, ram, glow=False, base=.52, light=None): self._as(ram, glow); self.tex = self.tex if np.max(radii) > 1.4 else None; super().tube(pts, radii, ram, glow, base)
+    def limb(self, a, b, ra, rb, ram, glow=False, **q): q.pop('light', None); q.pop('bulge', None); self.tube([a, b], [ra, rb], ram, glow, **q)
+    def ball(self, c, rx, ry, ram, glow=False, **q): self._as(ram, glow); self.tex = self.tex if max(rx, ry) > 1.6 else None; super().ball(c, rx, ry, ram, glow, **q)
+    def poly(self, pts, ram, glow=False, **q): self._as(ram, glow); super().poly(pts, ram, glow, **q)
+    def cloud(self, balls, ram, base=.5): r = np.random.default_rng(3); self.tex = 'moss'; Fine.cloud(self, [(x + a * q, y + b * q, q * z) for x, y, q in balls for a, b, z in [(r.uniform(-.7, .7), r.uniform(-.6, .6), r.uniform(.4, .66)) for _ in range(8)]], ram, base)
+    def finish(self, *a, **k): super(Fine, self).finish(*a, **k)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'type')
 
@@ -171,17 +185,8 @@ def nodes():
         for i in range(6):
             st, z = i % 3, 1.0 if i < 3 else 1.32; c = Canvas(CELL, CELL); X, Y = CELL / 2, CELL / 2 + 1; P = lambda *q: [(X + a * z, Y + b * z) for a, b in q]
             R = {'fire': (RED, GOLD), 'water': (SEA[:4], SEA[2:]), 'grass': (LEAF[:4], LEAF[2:]), 'azure': (ramp('#1a1c78', '#2c3cc8', '#4c7cf4', '#8cc0ff'), ramp('#5c94ff', '#a4d0ff', '#f0f8ff')), 'abyss': (ramp('#0a1c3a', '#0f3a5c', '#1f7a98', '#54c8d0'), ramp('#38b0c0', '#7cecec', '#e8ffff')), 'elder': (ramp('#6a3048', '#a85070', '#e090a8', '#f8c8d0'), ramp('#e8a0b4', '#ffd8dc', '#fff6f0'))}[e]; body, inner = R
-            if st == 0: body, inner = body * .24 + np.array([24, 20, 32]), inner * .16 + np.array([22, 18, 30])
-            elif st == 1: body = body * .55 + 12; inner = inner * .42 + 10
-            if e in ('fire', 'azure'):
-                c.poly(P((0, 15), (-9, 13), (-13.5, 5), (-12, -3), (-8, -9), (-7.5, -4), (-4, -9), (-1, -18), (4, -12), (6, -6), (9, -10), (12.5, -2), (13.5, 5), (9, 13)), body, curve=False, base=.6); c.poly(P((0, 13), (-7, 11), (-10, 5), (-7, -1), (-4, -3), (0, -8), (4, -3), (7, -1), (10, 5), (7, 11)), inner, curve=True, base=.44)
-            elif e in ('water', 'abyss'):
-                c.poly(P((0, -20), (4, -11), (10, -3), (13.6, 5), (10, 13), (0, 16), (-10, 13), (-13.6, 5), (-10, -3), (-4, -11)), body, curve=True, base=.58); c.poly(P((0, -11), (6, -3), (10, 5), (7, 11.6), (0, 13.4), (-7, 11.6), (-10, 5), (-6, -3)), inner, curve=True, base=.42); c.tube(P((-9.6, 6), (-8.4, 1), (-5.6, -4)), [.9 * z, 1.1 * z, .6 * z], FOAM if st == 2 else body[2:], base=.7)
-            elif e == 'grass':
-                c.poly(P((-14, 14), (-13.5, 2), (-8, -9), (3, -15), (15, -16), (14.5, -4), (9, 7), (0, 13)), body, curve=True, base=.6); c.poly(P((-10, 9), (-9, 1), (-4, -7), (4, -11), (11, -12), (10, -4), (5, 5), (-2, 9)), inner, curve=True, base=.42); c.tube(P((-17, 17), (-12, 12), (-9, 8)), [1.4 * z, 1.1 * z, .7 * z], BARK if st else body)
-            else: # a flower, opened
-                for a in range(6): g = a * math.pi / 3 + .52; d = np.array([math.sin(g), -math.cos(g)]); n = np.array([-d[1], d[0]]); q = np.array([X, Y - 1.]); c.poly([q + d * 2 * z, q + d * 8 * z + n * 6.6 * z, q + d * 15 * z + n * 4 * z, q + d * 17 * z, q + d * 15 * z - n * 4 * z, q + d * 8 * z - n * 6.6 * z], body, curve=True, base=.62)
-                c.ball((X, Y - 1), 9.6 * z, 9.6 * z, inner, base=.46)
+            from crests import crest
+            c = Fine(CELL, CELL); crest(c, e, X, Y, 15 * z * (.82 if e == 'elder' else 1)); c.finish(.2, .2, .5); im = c.image(); im.alpha_composite(c.glow_image()); q = np.asarray(im).astype(float).copy(); l = q[..., :3].mean(-1, keepdims=True); q[..., :3] = q[..., :3] if st == 2 else q[..., :3] * .52 + l * .06 + 8 if st == 1 else q[..., :3] * .2 + l * .16 + np.array([20, 17, 28]); A.paste(edge(Image.fromarray(q.clip(0, 255).astype('u1'))), (i * CELL, j * CELL)); continue
             A.paste(edge(flat(c)), (i * CELL, j * CELL))
     A.save(f'{OUT}/nodes.png', optimize=True); I = Image.new('RGBA', (11 * len(ICON), 11))
     for i, (k, s) in enumerate(ICON.items()): rows = s.split('|'); [I.putpixel((i * 11 + 1 + x, (11 - len(rows)) // 2 + y), (255, 255, 255, 255)) for y, row in enumerate(rows) for x, q in enumerate(row) if q == 'X']

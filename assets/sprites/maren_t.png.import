@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5x5cxtuvui7l"
-path="res://.godot/imported/maren_x_glow.png-8e648f784590b4a8a947e98da5c8687c.ctex"
+uid="uid://dlfuwrklkmu58"
+path="res://.godot/imported/maren_t.png-29a188764b6c31e2e6cccf76b1d0fb33.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/maren_x_glow.png"
-dest_files=["res://.godot/imported/maren_x_glow.png-8e648f784590b4a8a947e98da5c8687c.ctex"]
+source_file="res://assets/sprites/maren_t.png"
+dest_files=["res://.godot/imported/maren_t.png-29a188764b6c31e2e6cccf76b1d0fb33.ctex"]
 
 [params]
 

@@ -10,6 +10,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 import clips
 from pixels import ART, Canvas, auto, ramp, rgb
+from fine import Fine, more
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites')
 PARENT = dict(torso='hips', head='torso', armR='torso', armL='torso', foreR='armR', foreL='armL', legR='hips', legL='hips', shinR='legR', shinL='legL')
@@ -241,6 +242,13 @@ def brute(c, b, w, el):
     for s in 'LR': a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, k, f], [4.2, 3.8, 3.8], st); shoe(c, b, s, st, 2.8, 4.6)
     c.poly([b.t(-11, T * .72), b.t(-7, T + 2), b.t(1, T + 3.6), b.t(8, T * .94), b.t(9, T * .56), b.t(5.4, -2), b.t(-5.4, -2), b.t(-9.4, T * .3)], st, curve=True, base=.6); c.tube([b.t(-5, T * .84), b.t(-1.6, T * .6), b.t(-3.4, T * .36), b.t(0, T * .1)], [.9, 1.0, .9, .4], g, True); c.tube([b.t(-1.6, T * .6), b.t(3, T * .5), b.t(5.4, T * .28)], [.9, .8, .4], g, True); tuft(b.t(-7, T * .98), 11)
     c.poly([b.h(-3.4, 0), b.h(4, -2), b.h(8.4, 1), b.h(7.6, 6), b.h(1, 8), b.h(-4, 5)], st, base=.72); c.tube([b.h(2, 3.6), b.h(8, 3)], [.9, .8], st[:2]); A('R', 1.15); tuft(b.J['armR'] + (-1, -3.4), 9)
+    pl = ramp('#2c2a36', '#4c4a58', '#777584', '#a8a6b0', '#d0ced4') # slabs that have grown on it, and what lives between them
+    for q in ([b.t(-10, T * .9), b.t(-6, T + 4), b.t(-1, T + 3), b.t(-3, T * .74), b.t(-9, T * .66)], [b.t(-1, T * .8), b.t(5, T * .92), b.t(8, T * .6), b.t(3, T * .5)], [b.t(-7, T * .5), b.t(-2, T * .56), b.t(-3, T * .2), b.t(-7, T * .24)], [b.t(0, T * .36), b.t(5, T * .4), b.t(5, T * .06), b.t(1, T * .04)]): c.poly(q, pl, base=.56)
+    for s in 'LR': k, f = b.J['shin' + s], b.J['foot' + s]; c.poly([k + (-4.6, 2), k + (-3, -4), k + (3.4, -4.4), k + (5, 1.6), k + (1, 4)], pl, base=.54)
+    a, h = b.J['armR'], b.J['handR']; c.poly([a + (-7, 2), a + (-6, -6), a + (0, -8.4), a + (6, -5), a + (6.6, 2), a + (0, 4)], pl, base=.56); u = b.unit(h - b.J['foreR']); n = np.array([u[1], -u[0]]); [c.poly([h + u * 1 + n * (k_ - 2), h + u * 7 + n * (k_ - 1.6), h + u * 7 + n * (k_ + 1.6), h + u * 1 + n * (k_ + 2)], pl[1:], base=.56) for k_ in (-4, 0, 4)]
+    if el == 'fire': [c.tube([b.t(x0, T * y0), b.t(x1, T * y1)], [1.1, .8], g, True) for x0, y0, x1, y1 in ((-8, .6, -2, .72), (-2, .56, 0, .3), (3, .46, 7, .5))]; [shard(c, b.t(-9 + i * 3.4, T * (.96 + .06 * i)), -40 + i * 12, 9 - i, 2.2, g, True) for i in range(4)]
+    elif el == 'water': [c.tube([b.t(-9 + i * 3, T * (.94 + .05 * i)), b.t(-13 + i * 3, T * (1.16 + .06 * i)), b.t(-11 + i * 3, T * (1.34 + .06 * i))], [2, 1.7, 1.1], ramp('#8c3a5a', '#c86a88', '#f0a8bc')) for i in range(3)]; [c.ball(b.t(x, T * y), 1.6, 1.5, g, True) for x, y in ((-5, .62), (2, .7), (3, .24))]
+    else: c.cloud([(*b.t(-9 + i * 2.6, T * (.98 + .05 * math.sin(i * 2))), 3.4) for i in range(5)], m, .56); [c.tube([b.t(x, T * .5), b.t(x + 1, T * .3), b.t(x - 1, T * .1)], [1.2, .9, .4], m) for x in (-6, 0, 5)]
 
 
 def warden(c, b, w, el):
@@ -333,10 +341,6 @@ for e in EL:
     CAST['toad_' + e] = (f(toad), SMALL, 'imp', (90, 64), dict(idle=8, run=10, leap=9, hurt=3, stunned=6, fall=6)); CAST['shell_' + e] = (f(shell), SMALL, 'imp', (100, 70), dict(idle=8, run=12, bash=13, hurt=3, stunned=6, fall=6))
 
 
-# ---- the same three, with nothing held back: their own moves and four new ones each
-POWER = {'ashka': dict(flurry=14, wheel=15, burst=14, meteor=17), 'maren': dict(ribbon=14, rain=15, serpent=15, undertow=17), 'linden': dict(lash=13, thorns=14, waltz=17, oak=17)}
-for h_ in POWER:
-    fn, sp, st_, sz, mv = CAST[h_]; CAST[h_ + '_x'] = ((lambda fn: lambda c, b, w: fn(c, b, {**w, 'power': 1}))(fn), sp, st_, (sz[0] + 20, sz[1] + 30), {**mv, **POWER[h_]})
 CAST['linden'][4].update(lash=13, thorns=14)  # these two he can do any day
 
 
@@ -405,9 +409,26 @@ def pose(stance, move, i, n, floaty):
     return p, dict(ph=t * 6, cloth=(70 if air else 34 if move not in ('fall', 'stunned', 'windup') else 4) * (v * .7 + .3), hair=(60 if air else 22) * v, front=14 * v, swell=(.16 * min(1, t / .6) if t < .66 else -.1) if move == 'spit' else 0, staff=q[0] + (q[1] - q[0]) * min(1, t / .42) if t < .42 else q[1] + (q[2] - q[1]) * (t - .42) / .58)
 
 
+FOES_ = ('imp', 'spitter', 'brute', 'moth', 'drifter', 'toad', 'shell', 'warden')
+class Beastly(Fine):
+    """The fine brush for everything that is not a hero: it knows by a colour what a thing is made of, and lifts it out of the dark a little."""
+    LIFT = 1.24
+    def _as(self, ram, glow):
+        ram = np.asarray(ram, float)
+        if glow or len(ram) < 2: self.tex = None; return ram
+        q = ram[len(ram) // 2]; hi, lo = q.max(), q.min(); sat = (hi - lo) / max(1, hi); r, g, b = q
+        self.tex = 'stone' if sat < .2 else 'bone' if r > 140 and r > b * 1.2 and g > b * 1.1 and g > r * .74 else 'iron' if r > g > b * 1.6 and r > 110 and g > r * .55 else 'cloth' if hi < 90 and b > g else 'scale' if b >= r or r > g * 1.5 else 'leaf' if g >= r else 'bark'
+        if len(ram) > 2: return np.clip(more(ram) * (self.LIFT if not (g > r and g > b) else 1.0) + 4, 0, 255)
+        return ram
+    def _small(self, r): self.tex = self.tex if r > 1.5 else None
+    def tube(self, pts, radii, ram, glow=False, base=.52, light=None): ram = self._as(ram, glow); self._small(max(radii)); super().tube(pts, radii, ram, glow, base)
+    def limb(self, a, b, ra, rb, ram, glow=False, **q): q.pop('light', None); q.pop('bulge', None); self.tube([a, b], [ra, rb], ram, glow, **q)
+    def ball(self, c, rx, ry, ram, glow=False, **q): ram = self._as(ram, glow); self._small(max(rx, ry)); super().ball(c, rx, ry, ram, glow, **q)
+    def poly(self, pts, ram, glow=False, **q): super().poly(pts, self._as(ram, glow), glow, **q)
+    def cloud(self, balls, ram, base=.5): ram = self._as(ram, False); self.tex = 'moss'; super().cloud(balls, ram, base)
 def paint(who, p, wind, w, h, foot=6, x=.44):
     """One picture of someone, as (lit, shining)."""
-    draw, size, *_ = CAST[who]; c = Canvas(w, h); c.thin, c.wide, c.reach = size.get('thin', (1, 1, 1)); draw(c, Body(size, p, w * x, h - foot), wind); c.finish(); return c.image(), c.glow_image()
+    draw, size, *_ = CAST[who]; c = (Beastly if who.split('_')[0] in FOES_ else Canvas)(w, h); c.thin, c.wide, c.reach = size.get('thin', (1, 1, 1)); draw(c, Body(size, p, w * x, h - foot), wind); c.finish(); return c.image(), c.glow_image()
 
 
 def pack(ims, ax, ay):
