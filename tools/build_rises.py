@@ -30,8 +30,9 @@ def grass(c, i, G=GREEN, P=None): # roots, thorns first, wound round one another
     c.tex = 'moss'; c.cloud([(X - 20 + z * 6.6, Y, 4 + sin(z * 2)) for z in range(7)], G[1:], .5); c.tex = None
     if P is not None: [bloom(c, X + sin(z * 2.4) * 16, Y - h * (.2 + z * .14), 4.6 * k, P) for z in range(5)]
 
-def wind(c, i): # the sky, standing on one foot
-    X, Y = 36, 123; k = GROW[i]; h = 110 * k; t = i * 2.1; D = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')); QU = ramp('#7a5434', '#c8a070', '#f8ecd8', '#ffffff'); at = lambda u, a: (X + math.cos(a) * (5 + 23 * u ** .8), Y - u * h + math.sin(a) * (2 + 5 * u)); c.tex = 'water'
+WD, GL = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')), more(ramp('#1c1038', '#442c78', '#7a58b8', '#b498e4', '#e4d4fc', '#ffffff'))
+def wind(c, i, D=WD): # the sky, standing on one foot
+    X, Y = 36, 123; k = GROW[i]; h = 110 * k; t = i * 2.1; QU = ramp('#7a5434', '#c8a070', '#f8ecd8', '#ffffff'); at = lambda u, a: (X + math.cos(a) * (5 + 23 * u ** .8), Y - u * h + math.sin(a) * (2 + 5 * u)); c.tex = 'water'
     for back in (True, False):
         for n in range(8): # bands going round it, the far side first and dimmer
             u0 = n / 8 + .03; a0 = t + n * 1.9; q = [(at(u0 + .1 * z / 14, a0 + z * .3), sin(a0 + z * .3) < 0) for z in range(15)]; run = []
@@ -79,8 +80,8 @@ def b_elder(c, i): # a lotus, opening all at once
             a = -pi / 2 + (z / (n - 1) - .5) * 2.5 * o * (1 - ring * .16); d = np.array([cos(a), sin(a)]); m = np.array([-d[1], d[0]]); p = np.array([X, Y - 4.]); w = 6.4 - ring; c.poly([p, p + d * l * k * .5 - m * w, p + d * l * k * .84 - m * w * .6, p + d * l * k, p + d * l * k * .84 + m * w * .6, p + d * l * k * .5 + m * w], ram, curve=False, base=.52 + .1 * ring, axis=(p, p + d * l * k)); c.tube([p + d * 6, p + d * l * k * .86], [.4, .3], P[:2])
     if i: [c.ball((X + 5 * sin(z * 2.2), Y - 17 * k - 3 * cos(z * 1.7)), 1.5, 1.5, ramp('#c88a3a', '#f0c060', '#fff0b0')) for z in range(7)]
 
-def b_wind(c, i): # a small one, with a temper
-    X, Y = 36, 60; k = POP[i]; h = 46 * k; t = i * 2.2; D = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')); c.tex = 'water'
+def b_wind(c, i, D=WD): # a small one, with a temper
+    X, Y = 36, 60; k = POP[i]; h = 46 * k; t = i * 2.2; c.tex = 'water'
     for n in range(6): u = n / 6 + .06; R_ = 4 + 20 * u; a = t + n * 2.1; q = [(X + cos(a + z * .34) * R_, Y - u * h + sin(a + z * .34) * 3.4) for z in range(13)]; c.dim = .8 if n % 2 else 1; c.tube(q, np.interp(range(13), [0, 8, 12], [.5, 2.6 + u, .6]), D[n % 2:], base=.58)
     c.dim = 1; c.tex = None; [c.poly([(X + 26 * sin(z * 2 + t) - 4, Y - 8 - z * 9), (X + 26 * sin(z * 2 + t), Y - 11 - z * 9), (X + 26 * sin(z * 2 + t) + 5, Y - 9 - z * 9), (X + 26 * sin(z * 2 + t), Y - 7 - z * 9)], ramp('#a07850', '#f0dcc0', '#ffffff')) for z in range(4)]
 
@@ -98,12 +99,12 @@ def tree(c, n): # an old cherry, twisted, with its blossom in heavy clusters
 
 if __name__ == '__main__':
     AB, FM = more(ramp('#04101e', '#0a2c44', '#125c74', '#249ca4', '#6ce4e0', '#c4fffa')), more(ramp('#58c8cc', '#a4f8f4', '#ffffff')); PK = more(PINK)
-    R = (fire, water, grass, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: water(c, i, AB, FM), lambda c, i: grass(c, i, GREEN, PK), wind); A = Image.new('RGBA', (W * 6, H * len(R)))
+    R = (fire, water, grass, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: water(c, i, AB, FM), lambda c, i: grass(c, i, GREEN, PK), wind, lambda c, i: wind(c, i, GL)); A = Image.new('RGBA', (W * 6, H * len(R)))
     for j, fn in enumerate(R):
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * W, j * H))
     A.save(f'{OUT}/rises.png', optimize=True); T = Image.new('RGBA', (144 * 4, 136))
     for n in range(4): c = Canvas(144, 136); tree(c, n); c.finish(); T.paste(c.image(), (n * 144, 0))
-    LOW = (b_fire, b_water, b_grass, lambda c, i: b_fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: b_water(c, i, AB, FM), b_elder, b_wind); L = Image.new('RGBA', (72 * 6, 64 * len(LOW)))
+    LOW = (b_fire, b_water, b_grass, lambda c, i: b_fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: b_water(c, i, AB, FM), b_elder, b_wind, lambda c, i: b_wind(c, i, GL)); L = Image.new('RGBA', (72 * 6, 64 * len(LOW)))
     for j, fn in enumerate(LOW):
         for i in range(6): c = Canvas(72, 64); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); L.paste(im, (i * 72, j * 64))
     L.save(f'{OUT}/bursts.png', optimize=True)

@@ -4,7 +4,7 @@ extends Node2D
 ## Maren, and a root tears along beneath Linden. Drawn in pixel columns along the way they came,
 ## so it follows every rise, step and leap.
 
-const LIFT := {"fire": 0.0, "water": 11.0, "grass": 12.0}  ## how far it holds their feet off the ground
+const LIFT := {"fire": 0.0, "water": 11.0, "grass": 12.0, "wind": 6.0}  ## how far it holds their feet off the ground
 var game: Game
 var power := 0.0       ## 0..1: rises as they set off, sinks away when they stop
 var way := []          ## where the feet have been, newest first: Vector2
@@ -69,6 +69,20 @@ func _draw() -> void:
 		"fire": _fire(src)
 		"water": _water(src)
 		"grass": _root(src)
+		"wind": _wind(src)
+
+## A road of air: long torn streaks behind him at every height, and a curl under each foot.
+func _wind(s: Ride) -> void:
+	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(74)
+	for l in 9:
+		if (l % 3 == 0) != (under != null): continue
+		var y0 := -4.0 - l * 6.6; var from := int(fmod(t * 60 + l * 17, 26.0)); var long := 20 + (l * 7) % 22
+		for i in range(from, mini(way_.size(), from + long)):
+			var u := float(i - from) / long; var w := sin(u * PI) * (3.4 if l % 2 else 2.2) * s.power; if w < 0.7: continue
+			var y := way_[i] + y0 + sin(i * 0.16 + l * 2.1 - t * 9) * (2.0 + 5.0 * u); _px(P.x - f * i * 2, y - w / 2, 3, maxf(1, w), Color(C[2 if l % 2 else 1], 0.85)); if w > 1.8: _px(P.x - f * i * 2, y - w / 2, 3, 1, C[3])
+	if under: return
+	for n in 2: # what he stands on
+		var c := Vector2(P.x + (n * 22 - 13) * f, P.y - 1 - n * 2); for i in 15: var a := t * -13 * f + i * 0.4 + n * 2; var r := (3.0 + i * 0.62) * s.power; _px(c.x + cos(a) * r * 1.5, c.y + sin(a) * r * 0.5, 3, 2, C[3] if i > 9 else C[2])
 
 ## Fire pushing straight down from palms and soles: what holds her when she is not going anywhere.
 func _thrust(P: Vector2, s: Ride, C: Array) -> void:

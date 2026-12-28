@@ -9,7 +9,7 @@ var loops := {}
 
 func _ready() -> void:
 	for i in 16: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
-	for e in Elements.BASE: var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://assets/audio/rush_%s.wav" % e).duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); p.stream = s; p.volume_db = -60; add_child(p); loops[e] = p
+	for e in Elements.ALL: var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://assets/audio/rush_%s.wav" % e).duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); p.stream = s; p.volume_db = -60; add_child(p); loops[e] = p
 	for n in ["field", "boss"]:
 		var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://assets/audio/music_%s.wav" % n).duplicate()
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); p.stream = s; p.volume_db = -60; add_child(p); tracks[n] = p

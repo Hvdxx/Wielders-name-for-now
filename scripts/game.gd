@@ -27,6 +27,7 @@ var calls := []         ## living things the heroes have called up
 var pools := []         ## whirlpools: {p, t, tick, dmg, elem}
 var patches := []
 var warns := []
+var tense := 0.0       ## 0..1: a great one is here, and nothing else on the screen matters
 var rollers := []
 var todo := []
 var mods: Dictionary = Trees.NONE.duplicate()
@@ -106,9 +107,9 @@ static func _soft() -> ImageTexture: # a round light that falls off in steps, to
 	for y in 128: for x in 128: var d := Vector2(x - 63.5, y - 63.5).length() / 64.0; var v := floorf(pow(maxf(0, 1 - d), 1.6) * 14) / 14; im.set_pixel(x, y, Color(v, v, v, 1))
 	return ImageTexture.create_from_image(im)
 
-const PRESSES := ["jump", "attack", "skill", "dash", "form", "ally", "great", "hero1", "hero2", "hero3", "next", "prev", "ok", "back", "pause", "tree", "map", "use", "menu_up", "menu_down", "menu_left", "menu_right"]
+const PRESSES := ["jump", "attack", "skill", "dash", "form", "ally", "great", "hero1", "hero2", "hero3", "hero4", "next", "prev", "ok", "back", "pause", "tree", "map", "use", "menu_up", "menu_down", "menu_left", "menu_right"]
 func _keys() -> void:
-	var K := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "down": [KEY_S, KEY_DOWN], "up": [KEY_W, KEY_UP], "jump": [KEY_SPACE, KEY_W, KEY_UP], "attack": [KEY_J], "skill": [KEY_K], "dash": [KEY_L, KEY_SHIFT], "form": [KEY_R], "great": [KEY_I, KEY_G], "ally": [KEY_U, KEY_H], "hero1": [KEY_1], "hero2": [KEY_2], "hero3": [KEY_3], "next": [KEY_E], "prev": [KEY_Q], "ok": [KEY_ENTER, KEY_SPACE, KEY_J], "back": [KEY_ESCAPE, KEY_BACKSPACE], "pause": [KEY_ESCAPE, KEY_P], "tree": [KEY_T], "map": [KEY_M, KEY_TAB], "use": [KEY_F], "menu_up": [KEY_W, KEY_UP], "menu_down": [KEY_S, KEY_DOWN], "menu_left": [KEY_A, KEY_LEFT], "menu_right": [KEY_D, KEY_RIGHT]}
+	var K := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "down": [KEY_S, KEY_DOWN], "up": [KEY_W, KEY_UP], "jump": [KEY_SPACE, KEY_W, KEY_UP], "attack": [KEY_J], "skill": [KEY_K], "dash": [KEY_L, KEY_SHIFT], "form": [KEY_R], "great": [KEY_I, KEY_G], "ally": [KEY_U, KEY_H], "hero1": [KEY_1], "hero2": [KEY_2], "hero3": [KEY_3], "hero4": [KEY_4], "next": [KEY_E], "prev": [KEY_Q], "ok": [KEY_ENTER, KEY_SPACE, KEY_J], "back": [KEY_ESCAPE, KEY_BACKSPACE], "pause": [KEY_ESCAPE, KEY_P], "tree": [KEY_T], "map": [KEY_M, KEY_TAB], "use": [KEY_F], "menu_up": [KEY_W, KEY_UP], "menu_down": [KEY_S, KEY_DOWN], "menu_left": [KEY_A, KEY_LEFT], "menu_right": [KEY_D, KEY_RIGHT]}
 	var B := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "skill": JOY_BUTTON_Y, "dash": JOY_BUTTON_B, "next": JOY_BUTTON_RIGHT_SHOULDER, "prev": JOY_BUTTON_LEFT_SHOULDER, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "down": JOY_BUTTON_DPAD_DOWN, "ok": JOY_BUTTON_A, "back": JOY_BUTTON_B, "pause": JOY_BUTTON_START, "tree": JOY_BUTTON_BACK, "use": JOY_BUTTON_DPAD_UP, "great": JOY_BUTTON_LEFT_STICK, "map": JOY_BUTTON_RIGHT_STICK, "menu_up": JOY_BUTTON_DPAD_UP, "menu_down": JOY_BUTTON_DPAD_DOWN, "menu_left": JOY_BUTTON_DPAD_LEFT, "menu_right": JOY_BUTTON_DPAD_RIGHT}
 	for a in K:
 		InputMap.add_action(a, 0.4)
@@ -137,7 +138,7 @@ func _open(x := INF) -> void: var b: Vector2 = world.bounds(hero.position.x if x
 func start(who := "", level := 1) -> void:
 	if who != "": Save.new_run(who); Save.run.level = level
 	if opts.has("stone"): Save.run.stone = true; Save.run.allies = Kit.ORDER.filter(func(q): return q != Save.run.hero)
-	if opts.has("learned"): for e in Elements.BASE: Save.run.learned[e] = Trees.SHAPE.keys()
+	if opts.has("learned"): for e in Elements.ALL: Save.run.learned[e] = Trees.SHAPE.keys()
 	if opts.has("boons"): Save.run.boons = Puzzle.BOONS.keys()
 	if opts.has("all"): Save.run.seen = World.LANDS.duplicate(); Save.run.fires = World.CAMPS.duplicate(); Save.run.beasts = ["antler"]
 	_clear(); _hero(Save.run.hero)
@@ -224,7 +225,7 @@ func _camera(dt: float, snap := false) -> void:
 		var a: float = want[g.land]; tint_ += g.tint * a; sum += a
 		for l in skies[g.land]: l[0].modulate.a = a; l[0].region_rect.position.x = roundf((c.x * l[1] + clock * l[3] + lean.x * 30 * l[1]) * fine) / fine; if l[0].has_meta("up"): l[0].get_meta("up").region_rect.position.x = l[0].region_rect.position.x
 		for l in skies[g.land]: l[0].position.y = l[2] - roundf((c.y * l[4] if c.y < 0 else c.y * l[1] * 0.3) * fine) / fine
-	var night := smoothstep(0.0, 1.0, clampf(cos(day * TAU) * 1.6 - 0.3, 0, 1)); sun.color = (tint_ / maxf(sum, 0.01)).lerp((tint_ / maxf(sum, 0.01)) * Color(0.58, 0.64, 0.92), night * 0.8); sun.color.a = 1; dusk = maxf(0, dusk - dt); dim_ = move_toward(dim_, 1.0 if dusk > 0 else 0.0, dt * 3.0); if hall: sun.color = Color(0.9, 0.88, 0.92)
+	var night := smoothstep(0.0, 1.0, clampf(cos(day * TAU) * 1.6 - 0.3, 0, 1)); sun.color = (tint_ / maxf(sum, 0.01)).lerp((tint_ / maxf(sum, 0.01)) * Color(0.58, 0.64, 0.92), night * 0.8); sun.color.a = 1; dusk = maxf(0, dusk - dt); tense = move_toward(tense, 1.0 if boss != null and boss.state != "dead" else 0.0, dt * 1.6); dim_ = move_toward(dim_, 1.0 if dusk > 0 else 0.0, dt * 3.0); if hall: sun.color = Color(0.9, 0.88, 0.92)
 	if dim_ > 0: sun.color = sun.color.lerp(sun.color * Color(0.16, 0.18, 0.26), dim_); sun.color.a = 1
 
 func _sky(land: String) -> void:
@@ -333,11 +334,15 @@ func _drift(dt: float) -> void:
 		"sky": glow.bits.append([p.x - 60, p.y - 30, randf_range(20, 60), randf_range(2, 16), 3.2, 3.2, 2.6, Color("fff4dc") if randf() < 0.7 else Color("e8c878"), 0.0, 0.0])
 		"spire": glow.bits.append([p.x, p.y - 60, randf_range(-20, -6), randf_range(6, 22), 3.4, 3.4, 1.6, Color("c8b8e8"), 0.0, 0.0])
 
-func shake(a: float) -> void: quake = maxf(quake, a * 0.6)
+func shake(a: float) -> void: quake = maxf(quake, a * (0.6 - 0.25 * tense))
 func stop(s: float) -> void: freeze = maxf(freeze, s)
-func flash(a: float, c: Color) -> void: white = maxf(white, a); white_c = c
+func flash(a: float, c: Color) -> void: white = maxf(white, a * (1.0 - 0.75 * tense)); white_c = c
 func later(s: float, f: Callable) -> void: todo.append([s, f])
 func title_text(s: String, e: String) -> void: hud.shout(s, e)
+## The name of what a hero does: across the screen, or beside their portrait when there is a great one to watch.
+func own_text(s: String, e: String) -> void:
+	if boss == null: hud.shout(s, e)
+	else: hud.say_art(s.capitalize(), e)
 func tip(k: String) -> void: tips[k] = true
 
 # ------------------------------------------------------------------ roaming
@@ -525,7 +530,7 @@ func _altars(dt: float) -> void:
 		a.spent = maxf(0, a.spent - dt); a.t += dt
 		if a.t >= WAKES: a.t = 0.0; if a.braid: a.elem = Elements.BASE[(Elements.BASE.find(a.elem) + 1) % 3]
 		var on: bool = a.t > 3.0 and a.spent <= 0; var was: float = a.heat; a.heat = move_toward(a.heat, 1.0 if on else 0.35 if a.t > 2.0 and a.spent <= 0 else 0.0, dt * 2.5); var g: float = world.ground(a.x); var core := Vector2(a.x, g - 48)
-		if was < 0.5 and a.heat >= 0.5: glow.ring(core, 60, a.elem, 0.5); lens.wave(core, 130, 3, 0.6); sfx.hit({"fire": "fire", "water": "splash", "grass": "bloom"}[a.elem], -8, 0.8)
+		if was < 0.5 and a.heat >= 0.5: glow.ring(core, 60, a.elem, 0.5); lens.wave(core, 130, 3, 0.6); sfx.hit({"fire": "fire", "water": "splash", "grass": "bloom", "wind": "gust"}[a.elem], -8, 0.8)
 		if a.heat < 0.5: continue
 		var near := absf(a.x - hero.position.x) < 170
 		if near: boon = a.elem
@@ -543,6 +548,9 @@ func _work(a: Dictionary, core: Vector2, g: float, dt: float) -> void:
 		"grass": # pods burst, brambles run out
 			if beat: glow.spikes(Vector2(x, y), "grass", randf_range(20, 42), 0.8, 7); glow.burst(Vector2(x, y - 14), "grass", 10, 90, 40, 3, 1.1, 20); _touch_near(near, Vector2(x, y), 28, 5.0, "grass")
 			if randf() < dt * 20: glow.burst(core, "grass", 1, 60, 10, 3, 1.4, 10)
+		"wind": # small whirlwinds walk about, and lift what they touch
+			if beat: glow.pillar(Vector2(x, y), "wind", 0.5, 9); _touch_near(near, Vector2(x, y), 28, 4.0, "wind"); for f in near: if absf(f.position.x - x) < 28 and not f.cfg.has("heavy"): f.vel.y = -260; f.ground = false
+			if randf() < dt * 40: var wa := clock * 5; glow.bits.append([core.x + cos(wa) * 40, core.y + 20 - randf_range(0, 70), -sin(wa) * 220, -20.0, 0.5, 0.5, 3.0, "wind", 0.0, 0.0])
 
 func _touch_near(near: Array, p: Vector2, r: float, dmg: float, e: String) -> void:
 	for f in near: if absf(f.position.x - p.x) < r and f.state != "dead": hurt(f, dmg * might(), e, 20, false, p.x)
@@ -552,13 +560,15 @@ func _strike_altars(box: Rect2, e: String) -> void:
 	for a in world.altars:
 		if a.heat < 0.5 or a.spent > 0 or absf(a.x - hero.position.x) > 200: continue
 		var core := Vector2(a.x, world.ground(a.x) - 40.0); if not box.grow(8).has_point(core) and not box.intersects(Rect2(core - Vector2(18, 24), Vector2(36, 60))): continue
-		a.spent = 8.0; a.t = 0.0; var fam: String = Elements.FAMILY.get(e, e); var r := Elements.shrine(a.elem, e); shake(14); stop(0.12); lens.shock(3); lens.wave(core, 330, 10, 0.8); flash(0.3, Elements.color(a.elem, 2)); hud.shout({"fire": "THE FIRE ANSWERS", "water": "THE WATER ANSWERS", "grass": "THE GREEN ANSWERS"}[a.elem], a.elem)
+		a.spent = 8.0; a.t = 0.0; var fam: String = Elements.FAMILY.get(e, e); var r := Elements.shrine(a.elem, e); shake(14); stop(0.12); lens.shock(3); lens.wave(core, 330, 10, 0.8); flash(0.3, Elements.color(a.elem, 2)); hud.shout({"fire": "THE FIRE ANSWERS", "water": "THE WATER ANSWERS", "grass": "THE GREEN ANSWERS", "wind": "THE WIND ANSWERS"}[a.elem], a.elem)
 		for i in range(-3, 4): later(absi(i) * 0.06, func(): var x: float = a.x + i * 62; var y := float(world.ground(x)); glow.pillar(Vector2(x, y), a.elem if i % 2 else e, 0.5, 14); glow.burst(Vector2(x, y), e, 12, 200, 80))
 		if r != "": react(r, core, 46 * might(), null, 2.6)
 		else: # the same element: it simply doubles
 			for f in foes.duplicate(): if not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - a.x) < 250: hurt(f, 62 * might(), e, 240, true, a.x, true)
 		var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + 10); _fill(18); hero.fuel = 1.0; if fam == "": pass
 
+## Where its figures go: clear of its head, so that they never cover it or you.
+func _over(f: Foe) -> Vector2: return f.mid + Vector2(0, -f.cfg.h * 0.5 - 27) if not f.cfg.has("boss") else Vector2(f.position.x + (-70 if hero.position.x > f.position.x else 70), minf(f.position.y - f.cfg.h * 1.05 - 24, world.ground(f.position.x) - 130))
 ## One blow on one foe: the triangle, then whatever its mark makes of this element.
 func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float, chained := false) -> void:
 	if f.state == "dead": return
@@ -566,7 +576,7 @@ func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float
 	var r := Elements.reaction(f.mark, e) if not chained and f.calm <= 0 else ""
 	var crit: bool = not chained and randf() < Kit.CRIT.chance + mods.crit; if crit: d *= Kit.CRIT.times; stop(0.05); shake(5); sfx.hit("punch", 2, 1.35); glow.burst(f.mid, Color("ffd92e"), 14, 240, 30, 4, 0.5)
 	if f.broken: d *= 1.5 if m <= 1 else 1.3
-	tally.count(f, f.mid + Vector2(0, -f.cfg.h * 0.5 - 27), d, Tally.kind_of(m, crit))
+	tally.count(f, _over(f), d, Tally.kind_of(m, crit))
 	glow.burst(f.mid, e, 9 if not heavy else 18, 150 if not heavy else 230, 20, 3, 0.4)
 	if not chained: _fill(d / might() * 0.17)
 	if r != "": f.mark = ""; f.calm = 1.1
@@ -577,23 +587,27 @@ func _fill(v: float) -> void: if hero.form <= 0 and mods.can_form > 0: var was =
 
 ## Two elements meet at p. `on` is the foe it happened to, if any.
 func react(r: String, p: Vector2, dmg: float, on: Foe = null, wide := 1.0) -> void:
-	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide) * wide; var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit(r, 1); lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire"]: heat.append([p + Vector2(0, -20), 1.4])
+	var R: Dictionary = Elements.REACTION[r]; var rad: float = R.radius * (1 + mods.wide) * wide; var power: float = maxf(12 * might(), dmg) * R.dmg * (1 + mods.react); stats.reactions += 1; sfx.hit({"firestorm": "wildfire", "squall": "splash", "seedstorm": "bloom"}.get(r, r), 1); if r in ["firestorm", "squall", "seedstorm"]: sfx.hit("gale", -3, 1.3)
+	lens.wave(p, rad * 1.5, 5, 0.45); if r in ["steam", "wildfire", "firestorm"]: heat.append([p + Vector2(0, -20), 1.4])
 	shake(7); stop(0.09)
 	glow.number(p + Vector2(0, -34), R.title, R.color, 16); glow.ring(p, rad, R.color, 0.5); _fill(6); tip("react")
 	if R.has("heal"): var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + R.heal); tally.count(hero, hero.mid + Vector2(0, -34), R.heal, "heal")
 	match r:
 		"steam": for i in 34: var a := randf() * TAU; var v := randf_range(30, 150); lit.bits.append([p.x, p.y, cos(a) * v, sin(a) * v - 30, 0.9, 0.9, randf_range(4, 9), Color("dfe8ea"), -40.0, 2.5])
 		"wildfire": glow.burst(p, "fire", 60, 260, 60, 5, 0.8, -30); patch(Vector2(p.x, floor_at(p.x, p.y)), "burning", 46)
+		"firestorm", "squall", "seedstorm": # the wind takes it and does not give it back
+			var e_: String = {"firestorm": "fire", "squall": "water", "seedstorm": "grass"}[r]; grove.sweep("cyclone", p + Vector2(0, -6), 1, "wind", 1.35 * wide, 0.5); for i in 16: var a := TAU * i / 16; glow.jet(p, Vector2(cos(a), sin(a) * 0.5 - 0.2), e_, 3, 330, 0.2, 0 if e_ == "fire" else 160)
 		"bloom": for i in 9: var x := p.x + (i - 4) * rad / 4.5; glow.spikes(Vector2(x, floor_at(x, p.y)), "grass", randf_range(26, 52), 1.3)
 	for f in foes.duplicate():
 		if f.nap or f.state in ["dead", "in"] or f.mid.distance_to(p) > rad + f.cfg.h * 0.3: continue
 		if R.has("spread"): f.mark = R.spread; f.mark_t = 4.0
 		if R.has("stun"): f.hold(R.stun)
+		if R.has("lift") and not f.cfg.has("heavy"): f.vel.y = -R.lift; f.ground = false
 		if R.has("hold"): f.hold(R.hold); f.mark = "rooted"; f.mark_t = 2.5
-		f.calm = 1.1; hurt(f, power, {"steam": "water", "wildfire": "fire", "bloom": "grass"}[r], 90, true, p.x, true)
+		f.calm = 1.1; hurt(f, power, {"steam": "water", "wildfire": "fire", "bloom": "grass", "firestorm": "fire", "squall": "water", "seedstorm": "grass"}[r], 90, true, p.x, true)
 
 func scratch(f: Foe, d: float, e: String) -> void:
-	d *= might(); f.hp -= d; f.bar = 2; tally.count(f, f.mid + Vector2(0, -f.cfg.h * 0.5 - 27), d, "weak")
+	d *= might(); f.hp -= d; f.bar = 2; tally.count(f, _over(f), d, "weak")
 	if f.hp <= 0: f.die(1)
 
 func slain(f: Foe) -> void:
@@ -642,7 +656,7 @@ func scar(p: Vector2, e: String, r: float, secs := 9.0) -> void:
 	patches.append({"p": p, "kind": Elements.MARK[e], "r": r, "t": secs, "tick": 0.0, "deep": e}); if patches.size() > 14: patches.pop_front()
 
 func patch(p: Vector2, kind: String, r: float) -> void:
-	for q in patches.duplicate(): if absf(q.p.x - p.x) < (q.r + r) * 0.7 and absf(q.p.y - p.y) < 20 and q.kind != kind: _touch(q, {"burning": "fire", "wet": "water", "rooted": "grass"}[kind]); if kind != "burning" or q.kind == "wet": return
+	for q in patches.duplicate(): if absf(q.p.x - p.x) < (q.r + r) * 0.7 and absf(q.p.y - p.y) < 20 and q.kind != kind: _touch(q, {"burning": "fire", "wet": "water", "rooted": "grass", "swept": "wind"}[kind]); if kind != "burning" or q.kind == "wet": return
 	patches.append({"p": p, "kind": kind, "r": r, "t": 5.0, "tick": 0.0}); if patches.size() > 10: patches.pop_front()
 
 ## The ground a sprint has passed over carries its element for a moment.
@@ -666,7 +680,7 @@ func _patches(dt: float) -> void:
 		p.tick -= dt
 		if p.kind == "burning":
 			if randf() < dt * (40 if not p.has("wild") else 22): glow.jet(p.p + Vector2(randf_range(-p.r, p.r), 0), Vector2(0, -1), p.get("deep", "fire"), 1, 90, 0.3, -60)
-		elif randf() < dt * 6: glow.burst(p.p + Vector2(randf_range(-p.r, p.r), -2), p.get("deep", "water" if p.kind == "wet" else "grass"), 1, 16, 16, 2, 0.6, 20)
+		elif randf() < dt * 6: glow.burst(p.p + Vector2(randf_range(-p.r, p.r), -2), p.get("deep", "water" if p.kind == "wet" else "wind" if p.kind == "swept" else "grass"), 1, 16, 16, 2, 0.6, 20)
 		if p.tick > 0: continue
 		p.tick = 0.5
 		if p.get("deep", "") == "elder" and hero.kit.elem == "grass" and absf(hero.position.x - p.p.x) < p.r: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.01)
@@ -675,6 +689,7 @@ func _patches(dt: float) -> void:
 				scratch(f, 6.0 if p.kind == "burning" else 3.5, p.deep); if f.state == "dead": continue
 				if p.kind == "rooted": f.hold(0.35)
 				elif p.kind == "wet": f.vel.x *= 0.3
+				elif p.kind == "swept" and not f.cfg.has("heavy") and not f.cfg.has("boss"): f.vel.y = -210; f.ground = false
 			elif p.kind == "burning" and not p.has("wild"): scratch(f, 3.0, "fire")
 			if f.state != "dead" and f.mark == "": f.mark = p.kind; f.mark_t = 3.5
 
@@ -683,7 +698,7 @@ func wave(p: Vector2, e: String, dmg: float) -> void: for s in [-1, 1]: rollers.
 func _rollers(dt: float) -> void:
 	for w in warns.duplicate():
 		w.t -= dt; if w.t > 0: continue
-		var y = world.ground(w.x); warns.erase(w); glow.pillar(Vector2(w.x, y), w.elem, 0.45, w.r); glow.burst(Vector2(w.x, y), w.elem, 16, 160, 60); shake(3); sfx.hit("fire" if w.elem == "fire" else "splash" if w.elem == "water" else "roots", -4)
+		var y = world.ground(w.x); warns.erase(w); glow.pillar(Vector2(w.x, y), w.elem, 0.45, w.r); glow.burst(Vector2(w.x, y), w.elem, 16, 160, 60); shake(3); sfx.hit("fire" if w.elem == "fire" else "splash" if w.elem == "water" else "gust" if Elements.FAMILY.get(w.elem, "") == "wind" else "roots", -4)
 		if absf(hero.position.x - w.x) < w.r: hero.hurt(w.dmg, w.x, w.elem)
 	for w in rollers.duplicate():
 		w.t -= dt; w.x += w.v * dt; w.n -= dt; if w.t <= 0 or w.x < left or w.x > right: rollers.erase(w); continue
@@ -697,11 +712,11 @@ func _rollers(dt: float) -> void:
 
 # ------------------------------------------------------------------ becoming the element
 func begin_change(h: Hero) -> void:
-	slow = 0.35; sfx.hit("transform", 2); lens.wave(h.mid, 190, -7, 0.55); later(0.3, func(): lens.wave(h.mid, 150, -6, 0.4)); if not tips.has("form"): hud.lore(h.kit)
+	slow = 0.35; sfx.hit("transform", 2); lens.wave(h.mid, 190, -7, 0.55); later(0.3, func(): lens.wave(h.mid, 150, -6, 0.4)); if not tips.has("form") and boss == null: hud.lore(h.kit)
 	var e: String = Elements.EVOLVED[h.kit.elem]
 	for i in 26: later(i * 0.028, func(): var a := randf() * TAU; var d := randf_range(60, 130); var p = h.mid + Vector2(cos(a), sin(a) * 0.7) * d; glow.bits.append([p.x, p.y, -cos(a) * d * 2.4, -sin(a) * d * 1.7, 0.42, 0.42, 3.0, h.kit.elem if i < 14 else e, 0.0, 0.0]))
 func end_change(h: Hero) -> void:
-	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); scar(h.position, h.elem, 80, 8.0); grove.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); hud.shout(h.kit.form, h.elem)
+	flash(0.45, Elements.color(h.elem, 2)); shake(16); lens.shock(5); lens.wave(h.mid, 420, 12, 0.9); later(0.12, func(): lens.wave(h.mid, 300, 6, 0.8)); scar(h.position, h.elem, 80, 8.0); grove.pillar(h.position, h.elem, 0.9, 60); glow.ring(h.mid, 190, h.elem, 0.7); glow.burst(h.mid, h.elem, 80, 330, 60, 5, 1.0); sfx.hit("roar", 2); strike(Rect2(h.position.x - 150, h.position.y - 130, 300, 140), 22 * might(), h.elem, 340, true, h.position.x); own_text(h.kit.form, h.elem)
 
 # ------------------------------------------------------------------ testing
 var perf := []
@@ -788,7 +803,10 @@ func _bot(dt: float) -> void:
 		var me: Dictionary = hero.team[hero.now]; var goal := 1500.0 if fmod(Save.run.time, 100.0) < 50 else 300.0
 		var lairs_ := ["antler", "lure", "kiln"].filter(func(q): return q not in Save.run.beasts and lv >= World.LAIRS[q][1] + 2)
 		var due_ := Kit.RIVALS.keys().filter(func(q): return q != Save.run.hero and q not in Save.run.allies and lv >= Kit.RIVALS[q].lv + 1)
-		if due_.size() and Save.run.stone: goal = Kit.RIVALS[due_[0]].at; input.use = hud.near == "rival"
+		if due_.size() and Save.run.stone:
+			goal = Kit.RIVALS[due_[0]].at; input.use = hud.near == "rival"
+			if goal > World.X1 and hero.position.x < World.X1: goal = World.GATE; input.use = hud.near == "gate"
+			elif goal < World.X1 and hero.position.x > World.X1: goal = World.PERCH; input.use = hud.near == "gate"
 		elif lv >= 5 and not Save.run.stone: goal = World.SHRINE
 		elif lairs_.size(): goal = World.LAIRS[lairs_[0]][0]; input.use = hud.near == "beast"
 		elif hero.position.x > World.X1: goal = World.LAIRS.roc[0] if "roc" not in Save.run.beasts else World.PERCH; input.use = hud.near == "gate" and "roc" in Save.run.beasts or hud.near == "beast"
@@ -800,7 +818,7 @@ func _bot(dt: float) -> void:
 		input.x = signf(goal - hero.position.x) if absf(goal - hero.position.x) > 20 else 0.0; input.use = input.use or absf(hero.position.x - World.SHRINE) < 50 and not Save.run.stone
 		if slide(hero.position, input.x * 12, 7) == hero.position.x and input.x != 0 and hero.ground: input.jump = true
 	else:
-		live.sort_custom(func(a, b): return absf(a.position.x - hero.position.x) < absf(b.position.x - hero.position.x)); var f: Foe = live[0]; var d = f.position.x - hero.position.x; var reach := 40.0 if hero.id == "ashka" else 70.0 if hero.id == "maren" else 110.0; if hero.form > 0: reach = 60 if hero.id == "ashka" else 100
+		live.sort_custom(func(a, b): return absf(a.position.x - hero.position.x) < absf(b.position.x - hero.position.x)); var f: Foe = live[0]; var d = f.position.x - hero.position.x; var reach := 40.0 if hero.id == "ashka" else 70.0 if hero.id in ["maren", "kestrel"] else 110.0; if hero.form > 0: reach = 60 if hero.id == "ashka" else 100
 		if absf(d) > reach: input.x = signf(d)
 		elif signf(d) != hero.spr.face: input.x = signf(d)
 		else: input.attack = randf() < 0.3; input.down = randf() < 0.2 and mods.low > 0 and hero.team[hero.now].arts.low <= 0; if input.down: input.skill = true; input.attack = false

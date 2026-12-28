@@ -19,7 +19,7 @@ func _input(e: InputEvent) -> void:
 			if fingers.get(e.index) == "stick": pull = Vector2.ZERO
 			fingers.erase(e.index); return
 		if game.mode != "play": game.hud.click(e.position); fresh.ok = game.mode == "won"; return
-		for i in 3: if Rect2(4, 6 + i * 26, 100, 26).has_point(e.position): fresh["hero%d" % (i + 1)] = true; return
+		for i in 4: if Rect2(4, 6 + i * 26, 100, 26).has_point(e.position): fresh["hero%d" % (i + 1)] = true; return
 		for b in BUTTONS: if shows(b) and e.position.distance_to(BUTTONS[b][0]) < BUTTONS[b][1] + 7: fingers[e.index] = b; fresh[b] = true; return
 		if e.position.x < 300: fingers[e.index] = "stick"; origin = e.position; pull = Vector2.ZERO
 	elif e is InputEventScreenDrag and fingers.get(e.index) == "stick": pull = (e.position - origin).limit_length(34); queue_redraw()

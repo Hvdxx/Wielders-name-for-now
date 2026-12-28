@@ -11,7 +11,8 @@ OUT = os.path.join(os.path.dirname(__file__), '../assets/scenery'); sin, cos, pi
 BRASS = more(ramp('#3a2412', '#7a5224', '#b88838', '#e8c464', '#fff0b8')); IRON = more(ramp('#14141c', '#2c2c3a', '#4c4c5e', '#767688', '#a8a8b8'))
 LOOK = {'fire': dict(stone=ramp('#140c12', '#24161a', '#382226', '#523434', '#744c44'), glow=FIRE, dark='#0c0608', far='#3a1412'),
         'water': dict(stone=ramp('#0a1220', '#122034', '#1c324a', '#2c4c64', '#487488'), glow=WAVE_[1:], dark='#050a14', far='#0f3450'),
-        'grass': dict(stone=ramp('#10140f', '#1c241a', '#2c3828', '#445038', '#667050'), glow=GREEN[1:], dark='#070a07', far='#2c3c20')}
+        'grass': dict(stone=ramp('#10140f', '#1c241a', '#2c3828', '#445038', '#667050'), glow=GREEN[1:], dark='#070a07', far='#2c3c20'),
+        'wind': dict(stone=ramp('#1c1a2c', '#302c46', '#4c4664', '#746c88', '#a89eac'), glow=more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')), dark='#0c0a16', far='#5c5078')}
 
 def emblem(c, e, x, y, r, ram, glow): # the sign of the element, cut into the wall as tall as two people
     c.tex = None
@@ -20,7 +21,7 @@ def emblem(c, e, x, y, r, ram, glow): # the sign of the element, cut into the wa
     else: c.poly([(x - r * .5, y + r * .8), (x - r * .7, y), (x - r * .1, y - r * .7), (x + r * .8, y - r), (x + r * .66, y - r * .1), (x + r * .1, y + r * .6)], ram, glow, curve=True); c.tube([(x - r * .7, y + r), (x - r * .3, y + r * .4), (x + r * .5, y - r * .66)], [2, 1.6, .7], ram[:2], glow)
 
 def room(e):
-    L = LOOK[e]; S = more(L['stone']); r = np.random.default_rng({'fire': 5, 'water': 9, 'grass': 14}[e]); c = Canvas(W, H); c.a[:] = True; c.c[:] = rgb(L['dark'])
+    L = LOOK[e]; S = more(L['stone']); r = np.random.default_rng({'fire': 5, 'water': 9, 'grass': 14, 'wind': 21}[e]); c = Canvas(W, H); c.a[:] = True; c.c[:] = rgb(L['dark'])
     c.tex = 'stone'; y = -6; row = 0 # the wall behind: dressed stone, no two alike
     while y < FLOOR:
         h = r.integers(24, 34); x = -r.integers(0, 40)
@@ -58,6 +59,13 @@ def room(e):
         c.tex = 'bark'; [c.tube(bend([(x, -6), (x + 30 * s, 60), (x - 16 * s, 150), (x + 8 * s, h)], 9), np.linspace(w, 1, 28), THORN[:4], base=.5) for x, s, h, w in ((18, 1, 290, 11), (46, -1, 200, 7), (622, -1, 292, 11), (590, 1, 180, 7), (230, 1, 96, 5), (430, -1, 90, 5))]; c.tex = 'moss'
         [c.cloud([(x + z * 7, 20 + 5 * sin(z * 2 + x), 6 + 2 * sin(z)) for z in range(n)], GREEN[:5], .46) for x, n in ((70, 12), (250, 9), (420, 14))]; c.tex = 'leaf'; [c.tube(bend([(x, 22), (x + 5 * sin(x), 22 + h * .5), (x - 3, 22 + h)], 5), np.linspace(1.8, .5, 11), GREEN[1:5], base=.5) for x, h in ((84, 70), (96, 46), (132, 90), (262, 40), (300, 26), (438, 54), (470, 84), (510, 60), (530, 100))]
         [leaf(c, (x, 22 + h), 100, 9, 3, GREEN[1:]) for x, h in ((84, 60), (132, 84), (470, 76), (530, 92), (510, 52), (438, 44))]
+    if e == 'wind': # open to the sky in places, hung with bells and flags
+        BR = more(ramp('#4a2c14', '#8a5a24', '#c8943c', '#f0cc70', '#fff2c0')); FL = [more(ramp(*q)) for q in (('#3c2050', '#6c4088', '#a878bc', '#e0c0e4'), ('#5c5474', '#a498ac', '#e4d8d0', '#ffffff'), ('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e'))]
+        for x, w in ((26, 15), (614, 15)): c.tex = None; c.poly([(x - w, FLOOR - 90), (x - w, 130), (x, 104), (x + w, 130), (x + w, FLOOR - 90)], ramp('#7a8cb0', '#a8b4c8', '#d8d4d0'), True); c.tex = 'moss'; c.cloud([(x + z * 6, FLOOR - 92 - 5 * abs(sin(z * 2)), 6) for z in range(-2, 3)], WAVE_[4:], .7)
+        c.tex = 'iron'; c.tube(bend([(80, 34), (330, 60), (570, 34)], 12), [.9] * 25, BR[:3])
+        for k, x in enumerate((104, 136, 164, 236, 268, 392, 424, 494, 526, 552)): y0 = 38 + 20 * (1 - abs(x - 325) / 245); c.tex = 'cloth'; c.poly([(x - 8, y0), (x + 8, y0), (x + 5 + 3 * sin(k), y0 + 26), (x + 1, y0 + 20), (x - 5 + 3 * sin(k), y0 + 27)], FL[k % 3], base=.54)
+        c.tex = 'iron'; [(c.tube([(x, 26), (x, y0)], [.8, .8], BR[:2]), c.poly([(x - 3, y0), (x + 3, y0), (x + 8, y0 + 15), (x - 8, y0 + 15)], BR, base=.56), c.ball((x, y0 + 17), 2, 2, BR)) for x, y0 in ((150, 120), (180, 88), (478, 96), (512, 132))]
+        c.tex = 'water'; [c.tube(bend([(x, y0), (x + 40, y0 - 8), (x + 84, y0 + 4), (x + 96, y0 - 10), (x + 82, y0 - 14)], 6), np.linspace(.5, 2, 25), L['glow'][1:], base=.6) for x, y0 in ((92, 226), (440, 246), (470, 190))]
     c.tex = 'stone' # the floor
     x = -10
     while x < W: w = r.integers(44, 84); c.poly([(x + 1, FLOOR), (x + w - 1, FLOOR), (x + w - 1, FLOOR + 13), (x + 1, FLOOR + 13)], S[1:], base=.66, tilt=(-.1, -.5)); x += w

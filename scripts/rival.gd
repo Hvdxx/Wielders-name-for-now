@@ -35,10 +35,10 @@ func _dash(way: float) -> void: slip = 0.32; vel = Vector2(way * 420, -40); spr.
 
 func _choose(a: float) -> void:
 	var h := game.hero; var f := spr.face; var g := game.glow; var far := a > 150
-	var opts: Array = {"ashka": ["string", "comet", "road", "star"], "maren": ["whips", "spears", "wall", "tide"], "linden": ["vines", "leaves", "roots", "seeds"]}[kind]
-	if titan: opts = {"ashka": ["string", "comet", "meteor", "hail", "vents"], "maren": ["thrust", "arms", "drag", "tide", "spears"], "linden": ["fists", "briar", "grove", "leaves", "closing"]}[kind]
-	if far: opts = opts.filter(func(o): return o not in ["string", "wall", "fists", "briar"])
-	opts.erase(last); last = opts[randi() % opts.size()]; warn_()
+	var opts: Array = {"ashka": ["string", "comet", "road", "star"], "maren": ["whips", "spears", "wall", "tide"], "linden": ["vines", "leaves", "roots", "seeds"], "kestrel": ["fans", "gust", "blades", "stoop"]}[kind]
+	if titan: opts = {"ashka": ["string", "comet", "meteor", "hail", "vents"], "maren": ["thrust", "arms", "drag", "tide", "spears"], "linden": ["fists", "briar", "grove", "leaves", "closing"], "kestrel": ["fans", "blades", "stoop", "twister", "gap"]}[kind]
+	if far: opts = opts.filter(func(o): return o not in ["string", "wall", "fists", "briar", "fans"])
+	opts.erase(last); last = opts[randi() % opts.size()]; warn_(last)
 	match last:
 		"string": # three, and the third is both ways
 			perform("punch1", 0.95, [[0.18, func(): vel.x = f * 150; g.pic("blow", _c() + Vector2(f * 24, 0), f, elem, 0.7, 0.2, Vector2(f * 30, 0)); _hit(64, _dmg(0.6))], [0.45, func(): spr.play("punch2", 0.5); spr.t = 0.42; vel.x = f * 150; g.pic("blow", _c() + Vector2(f * 24, -4), f, elem, 0.7, 0.2, Vector2(f * 30, 0)); _hit(64, _dmg(0.6))], [0.8, func(): g.sweep("wings", _c(), f, elem, 1.25 if titan else 0.95, 0.4); game.sfx.hit("fire", 0); _hit(92, _dmg(), true)]])
@@ -63,9 +63,18 @@ func _choose(a: float) -> void:
 		"fists": perform("lash", 1.1, [[0.4, func(): vel.x = f * 260; game.shake(8); game.sfx.hit("punch", 3, 0.6); _hit(110, _dmg(1.1), false, 120)], [0.8, func(): spr.play("slam", 0.7); spr.t = 0.5; game.shake(14); game.sfx.hit("slam", 3); for i in 4: g.spikes(position + Vector2(f * (40 + i * 26), 0), elem, 52 - i * 6, 0.6); _hit(130, _dmg(1.2))]])
 		"briar": perform("sweep", 1.0, [[0.45, func(): g.sweep("briars", _c() + Vector2(0, 14), f, elem, 1.5, 0.5); game.sfx.hit("roots", 3); _hit(136, _dmg(1.1), true)]])
 		"grove": perform("oak", 1.7, [[0.4, func(): game.sfx.hit("roots", 4); game.shake(10); for i in 9: var x: float = game.left + 40 + i * 70; if absf(x - h.position.x) > 30 or i % 2 == 0: game.warn_at(x, 24, 0.55 + 0.12 * (i % 3), elem, _dmg(0.9))], [0.75, func(): g.tree(position + Vector2(f * 60, 0), 120, 1.6)]])
+		"fans": perform("fan1", 1.0, [[0.22, func(): vel.x = f * 210; g.sweep("gust", _c(), f, elem, 1.5 if titan else 1.1, 0.3); game.sfx.hit("gust"); _hit(96, _dmg(0.7), false, 60)], [0.55, func(): spr.play("fan2", 0.5); spr.t = 0.36; vel.x = f * 210; g.sweep("gust", _c(), f, elem, 1.5 if titan else 1.1, 0.3); game.sfx.hit("gust", 0, 1.2); _hit(96, _dmg(0.7), false, 60)], [0.8, func(): spr.play("gyre", 0.5); spr.t = 0.3; g.sweep("cyclone", _c(), f, elem, 1.5 if titan else 1.1, 0.4); _hit(100, _dmg(0.8), true, 80)]])
+		"gust": perform("gale", 0.95, [[0.36, func(): vel.x = f * 540; slip = 0.35; game.sfx.hit("gust", 3, 0.7); g.sweep("gust", _c() + Vector2(f * 20, 0), f, elem, 1.4, 0.34); _hit(120, _dmg(1.1), false, 60); h.vel.x += f * 260], [0.62, func(): vel.x *= 0.15]])
+		"blades": perform("gale", 1.2, [[0.3, func(): _edges(3)], [0.55, func(): _edges(2)], [0.8, func(): _edges(4 if titan else 3)]])
+		"stoop": # gone up, and coming down
+			perform("loft", 1.3, [[0.2, func(): vel.y = -600; ground = false; slip = 0.8; game.sfx.hit("gust", 2, 0.7)], [0.5, func(): position.x = clampf(h.position.x, game.left + 30, game.right - 30); game.warn_at(position.x, 46, 0.36, elem, _dmg(1.1)); game.sfx.hit("screech", 0)], [0.6, func(): vel.y = 760], [0.86, func(): if titan: game.wave(position, elem, _dmg(0.7))]])
+		"twister": perform("roar", 1.6, [[0.3, func(): game.sfx.hit("gale", 2); _whirl(170)], [0.55, func(): _whirl(240)], [0.8, func(): _whirl(200)]])
+		"gap": pat_gap(_dmg(0.9), "roar")
 		"vents": pat_vents(_dmg(0.9), "roar" if titan else "blast")
 		"closing": pat_closing(_dmg(0.9), "roar")
 
+func _edges(n: int) -> void: var h := game.hero; var a := (h.mid - _c()).angle(); game.sfx.hit("gust", 1, 1.2); for i in n: game.shoot({"p": _c() + Vector2(spr.face * 18, 0), "v": Vector2.from_angle(a + (i - (n - 1) / 2.0) * 0.26) * 360, "elem": elem, "dmg": _dmg(0.6), "mine": false, "r": 11, "life": 2.0})
+func _whirl(v: float) -> void: var s := 1 if game.hero.position.x > position.x else -1; game.rollers.append({"x": position.x + s * 40, "v": s * v, "t": 3.0, "elem": elem, "dmg": _dmg(0.8), "tall": true, "n": 0.0, "hit": false})
 func _spear(n: int) -> void: var h := game.hero; var to := (h.mid - _c()).normalized().rotated([0.0, -0.09, 0.09, 0.0][n]); game.shoot({"p": _c() + to * 24, "v": to * 400, "elem": elem, "dmg": _dmg(0.7), "mine": false, "r": 9, "life": 2.0}); game.sfx.hit("splash", -4, 1.3)
 func _fan(n: int, v: float) -> void: var h := game.hero; var a := (h.mid - _c()).angle(); game.sfx.hit("leaf", 2); for i in n: game.shoot({"p": _c() + Vector2(spr.face * 14, 0), "v": Vector2.from_angle(a + (i - (n - 1) / 2.0) * 0.17) * v, "elem": elem, "dmg": _dmg(0.6), "mine": false, "r": 8, "life": 2.2})
 func _columns(odd: int) -> void: for i in 5: game.warn_at(game.left + 60 + i * 128 + odd * 64, 34, 0.5, elem, _dmg(0.9))

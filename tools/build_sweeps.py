@@ -66,8 +66,30 @@ def briars(c, i, P=None): # brambles, straight out both ways along the ground an
         if P is not None:
             for z in (10, 18, len(q) - 2): p = np.array(q[z]); c.tex = None; [c.ball(p + np.array([cos(b), sin(b)]) * 3 * k, 2.6 * k, 2.3 * k, P, base=.5 + .14 * cos(b)) for b in np.arange(5) * 1.2566]; c.ball(p, 1.7, 1.6, ramp('#f0c060', '#fff0b0'))
 
+WD, GL = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')), more(ramp('#1c1038', '#442c78', '#7a58b8', '#b498e4', '#e4d4fc', '#ffffff'))
+def gust(c, i, D=WD): # one stroke of a fan: a sheet of air with an edge on it, and quills torn loose
+    q0 = (0, 0, .06, .24, .46, .7)[i]; q1 = (.4, .84, 1, 1, 1, 1)[i]; k = K[i]; at = lambda u, r: np.array([X - 4 + cos(-2.0 + 2.9 * u) * r * 1.22, Y + 2 + sin(-2.0 + 2.9 * u) * r * .86])
+    U = np.linspace(q0, q1, 18); wd = np.sin(np.linspace(.1, pi - .1, 18)) ** .7
+    for lay, (r0, r1, R_, bs) in enumerate(((60, 26, D[:4], .46), (60, 16, D[1:], .58), (60, 7, D[2:], .7))): c.tex = 'feather'; c.poly([at(u, r0 + 2 * sin(u * 30 + lay)) for u in U] + [at(u, r0 - r1 * w) for u, w in zip(U[::-1], wd[::-1])], R_, base=bs)
+    c.tex = None; c.tube([at(u, 61) for u in U], 1.5 * wd + .3, D[-2:], base=.8)
+    for z in range(7): u = min(1, q0 + (q1 - q0) * z / 6); p = at(u, 60 + 7 * abs(sin(z * 2.3))); d = at(u + .05, 66) - p; d = d / (np.hypot(*d) or 1); n = np.array([-d[1], d[0]]); c.tex = 'feather'; l = 13 * k; c.poly([p, p + d * l * .5 - n * 2.6, p + d * l, p + d * l * .5 + n * 2.6], D[1 + z % 2:], base=.6)
+
+def cyclone(c, i, D=WD): # it stands up round him and throws both ways
+    k = K[i]; t = i * 1.4
+    for back in (True, False):
+        for n in range(8):
+            u = n / 7; R0 = (14 + 58 * u) * k; y = G - 4 - 76 * u * k; a0 = t + n * 1.7; q = [((X + cos(a0 + z * .26) * R0, y + sin(a0 + z * .26) * (3 + 7 * u)), sin(a0 + z * .26) < 0) for z in range(17)]; run = []
+            for p, b in q + [(None, None)]:
+                if b == back and p is not None: run.append(p)
+                else:
+                    if len(run) > 2: c.dim = .62 if back else 1; c.tex = 'water'; c.tube(run, np.interp(np.linspace(0, 1, len(run)), [0, .6, 1], [.8, 3.2 + 2 * u, .8]), D[:4] if back else D[1:], base=.56)
+                    run = []
+    c.dim = 1; c.tex = 'feather'
+    for z in range(9): a = t * 1.2 + z * 2.4; u = (z * .37) % 1; p = np.array([X + cos(a) * (18 + 60 * u) * k, G - 8 - 74 * u * k]); d = np.array([-sin(a), .3 * cos(a)]); d = d / (np.hypot(*d) or 1); n = np.array([-d[1], d[0]]); c.poly([p - d * 6, p - n * 2.4, p + d * 8, p + n * 2.4], ramp('#7a5434', '#c8a070', '#f8ecd8', '#ffffff') if z % 3 == 0 else D[2:], base=.6)
+    c.tex = 'moss'; c.cloud([(X - 24 + z * 8, G, 4 + 1.6 * sin(z * 2 + t)) for z in range(7)], D[1:5], .5)
+
 if __name__ == '__main__':
-    R = (wings, claws, nova, koi, kraken, frond, briars, lambda c, i: wings(c, i, BL(FIRE), BL(CHARR)), lambda c, i: claws(c, i, BL(FIRE), BL(CHARR)), lambda c, i: nova(c, i, BL(FIRE)), lambda c, i: koi(c, i, AB, ABF), lambda c, i: briars(c, i, PK)); A = Image.new('RGBA', (W * 6, H * len(R)))
+    R = (wings, claws, nova, koi, kraken, frond, briars, lambda c, i: wings(c, i, BL(FIRE), BL(CHARR)), lambda c, i: claws(c, i, BL(FIRE), BL(CHARR)), lambda c, i: nova(c, i, BL(FIRE)), lambda c, i: koi(c, i, AB, ABF), lambda c, i: briars(c, i, PK), gust, cyclone, lambda c, i: gust(c, i, GL), lambda c, i: cyclone(c, i, GL)); A = Image.new('RGBA', (W * 6, H * len(R)))
     for j, fn in enumerate(R):
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * W, j * H))
     A.save(f'{OUT}/sweeps.png', optimize=True); print(A.size)

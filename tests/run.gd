@@ -13,6 +13,11 @@ func _init() -> void:
 		for d in Elements.BASE: ok(Elements.reaction(Elements.MARK[d], Elements.EVOLVED[e]) == Elements.reaction(Elements.MARK[d], e), "evolved %s reacts as %s does" % [e, e])
 	ok(Elements.matchup("fire", "grass") > 1 and Elements.matchup("grass", "water") > 1 and Elements.matchup("water", "fire") > 1, "classic order")
 	ok(Elements.matchup("fire", "") == 1.0, "no element: plain damage")
+	for a in Elements.BASE: # wind takes no side, and carries whatever it meets
+		var w_ := Elements.reaction(Elements.MARK[a], "wind"); ok(w_ != "" and w_ == Elements.reaction("swept", a) and w_ == Elements.reaction(Elements.MARK[a], "gale") and Elements.REACTION[w_].spread == Elements.MARK[a], "wind spreads " + a); ok(Elements.matchup("wind", a) == 1.0 and Elements.matchup(a, "gale") == 1.0, "wind is even with " + a)
+		ok(Elements.REACTION[w_].radius > Elements.REACTION.values().filter(func(q): return not q.has("spread") or q.radius < 100).map(func(q): return q.radius).max(), "and further than anything else does")
+	ok(Elements.reaction("swept", "wind") == "", "wind does nothing to wind")
+	for e in Elements.ALL: ok(Kit.ORDER.filter(func(h): return Kit.HEROES[h].elem == e).size() == 1 and Fx.SHEET.has(Elements.EVOLVED[e]) and Hud.ORDER_.has(Elements.EVOLVED[e]) and FileAccess.file_exists("res://assets/type/runes_%s.png" % Elements.EVOLVED[e]), "one hero, and all its signs: " + e)
 	# any two of the three elements react, in either order, to the same thing
 	for a in Elements.BASE:
 		for b in Elements.BASE:
@@ -35,12 +40,15 @@ func _more() -> void:
 		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 1.5 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
 		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_t"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
-		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
+		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"], "kestrel": ["soar"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
 		for c in k.air: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " air string: " + c.move)
 		var seen := {}; for c in k.combo: seen[c.move] = 1
 		ok(k.combo.size() >= 6 and seen.size() >= 4, h + " has a long, varied string")
 		ok(k.lore.size() == 2, "has its lore: " + h)
-	for b in Puzzle.BOONS: ok(Elements.BASE.filter(func(e): return Puzzle.works(b, e)).size() == 1, "one element, and only one, can use " + b)
+	for k in Kit.BEASTS: for q in ["a", "b", "c"]: ok(Tells.ALL.has(k + "_" + q), "says what it is about to do: %s %s" % [k, q])
+	for q in Tells.ALL: var T: Dictionary = Tells.ALL[q]; ok(T.say != "" and T.do != "" and T.at > 0 and T.at < 1, "a warning is complete: " + q)
+	var ta := Tells.area(Tells.ALL.antler_a, Vector2(100, 300), -1); ok(ta.end.x < 100 and ta.position.y < ta.end.y and Tells.area(Tells.ALL.lure_b, Vector2.ZERO, 1).size == Vector2.ZERO, "the red is on the side it is facing")
+	for b in Puzzle.BOONS: ok(Elements.ALL.filter(func(e): return Puzzle.works(b, e)).size() == 1, "one element, and only one, can use " + b)
 	for a in Elements.BASE: var d_: String = Elements.BEATS[a]; ok(Elements.matchup(a, d_, true) > 1 and Elements.matchup(a, d_, true) < Elements.matchup(a, d_) and Elements.matchup(d_, a, true) == Elements.matchup(d_, a), "the right element helps against a boss, but less: " + a)
 	for id in Trees.SHAPE: ok(Trees.SHAPE[id].k.keys().any(func(q): return q in ["art", "string", "leap", "dive", "soar", "low", "high", "rush", "ally", "ward", "edge", "great", "can_form"]), "a point buys something you can do: " + id)
 	ok(Trees.sum([], 1).dmg == 0 and Trees.sum([], Trees.TOP).dmg > 0 and Trees.sum([], Trees.TOP).skill > 0 and Trees.sum([], Trees.TOP).crit > 0, "the rest comes with levels, free"); ok(Trees.points(9, ["root", "form"]) == 6 + Trees.extra, "a great art costs two")
@@ -71,20 +79,20 @@ func _more() -> void:
 		var one := {"hp": 0}; ok(Trees.points(5, ["root"]) == 4 + Trees.extra, "points count the beasts")
 	ok(Elements.matchup("fire", "wind") == 1.0 and Elements.matchup("wind", "fire") == 1.0, "the sky's own element has no strong side")
 	for e in Hud.SHOTS: ok(Elements.COLORS.has(e), "is thrown in its own colours: " + e)
-	for f in Kit.FOES: for e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
+	for f in Kit.FOES: for e in Elements.ALL: if f != "warden" or e != "wind": ok(info.has(f + "_" + e), "painted in every element: " + f)
 	for l in World.REGIONS:
 		for p in ["sky", "far", "mid", "near", "slab", "fore", "mist"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
 		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name); ok(ResourceLoader.exists("res://assets/type/logo_%s.png" % l.land), "has a sign of its own: " + l.name); for ch in l.name: ok(ch == " " or Hud.RUNES.order.contains(ch), "can be written: " + l.name)
 	# shrines: any other element sets one off, its own only doubles; and flyers fly
 	for a in World.ALTARS:
-		for e in Elements.BASE + Elements.EVOLVED.values():
+		for e in Elements.ALL + Elements.EVOLVED.values():
 			var r := Elements.shrine(a[1], e); ok(r == "" or Elements.REACTION.has(r), "shrine of %s and %s" % [a[1], e])
-		for e in Elements.BASE + Elements.EVOLVED.values(): ok((Elements.shrine(a[1], e) == "") == (a[1] == Elements.FAMILY[e]), "shrine of %s answers %s" % [a[1], e])
+		for e in Elements.ALL + Elements.EVOLVED.values(): ok((Elements.shrine(a[1], e) == "") == (a[1] == Elements.FAMILY[e]), "shrine of %s answers %s" % [a[1], e])
 	ok(Kit.FOES.values().filter(func(f): return f.has("fly")).size() >= 2, "some foes fly")
 	var g := Foe.new(); g.cfg = Kit.FOES.shell; g.state = "move"; g.position = Vector2(0, 300); g.spr.face = 1
 	ok(g.blocks(Vector2(40, 280)) and not g.blocks(Vector2(-40, 280)) and not g.blocks(Vector2(40, 200)), "a shell blocks its front, not its back or its top"); g.held = 1; ok(not g.blocks(Vector2(40, 280)), "nor while it is stunned"); g.spr.free(); g.free()
 	# the skill trees
-	for e in Elements.BASE: for id in Trees.SHAPE: ok(Trees.WORDS[e].has(id), "%s names %s" % [e, id])
+	for e in Elements.ALL: for id in Trees.SHAPE: ok(Trees.WORDS[e].has(id), "%s names %s" % [e, id])
 	var L := []; var lv := 1; var steps := 0
 	while L.size() < Trees.SHAPE.size() and steps < 99:
 		steps += 1; var any := false

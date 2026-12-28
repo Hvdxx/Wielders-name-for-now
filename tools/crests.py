@@ -37,6 +37,6 @@ def crest(c, e, x, y, r):
             for z in sorted(range(n), key=lambda z: -abs(z / (n - 1) - .5)): a = -pi / 2 + (z / (n - 1) - .5) * (2.6 - ring * .5); d = np.array([cos(a), sin(a)]); m = np.array([-d[1], d[0]]); p = np.array([0, .72]); w = .23 - ring * .02; c.poly([f(*q) for q in (p, p + d * l * .5 - m * w, p + d * l * .82 - m * w * .6, p + d * l, p + d * l * .82 + m * w * .6, p + d * l * .5 + m * w)], R_, base=.5 + .1 * ring, axis=(f(*p), f(*(p + d * l))))
         [c.ball(f(.17 * sin(z * 2.2), .3 - .1 * cos(z * 1.7)), max(.6, .07 * r), max(.6, .07 * r), ramp('#c88a3a', '#f0c060', '#fff0b0')) for z in range(5)]
     else:
-        D = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')); c.tex = 'water'
+        D = more(ramp('#1c1038', '#442c78', '#7a58b8', '#b498e4', '#e4d4fc', '#ffffff') if e == 'gale' else ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')); c.tex = 'water'
         for P, w, R_ in (([(-1, -.3), (-.2, -.3), (.62, -.36), (.74, -.78), (.26, -.8), (.22, -.52)], .13, D), ([(-.8, .12), (0, .12), (.92, .08), (1, -.36)], .13, D[:4]), ([(-1, .5), (-.1, .48), (.5, .52), (.62, .92), (.2, .96), (.14, .7)], .12, D)): q = bend([f(*p) for p in P], 7); c.tube(q, np.interp(np.linspace(0, 1, len(q)), [0, .5, 1], [.03, w, .05]) * r, R_, base=.6)
         c.tex = 'feather'; c.poly([f(-.5, .02), f(-.1, -.14), f(.5, -.08), f(.1, .14)], ramp('#a07850', '#d8b890', '#f8ecd8'), base=.6); c.tex = None; T([(-.6, .04), (.4, -.04)], .03, ramp('#6a4a30', '#8a6440'))

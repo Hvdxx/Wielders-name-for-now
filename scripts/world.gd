@@ -21,12 +21,12 @@ const REGIONS := [
 	{"from": -1500, "to": 2200, "land": "gloam", "name": "THE GLOAMWOOD", "elem": "grass", "lv": 1, "foes": [1, 4], "tint": Color(0.7, 0.75, 0.78), "why": ""},
 	{"from": 2200, "to": 5000, "land": "cinder", "name": "THE CINDER WASTE", "elem": "fire", "lv": 7, "foes": [7, 11], "tint": Color(0.82, 0.72, 0.7), "why": "The air alone would cook you."},
 	{"from": 5000, "to": 6900, "land": "spire", "name": "THE HEARTSPIRE", "elem": "", "lv": 12, "foes": [12, 14], "tint": Color(0.7, 0.64, 0.84), "why": "It knows you are not ready."},
-	{"from": 6900, "to": 10700, "land": "sky", "name": "THE HIGH AERIE", "elem": "", "lv": 9, "foes": [9, 12], "tint": Color(0.98, 0.94, 0.92), "why": "There is not enough air here for you yet."},
+	{"from": 6900, "to": 10700, "land": "sky", "name": "THE HIGH AERIE", "elem": "wind", "lv": 9, "foes": [9, 12], "tint": Color(0.98, 0.94, 0.92), "why": "There is not enough air here for you yet."},
 ]
 const CAMPS := [0, -1330, -3000, 2040, 3600, 5120, 7620, 9100]  ## campfires: rest, wake here if you fall
 const SHRINE := -4560          ## where the Braided Stone is earned
 ## Small shrines where an element is still at work: fight beside them, and strike them while they wake.
-const ALTARS := [[-4100, "water"], [-2150, "fire"], [-700, "water"], [960, "grass"], [2820, "fire"], [4380, "grass"], [5700, "water"], [8220, "grass"]]
+const ALTARS := [[-4100, "water"], [-2150, "fire"], [-700, "water"], [960, "grass"], [2820, "fire"], [4380, "grass"], [5700, "water"], [8220, "wind"]]
 const LANDS := ["gloam", "hollow", "cinder", "spire", "sky"]
 const WIDTH := [[26, 28, 50, 14, 24], [28, 26, 62, 36, 24], [32, 66, 32, 30, 30], [16, 16, 36, 18, 46], [46, 28, 30, 26, 32]] ## half as wide as each landmark is, by land: none may hang over a step
 var decor := []                ## {x, n, land, flip}: things that stand about
@@ -60,7 +60,7 @@ func build() -> void:
 	x = X0 + 420
 	while x < SKY1 - 500: # the land helps a lone hero: pools, brambles and embers mark whoever stands in them
 		if x > X1 - 300 and x < SKY0 + 60: x += 40; continue
-		var g := region(x); if g.elem != "" and not _flat(x) and absi(ground(x - 30) - ground(x + 30)) < 9: wild.append({"p": Vector2(x, ground(x)), "kind": {"water": "wet", "grass": "rooted", "fire": "burning"}[g.elem if g.elem != "" and r.randf() < 0.55 else Elements.BASE[r.randi_range(0, 2)]], "r": 34.0, "wild": true, "t": 9.0, "tick": 0.0})
+		var g := region(x); if g.elem in Elements.BASE and not _flat(x) and absi(ground(x - 30) - ground(x + 30)) < 9: wild.append({"p": Vector2(x, ground(x)), "kind": {"water": "wet", "grass": "rooted", "fire": "burning"}[g.elem if g.elem != "" and r.randf() < 0.55 else Elements.BASE[r.randi_range(0, 2)]], "r": 34.0, "wild": true, "t": 9.0, "tick": 0.0})
 		x += r.randi_range(260, 460)
 	for a in ALTARS: altars.append({"x": float(a[0]), "elem": a[1], "t": randf() * 7, "heat": 0.0, "spent": 0.0, "braid": false}); for q in ["", "_glow"]: tex["altar_" + a[1] + q] = load("res://assets/scenery/altar_%s%s.png" % [a[1], q])
 	altars.append({"x": float(SHRINE), "elem": "fire", "t": 0.0, "heat": 0.0, "spent": 0.0, "braid": true})

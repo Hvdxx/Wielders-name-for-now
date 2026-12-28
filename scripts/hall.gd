@@ -77,7 +77,7 @@ func _duel(dt: float) -> void:
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
 
 func _done() -> void:
-	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.BASE.find(data.elem)]].name.capitalize()}, "t": -0.6}
+	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.ALL.find(data.elem)]].name.capitalize()}, "t": -0.6}
 	for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
 	game._heal_all()
 

@@ -28,7 +28,7 @@ func _attack(a: float) -> void:
 	if angry: opts.append_array({"antler": ["cage", "feed"], "lure": ["dark", "pull"], "kiln": ["vents", "coals"], "roc": ["storm", "gap"]}[kind])
 	if last_stand: opts.append({"antler": "vents", "lure": "gap", "kiln": "gap", "roc": "closing"}[kind])
 	if kind == "antler" and game.foes.size() > 1: opts.erase("feed")
-	opts.erase(last); last = forced.pop_front() if forced.size() else opts[randi() % opts.size()]; warn_()
+	opts.erase(last); last = forced.pop_front() if forced.size() else opts[randi() % opts.size()]; warn_(last if last.length() > 1 else kind + "_" + last)
 	if chain <= 0 and angry: chain = 1 if not last_stand else 2
 	if last.length() > 1: _great(last); return
 	act = last; hit = false; step = 0; from = position.x; _go("strike"); spr.play(act, cfg.secs[act] * (0.84 if angry else 1.0), false);
@@ -42,9 +42,9 @@ func _great(what: String) -> void:
 		"closing", "cage": pat_closing(d, "b" if kind != "roc" else "c")
 		"gap": pat_gap(d, "b" if kind != "lure" else "a", 3 if last_stand else 2)
 		"feed": # it calls its young, and lives on them while they live
-			perform("b", 1.5, [[0.56, func(): game.shake(12); game.sfx.hit("roots", 4); game.title_text("IT FEEDS ON THEM", elem); for s in [-1, 1]: game.spawn("spitter", "grass", clampf(position.x + s * 190, game.left + 40, game.right - 40), level)]])
+			perform("b", 1.5, [[0.56, func(): game.shake(12); game.sfx.hit("roots", 4); for s in [-1, 1]: game.spawn("spitter", "grass", clampf(position.x + s * 190, game.left + 40, game.right - 40), level)]])
 		"dark": # the only light left is the one you should not follow
-			forced = ["c", "a", "c"]; chain = 3; perform("b", 1.0, [[0.3, func(): game.dusk = 9.0; game.sfx.hit("roar", 2, 0.6); game.title_text("LIGHTS OUT", elem)]])
+			forced = ["c", "a", "c"]; chain = 3; perform("b", 1.0, [[0.3, func(): game.dusk = 6.0; game.sfx.hit("roar", 2, 0.6)]])
 		"pull": forced = ["a"]; chain = 1; perform("b", 1.6, [[0.1, func(): game.pull = [position.x + spr.face * 70, 1.35, 300.0]; game.sfx.hit("splash", 3, 0.5); game.lens.wave(mid, 300, -9, 1.2)], [0.7, func(): for i in 6: g.jet(position + Vector2(randf_range(-80, 80), 0), Vector2(0, -1), elem, 6, 260, 0.4, 420)]])
 		"coals": perform("a", 2.0, [[0.4, func(): game.shake(14); game.sfx.hit("slam", 3); game.wave(position, elem, d)], [0.62, func(): game.shake(14); game.sfx.hit("slam", 3); game.wave(position, elem, d)], [0.84, func(): game.shake(16); game.sfx.hit("slam", 4); game.wave(position, elem, d); if last_stand: for i in 5: game.warn_at(h.position.x + (i - 2) * 70, 24, 0.8, elem, d)]])
 		"storm": # whirlwinds, some fast and some slow

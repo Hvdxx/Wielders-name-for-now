@@ -43,7 +43,7 @@ func wave(p: Vector2, r: float, push: float, secs := 0.5) -> void:
 	if not on(): return
 	rings.append({"p": p, "r": r, "push": push, "t": 0.0, "len": secs}); if rings.size() > WAVES: rings.pop_front()
 func warp(p: Vector2, size: Vector2, strength: float, kind: String) -> void: if on() and warps.size() < WARPS: warps.append([p, size, strength, 0.0 if kind == "heat" else 1.0])
-func shock(a: float) -> void: if on(): split = maxf(split, a) # colours pull apart
+func shock(a: float) -> void: if on(): split = maxf(split, a * (1.0 - 0.8 * game.tense)) # colours pull apart
 
 func tick(dt: float) -> void:
 	split = move_toward(split, 0, dt * 14)

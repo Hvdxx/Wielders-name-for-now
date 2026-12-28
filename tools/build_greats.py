@@ -54,8 +54,33 @@ def hand(c, i): # wood older than anyone, wound into an arm; it reaches to the r
     for z in range(5): p = s0((-24, 20, -16, 26, 2)[z], (52, 40, 96, 78, 118)[z]); c.tex = None; [c.ball(p + pt(cos(g), sin(g)) * 4, 3.4, 3, more(PINK), base=.5 + .1 * cos(g)) for g in np.arange(5) * 1.2566]; c.ball(p, 2, 2, ramp('#c88a3a', '#ffe09a'))
     c.tex = 'stone'; [c.poly([(X - 46 + z * 13, Y + 1), (X - 50 + z * 13, Y - 8 - 7 * abs(sin(z * 2.2))), (X - 40 + z * 13, Y - 13 - 6 * abs(sin(z * 1.4))), (X - 32 + z * 13, Y - 6), (X - 32 + z * 13, Y + 1)], more(ramp('#1c1c22', '#3c3e44', '#64686a', '#949890')), base=.5) for z in range(9)]
 
+WD = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')); QL = more(ramp('#3a3050', '#6e6284', '#a898ac', '#e4d4cc', '#ffffff')); GD = more(ramp('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e'))
+def twister(c, i): # as wide as a house at the top, and full of things
+    X, Y = 88, 176; t = i / 6 * 2 * pi; w = lambda u: 13 + 66 * u ** 1.25; sway = lambda u: 7 * sin(t + u * 4) * u
+    for back in (True, False):
+        for n in range(15):
+            u = n / 14; y = Y - 8 - 158 * u; a0 = t * (2 if n % 2 else 1) + n * 1.9; run = []
+            for z in range(23):
+                a = a0 + z * .25; b = sin(a) < 0; p = (X + sway(u) + cos(a) * w(u), y + sin(a) * (3 + 9 * u))
+                if b == back: run.append(p)
+                if (b != back or z == 22) and run:
+                    if len(run) > 2: c.dim = .56 if back else 1; c.tex = 'water'; c.tube(run, np.interp(np.linspace(0, 1, len(run)), [0, .6, 1], [.8, 3.4 + 3.4 * u, .8]), WD[:4] if back or n % 3 == 0 else WD[1:], base=.5 if back else .56)
+                    run = []
+    c.dim = 1; r = np.random.default_rng(3)
+    for z in range(14): u = r.uniform(.1, 1); a = t + z * 2.4; p = pt(X + sway(u) + cos(a) * w(u) * 1.04, Y - 8 - 158 * u + sin(a) * 9); q = r.uniform(3, 6.4); c.tex = 'stone' if z % 3 else 'bark'; c.poly([p + (-q, q * .4), p + (-q * .3, -q * .8), p + (q, -q * .3), p + (q * .5, q * .8)], more(ramp('#2a2836', '#4c4a58', '#7c7888', '#b0a8ac')) if z % 3 else THORN, base=.55)
+    c.tex = 'moss'; c.cloud([(X - 48 + z * 9, Y - 3 - 6 * abs(sin(z * 1.7 + t)), 7 + 3 * sin(z * 2 + t)) for z in range(12)], WD[:4], .5)
+
+def falcon(c, i): # it folds, and falls: beak down, the length of a tower
+    X, Y = 88, 92; t = i * 1.05; f = (1, .62, .3, .22, .5, 1)[i]; P = lambda *q: [(X + a, Y + b) for a, b in q]
+    for s in (-1, 1): # wings, thrown back as it goes
+        for lay, (n, l, R_, bs) in enumerate(((10, 92, QL[:4], .46), (8, 66, QL[1:], .56), (6, 40, WD[1:], .64))):
+            for z in range(n): u = z / (n - 1); a = -pi / 2 + s * (.16 + (.3 + 1.15 * f) * u); p = pt(X + s * (12 + 9 * u), Y + 6 - 16 * u); d = pt(cos(a), sin(a)); m = pt(-d[1], d[0]); L = l * (1 - .3 * u) + 3 * sin(t + z); w = 6.4 - lay; c.tex = 'feather'; c.poly([p - m * w * .4, p + d * L * .5 - m * w, p + d * L * .9 - m * w * .7, p + d * L, p + d * L * .84 + m * w * .8, p + d * L * .4 + m * w, p + m * w * .4], R_, base=bs, axis=(p, p + d * L))
+    c.tex = 'feather'; [c.poly(P((u * 5, -20), (u * 11 - 5, -52), (u * 12, -64), (u * 11 + 5, -52)), QL[1:], base=.5) for u in (-1, 1, 0)]; c.tex = 'scale'; c.poly(P((-15, -22), (-17, 4), (-13, 28), (0, 40), (13, 28), (17, 4), (15, -22), (0, -30)), WD, curve=True, base=.56); c.tex = None
+    for r_ in range(5): [c.tube(P((x - 3, -14 + r_ * 9), (x, -10 + r_ * 9), (x + 3, -14 + r_ * 9)), [.5, .9, .5], QL[:2]) for x in ((-8, 0, 8) if r_ % 2 else (-4, 4))]
+    c.tex = 'feather'; c.poly(P((-13, 30), (-12, 44), (-6, 54), (6, 54), (12, 44), (13, 30), (0, 22)), QL[1:], curve=True, base=.6); c.tex = None; c.poly(P((-7, 50), (7, 50), (3.4, 62), (0, 76), (-3.4, 62)), GD, base=.6); c.tube(P((0, 52), (0, 70)), [.9, .4], GD[2:]); [c.poly(P((s * 4, 46), (s * 11, 40), (s * 9, 47)), ramp('#fff0c0', '#ffffff'), True) for s in (-1, 1)]; [c.tube(P((s * 7, 10), (s * 9, 24), (s * 6, 36)), [2.6, 2, .5], GD) for s in (-1, 1)]
+
 if __name__ == '__main__':
-    A = Image.new('RGBA', (W * 6, H * 4))
-    for j, fn in enumerate((sphere, lambda c, i: sphere(c, i, True), leviathan, hand)):
+    A = Image.new('RGBA', (W * 6, H * 6))
+    for j, fn in enumerate((sphere, lambda c, i: sphere(c, i, True), leviathan, hand, twister, falcon)):
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * W, j * H))
     A.save(f'{OUT}/greats.png', optimize=True); print(A.size, os.path.getsize(f'{OUT}/greats.png') // 1024, 'KB')

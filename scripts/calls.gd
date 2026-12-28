@@ -5,9 +5,9 @@ extends Node2D
 ## jaw and fist strike once and sink back. The serpent goes through everything ahead of it. The
 ## bird, the manta and the sapling stay a while and fight beside you.
 
-const ROWS := ["jaw", "fist", "bird", "blue", "manta", "sapling", "serpent", "blow", "lion", "wyrm", "shark", "tentacle", "breaker", "hedge"]
+const ROWS := ["jaw", "fist", "bird", "blue", "manta", "sapling", "serpent", "blow", "lion", "wyrm", "shark", "tentacle", "breaker", "hedge", "falcon"]
 const W := 132; const H := 92
-const LIFE := {"jaw": 0.72, "fist": 0.62, "bird": 11.0, "blue": 11.0, "manta": 13.0, "sapling": 15.0, "serpent": 0.95, "lion": 0.55, "wyrm": 1.05, "shark": 0.72, "tentacle": 0.72, "breaker": 1.35, "hedge": 8.0, "storm": 2.8, "embers": 10.0, "bubble": 9.0}
+const LIFE := {"jaw": 0.72, "fist": 0.62, "bird": 11.0, "blue": 11.0, "falcon": 12.0, "manta": 13.0, "sapling": 15.0, "serpent": 0.95, "lion": 0.55, "wyrm": 1.05, "shark": 0.72, "tentacle": 0.72, "breaker": 1.35, "hedge": 8.0, "storm": 2.8, "embers": 10.0, "bubble": 9.0}
 var game: Game
 var kind := ""
 var elem := ""
@@ -27,17 +27,17 @@ var size := 1.0
 const FOOT := ["jaw", "fist", "sapling", "shark", "tentacle", "breaker", "hedge"]  ## these stand on the ground
 
 ## Whether it keeps someone company, rather than striking once.
-func stays() -> bool: return kind in ["bird", "blue", "manta", "sapling", "embers", "bubble", "hedge"]
+func stays() -> bool: return kind in ["bird", "blue", "falcon", "manta", "sapling", "embers", "bubble", "hedge"]
 func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	game = g; kind = k; position = p; from = p; face = f; dmg = d; elem = e; row = ROWS.find(k); z_index = 3 if stays() else 1 # what strikes comes up behind them, so that you can see who is being struck
 	var bare := row < 0; var hot := e == "azure" and k in ["lion", "wyrm"]
 	for n in ["calls_blue", "calls_blue_glow"] if hot else ["calls", "calls_glow"]:
 		var s := Sprite2D.new(); s.texture = load("res://assets/sprites/%s.png" % n); s.region_enabled = true; s.centered = false; s.offset = Vector2(-W / 2.0, -88 if k in FOOT else -46); s.visible = not bare; add_child(s); parts.append(s)
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; parts[1].material = m
-	if e in ["azure", "abyss", "elder"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0)}[e]
+	if e in ["azure", "abyss", "elder", "gale"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0), "gale": Color(0.86, 0.74, 1.25)}[e]
 	else: parts[0].self_modulate = Color(0.98, 0.98, 1.0)
 	if bare: material = m
-	if k in ["bird", "blue"]: size = 0.72
+	if k in ["bird", "blue", "falcon"]: size = 0.72
 	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76)
 	_show(0); g.stage.add_child(self); g.calls.append(self); return self
 
@@ -83,7 +83,7 @@ func tick(dt: float) -> void:
 				if beat <= 0: game.hurt(f, dmg, elem, 60, false, position.x - face * 10)
 			if beat <= 0: beat = 0.45
 		"storm": # a whirl of blades that walks
-			position.x += face * 96 * dt; position.y = lerpf(position.y, float(game.world.ground(position.x)), 1 - exp(-12 * dt)); game.sfx.rush("grass") if t < life - 0.2 else game.sfx.rush("")
+			position.x += face * 96 * dt; position.y = lerpf(position.y, float(game.world.ground(position.x)), 1 - exp(-12 * dt)); game.sfx.rush(Elements.FAMILY[elem]) if t < life - 0.2 else game.sfx.rush("")
 			for f in game.foes: if not f.nap and f.state not in ["dead", "in"] and not f.cfg.has("boss") and absf(f.position.x - position.x) < 78 and f.position.y > position.y - 130: f.position.x = move_toward(f.position.x, position.x, dt * (70 if f.cfg.has("heavy") else 150))
 			if beat <= 0: beat = 0.2; game.strike(Rect2(position.x - 40, position.y - 112, 80, 116), dmg, elem, 0, false, position.x); game.launch(90)
 		"embers":
@@ -106,7 +106,7 @@ func tick(dt: float) -> void:
 			for i in 2: game.glow.jet(position + Vector2(-face * randf_range(0, 60), randf_range(0, 16)), Vector2(-face * 0.5, -0.6), elem, 1, 160, 0.6, 420)
 			for f in game.foes.duplicate(): if f not in hits and not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - position.x - face * 30) < 34 and absf(f.mid.y - position.y) < 62: hits.append(f); game.strike(Rect2(f.position.x - 4, f.position.y - 20, 8, 20), dmg, elem, 300, true, position.x); if game.struck.size(): game.impact(f.mid, elem)
 			modulate.a = minf(1, (life - t) * 5)
-		"bird", "blue":
+		"bird", "blue", "falcon":
 			_show(int(t * 11) % 6); var h := game.hero
 			if dive <= 0:
 				var home := h.position + Vector2(cos(t * 2.1) * 54, -112 + sin(t * 4.2) * 9); var was := position; position = position.lerp(home, 1 - exp(-5 * dt)); if absf(position.x - was.x) > 0.3: face = 1 if position.x > was.x else -1
@@ -114,7 +114,7 @@ func tick(dt: float) -> void:
 			else:
 				dive -= dt; if not is_instance_valid(target) or target.state == "dead": dive = 0; beat = 0.3; return
 				var u := 1 - dive / 0.42; var to: Vector2 = target.mid; face = 1 if to.x > from.x else -1; position = from.lerp(to, minf(1, u * u * 1.5)); rotation = (to - from).angle() if face > 0 else (from - to).angle()
-				if not bit and u > 0.74: bit = true; game.strike(Rect2(to - Vector2(16, 16), Vector2(32, 32)), dmg, elem, 60, false, from.x); game.glow.ring(to, 30, elem, 0.3); game.sfx.hit("fire", -7, 1.3)
+				if not bit and u > 0.74: bit = true; game.strike(Rect2(to - Vector2(16, 16), Vector2(32, 32)), dmg, elem, 60, false, from.x); game.glow.ring(to, 30, elem, 0.3); game.sfx.hit("fire" if kind != "falcon" else "gust", -7, 1.3)
 				if dive <= 0: beat = 0.75
 			if randf() < dt * 40: game.glow.burst(position - Vector2(face * 24, 0), elem, 1, 30, -10, 3, 0.5, 40)
 		"manta":
@@ -156,5 +156,5 @@ func _leave() -> void:
 	if kind == "storm": game.sfx.rush("")
 	if kind == "bubble": # it was holding a great deal
 		game.glow.ring(position, 90, elem, 0.5); game.glow.burst(position, elem, 50, 300, 40, 5, 0.7); game.sfx.hit("splash", 3); game.lens.wave(position, 150, 6, 0.5); game.shake(7); game.strike(Rect2(position.x - 86, position.y - 70, 172, 120), dmg, elem, 240, true, position.x); game.hero.shield = 0; return
-	if kind in ["bird", "blue", "manta"]: game.glow.burst(position, elem, 30, 150, 20, 4, 0.7)
+	if kind in ["bird", "blue", "falcon", "manta"]: game.glow.burst(position, elem, 30, 150, 20, 4, 0.7)
 	elif kind not in ["serpent", "wyrm", "lion", "breaker", "embers", "storm"]: game.lit.burst(position, Color("6b6a5e"), 8, 60, 30, 3, 0.4)

@@ -59,6 +59,7 @@ def leaf(c, p, ang, l, r, ram=LEAF): g = math.radians(ang); d = np.array([math.s
 def bloom(c, p, r, ram): p = np.array(p, float); [c.ball(p + np.array([math.cos(a), math.sin(a)]) * r * .8, r * .62, r * .62, ram, base=.66) for a in np.arange(5) * 1.2566 + .3]; c.ball(p, r * .5, r * .5, HOT, base=.7)
 
 
+WIND = ramp('#5c5074', '#9488a4', '#d0c0c0', '#fbeed2', '#ffffff')
 def draw(c, ch, x, y, h, way, th=None, ph=0., seed=0):
     """One letter, `h` high, its left top at (x, y). Returns how wide it came out."""
     if ch == ' ': return h * .36
@@ -90,6 +91,10 @@ def draw(c, ch, x, y, h, way, th=None, ph=0., seed=0):
             n = len(s); c.tube(s, [th * (.72 if big else 1.05)] * n, LEAF[:4] if big else LEAF[1:], base=.5 if big else .62); c.tube([p + (-.2 * th, -.2 * th) for p in s], [max(.3, th * .2)] * n, LEAF[2:], base=.7)
             for i in range(0, n, 2 if big else 5): q = -1 if i % (4 if big else 10) else 1; d = s[min(n - 1, i + 1)] - s[max(0, i - 1)]; a = math.degrees(math.atan2(d[0], -d[1])); leaf(c, s[i], a + q * 52 + math.sin(ph + i) * 9, th * ((2.1 if big else 1.5) + .4 * math.sin(i)), th * .62)
         for i in range(2 if big else 1): s = S[i % len(S)]; bloom(c, s[int(r.integers(1, len(s) - 1))] + (0, -.3 * th), th * (1.05 if big else .9), ramp('#c86a88', '#f0a8bc', '#ffe0e4') if (ord(ch) + i) % 2 else ramp('#d8c8a0', '#fff6dc'))
+    elif way == 'wind': # one stroke of a brush, and the air it moved
+        for k, s in enumerate(S):
+            n = len(s); c.tube(s, [th * (1.0 + .3 * math.sin(math.pi * i / (n - 1))) for i in range(n)], WIND, base=.6); c.tube([p + np.array([-.25, -.3]) * th for p in s[1:-1]], [max(.3, th * .24)] * (n - 2), WIND[3:], base=.8)
+            for i in ((1, n // 2) if k == 0 else (n - 2,)): e = s[i]; l = th * (3.4 + .8 * math.sin(i + ph)); c.tube(bend([e, e + np.array([-l * .5, -th * .5]), e + np.array([-l, th * (.2 + .3 * math.sin(ph + i))])], 4), np.linspace(th * .5, .25, 9), WIND[2:], base=.66)
     else: # cut stone, inlaid
         for s in S:
             s = [s[0], *s[4:-1:4], s[-1]] if len(s) > 12 else [s[0], s[-1]]
@@ -116,11 +121,12 @@ def powered(way): # the same letters in the colours of what an element becomes
     global RED, GOLD, HOT, SEA, FOAM, LEAF
     if way == 'azure': RED, GOLD, HOT = ramp('#1a1c78', '#2c3cc8', '#3f6cff', '#7cb0ff'), ramp('#5c94ff', '#7cb0ff', '#a4d0ff'), ramp('#c0e0ff', '#f0f8ff', '#ffffff'); return 'fire'
     if way == 'abyss': SEA, FOAM = ramp('#06142c', '#0c3450', '#157088', '#2fb0b8', '#8cf0ec'), ramp('#a4f8f4', '#e8ffff', '#ffffff'); return 'water'
+    if way == 'gale': WIND[:] = ramp('#2c1c50', '#5c3c98', '#9070cc', '#c8b0f0', '#f4ecff'); return 'wind'
     if way == 'elder': LEAF = ramp('#6a3048', '#a85070', '#dc88a4', '#f8c0cc', '#fff0f0'); return 'grass'
     return way
 def runes():
     info = {'high': 18, 'cell': [36, 44], 'at': [8, 16], 'order': ''.join(ABC), 'wide': {k: round(v[0] * 18, 1) for k, v in ABC.items()}}
-    for way in ('root', 'fire', 'water', 'grass', 'stone', 'azure', 'abyss', 'elder'):
+    for way in ('root', 'fire', 'water', 'grass', 'stone', 'azure', 'abyss', 'elder', 'wind', 'gale'):
         kind = powered(way)
         A = Image.new('RGBA', (36 * 12, 44 * 4))
         for i, ch in enumerate(ABC): c = Canvas(36, 44); draw(c, ch, 8, 16, 18, kind, 1.7); A.paste(edge(flat(c)), (i % 12 * 36, i // 12 * 44))
@@ -128,7 +134,7 @@ def runes():
     json.dump(info, open(f'{OUT}/runes.json', 'w'))
 def title():
     A = Image.new('RGBA', (400, 116 * 4)); 
-    for f in range(4): c = Canvas(400, 116); word(c, 'WIELDERS', 18, 36, 54, ('root', 'fire', 'water', 'grass'), 9, th=4.6, ph=f * math.pi / 2); A.paste(edge(flat(c), n=2), (0, f * 116))
+    for f in range(4): c = Canvas(400, 116); word(c, 'WIELDERS', 18, 36, 54, ('root', 'fire', 'water', 'grass', 'wind', 'fire', 'water', 'grass'), 9, th=4.6, ph=f * math.pi / 2); A.paste(edge(flat(c), n=2), (0, f * 116))
     A.save(f'{OUT}/title.png', optimize=True)
 
 
@@ -180,11 +186,10 @@ ICON = dict(root='..XX.XX..|.XXXXXXX.|.XXXXXXX.|.XXXXXXX.|..XXXXX..|...XXX...|..
 CELL = 46
 def nodes():
     """Rows: fire, water, grass, then their greater forms. Columns: not yet, within reach, yours; small and large. Then the pictures, one a column."""
-    A = Image.new('RGBA', (CELL * 6, CELL * 6))
-    for j, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder')):
+    A = Image.new('RGBA', (CELL * 6, CELL * 8))
+    for j, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder', 'wind', 'gale')):
         for i in range(6):
             st, z = i % 3, 1.0 if i < 3 else 1.32; c = Canvas(CELL, CELL); X, Y = CELL / 2, CELL / 2 + 1; P = lambda *q: [(X + a * z, Y + b * z) for a, b in q]
-            R = {'fire': (RED, GOLD), 'water': (SEA[:4], SEA[2:]), 'grass': (LEAF[:4], LEAF[2:]), 'azure': (ramp('#1a1c78', '#2c3cc8', '#4c7cf4', '#8cc0ff'), ramp('#5c94ff', '#a4d0ff', '#f0f8ff')), 'abyss': (ramp('#0a1c3a', '#0f3a5c', '#1f7a98', '#54c8d0'), ramp('#38b0c0', '#7cecec', '#e8ffff')), 'elder': (ramp('#6a3048', '#a85070', '#e090a8', '#f8c8d0'), ramp('#e8a0b4', '#ffd8dc', '#fff6f0'))}[e]; body, inner = R
             from crests import crest
             c = Fine(CELL, CELL); crest(c, e, X, Y, 15 * z * (.82 if e == 'elder' else 1)); c.finish(.2, .2, .5); im = c.image(); im.alpha_composite(c.glow_image()); q = np.asarray(im).astype(float).copy(); l = q[..., :3].mean(-1, keepdims=True); q[..., :3] = q[..., :3] if st == 2 else q[..., :3] * .52 + l * .06 + 8 if st == 1 else q[..., :3] * .2 + l * .16 + np.array([20, 17, 28]); A.paste(edge(Image.fromarray(q.clip(0, 255).astype('u1'))), (i * CELL, j * CELL)); continue
             A.paste(edge(flat(c)), (i * CELL, j * CELL))

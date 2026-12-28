@@ -95,10 +95,43 @@ def linden(c, mv, t, ph): # the oldest tree there is, and it has got up
     c.tex = 'bark'; c.poly(P(hq(-11, -8), hq(-12, 8), hq(-3, 16), hq(8, 13), hq(16, 4), hq(15, -4), hq(6, -13), hq(-5, -13)), BK[1:], base=.54, round_=5); c.poly(P(hq(0, 8), hq(17, 5), hq(18, 1), hq(3, 1)), BK[2:], base=.62); c.tex = None; c.tube(P(hq(5, 0), hq(14, -.6)), [1.7, 1.2], ramp('#c8dc70', '#f8ffd0'), True); c.tex = 'moss'; [c.tube(bend(P(hq(a, -8), hq(a + 3 + 2 * sin(ph + a), -20), hq(a - 2 + 3 * sin(ph + a), -31 + abs(a - 6))), 5), np.linspace(3, .6, 11), GREEN[1 + k % 2:], base=.56) for k, a in enumerate((-4, 0, 4, 8, 12))]
     arm(r['fs'], r['fe'], r['fh'], False); c.tex = None; [c.ball((X + 90 * sin(z * 2.4 + t), Y - 30 - (z * 31 + t * 40) % 150), 1.6, 1.1, PK[2:]) for z in range(8 if o > .4 else 4)]
 
-ALL = dict(ashka=ashka, maren=maren, linden=linden)
+GQ = more(ramp('#241640', '#4c3480', '#8464b8', '#bca4e4', '#ecdcff', '#ffffff')); VI = more(ramp('#120a24', '#241640', '#3c2868', '#5c4494', '#8c78c0')); GS = more(ramp('#c8b0f4', '#f0e4ff', '#ffffff'))
+def kestrel(c, mv, t, ph): # what the sky would be, if it wore armour: four wings, a beaked helm, and a blade the length of each arm
+    r = rig(mv, t, ph); q = r['q']; hx, hy = r['hip']; o = r['open']; fl = sin(ph * (1 if mv in ('idle', 'run') else 2))
+    def wing(root, n, l0, a0, spread, dim, R0): # feathers in three rows, the longest at the tip
+        c.dim = dim; root = np.array(root, float)
+        for lay, (m, l, w, ram, bs) in enumerate(((n, l0, 6.4, R0[:4], .46), (n - 2, l0 * .68, 5.4, R0[1:5], .54), (n - 4, l0 * .4, 4.6, R0[2:], .62))):
+            for z in range(m):
+                u = z / (m - 1); a = a0 + spread * u + .04 * sin(ph + z * .7); d = np.array([cos(a), sin(a)]); nn = np.array([-d[1], d[0]]); p = root + np.array([-26 * (1 - u) * (.5 + o * .5), 16 * (1 - u) * (.4 + o)]) * (1 if lay < 2 else .7); L = l * (.72 + .28 * sin(pi * (.25 + .6 * (1 - u)))); c.tex = 'feather'; c.poly(P(p - nn * w * .5, p + d * L * .45 - nn * w, p + d * L * .86 - nn * w * .8, p + d * L, p + d * L * .82 + nn * w * .7, p + d * L * .4 + nn * w, p + nn * w * .5), ram, base=bs, axis=(P(p)[0], P(p + d * L)[0]))
+        c.dim = 1
+    def arm(s, e, h, back):
+        c.dim = .66 if back else 1; s, e, h = map(np.array, (s, e, h)); d = h - e; d = d / (np.hypot(*d) or 1); n = np.array([-d[1], d[0]]); n = n if n[1] > 0 else -n; c.tex = 'iron'; c.tube(P(s, e), [7, 5.6], VI); c.tube(P(e, h), [6.4, 5.4], VI[1:], base=.56)
+        for k in range(6): p = mixp(e, h, .08 + k * .17); a_ = 13 + 11 * (k / 5); c.tex = 'feather'; c.poly(P(p + n * 3 - d * 3, p + n * a_ * .7 - d * 11, p + n * a_ - d * 20, p + n * a_ * .55 - d * 6, p + n * 3 + d * 5), GQ[(k % 2) + 1:], base=.56) # quills along the arm
+        c.tex = None; [c.tube(P(mixp(e, h, k) + n * 6, mixp(e, h, k) - n * 6), [1.5, 1.5], GOLDEN) for k in (.06, .94)]
+        d = np.array([.94, .34]) if h[1] < 34 and mv == 'slam' else d
+        for k in range(-3, 4): a = math.atan2(d[1], d[0]) + k * .2 * (.7 + o * .5); v = np.array([cos(a), sin(a)]); m = np.array([-v[1], v[0]]); L = 44 - 3.4 * abs(k); b_ = h + d * 3; c.tex = 'feather'; c.poly(P(b_ + v * 4 - m * 1.6, b_ + v * L * .62 - m * 4.6, b_ + v * L, b_ + v * L * .62 + m * 4.6, b_ + v * 4 + m * 1.6), GQ[1 + k % 2:], base=.6) # a fan of blades
+        c.tex = None; c.tube(P(*[h + d * 3 + np.array([cos(math.atan2(d[1], d[0]) + k * .1 * (.7 + o * .5)), sin(math.atan2(d[1], d[0]) + k * .1 * (.7 + o * .5))]) * 21 for k in range(-6, 7)]), [1.5] * 13, GOLDEN); c.tex = 'iron'; c.ball(P(h)[0], 6.6, 6.2, VI[1:], base=.6)
+        c.tex = 'iron'; c.poly(P(s + (-14, -3), s + (-15, 8), s + (-4, 15), s + (9, 12), s + (14, 1), s + (4, -6)), GQ[:4], base=.54, round_=5); c.tex = None; c.tube(P(s + (-14, -2), s + (0, -7), s + (13, 0)), [1.4, 1.7, 1.4], GOLDEN); c.tex = 'feather'; [c.poly(P(s + (-9 + k * 6, 9), s + (-17 + k * 6, 25 - k * 2), s + (-3 + k * 6, 11)), GQ[2:], base=.6) for k in range(3)]; c.dim = 1
+    def leg(k, f, back):
+        c.dim = .66 if back else 1; h = (hx - 7, hy) if back else (hx + 7, hy); f = np.array(f, float); c.tex = 'iron'; c.tube(P(h, k), [9, 6.6], VI); c.tube(P(k, f + (0, 7)), [6.4, 4.4], VI[1:], base=.54); c.tex = 'feather'; [c.poly(P(mixp(h, k, u) + (-6, 2), mixp(h, k, u) + (-15, -9), mixp(h, k, u) + (2, -7)), GQ[1:], base=.56) for u in (.2, .5, .8)]; c.tex = 'iron'; c.poly(P(k + (-6, 5), k + (2, 13), k + (8, 4), f + (5, 12), f + (-5, 11)), GQ[:4], base=.52); c.tex = None; [c.tube(bend(P(f + (0, 7), f + (a * .5, 6), f + (a, 0)), 4), np.linspace(3.4, .7, 9), GOLDEN, base=.56) for a in (-13, 9, 16, 22)]; c.dim = 1
+    wing(q(-8, 48), 11, 104, pi * (.98 - .1 * o) + .1 * fl, -(1.0 + .5 * o), .66, GQ); wing(q(-8, 34), 8, 74, pi * 1.2 - .1 * fl, -(.5 + .2 * o), .56, GQ)
+    arm(r['bs'], r['be'], r['bh'], True); leg(r['bk'], r['bf'], True)
+    c.tex = 'feather'; [c.poly(P(q(-9 + k * 2, 0), (hx - 20 - k * 7 - r['lean'], hy - 26 + 4 * sin(ph + k)), (hx - 30 - k * 8 - r['lean'], hy - 40 + k * 7 + 4 * sin(ph + k)), (hx - 12 - k * 4, hy - 10)), GQ[(k % 2):], base=.5) for k in range(4)] # a tail
+    wing(q(-4, 50), 11, 98, pi * (.86 - .12 * o) + .12 * fl, -(.95 + .55 * o), 1, GQ)
+    c.tex = 'iron'; c.tube(P(q(0, -2), q(1, 14), q(3, 32)), [11, 10, 16], VI, base=.54); c.poly(P(q(-14, 30), q(-13, 47), q(0, 54), q(13, 50), q(20, 37), q(13, 22), q(2, 12), q(-9, 20)), GQ[:4], base=.5, round_=6); c.tex = 'feather'
+    for row in range(4): [c.poly(P(q(-10 + row * 2 + k * 6.4, 46 - row * 8), q(-7 + row * 2 + k * 6.4, 35 - row * 8), q(-4 + row * 2 + k * 6.4, 46 - row * 8)), GQ[1 + (row + k) % 2:], base=.58) for k in range(5 - row)]
+    c.tex = None; c.tube([(P(q(4, 38))[0][0] + (9 - z * .5) * cos(z * .62 + ph), P(q(4, 38))[0][1] + (9 - z * .5) * sin(z * .62 + ph)) for z in range(17)], np.linspace(2, .5, 17), GS, True); c.ball(P(q(4, 38))[0], 3.4, 3.4, GS, True); c.tube(P(q(-13, 3), q(1, 1), q(14, 3)), [2, 2.4, 2], GOLDEN)
+    c.tex = 'cloth'; [c.poly(P(q(a - 4, 2), q(a + 4, 2), (hx + a + 6 - r['lean'] * .7 + 3 * sin(ph + a), hy - 30), (hx + a - r['lean'] * .8 + 3 * sin(ph + a), hy - 40), (hx + a - 6 - r['lean'] * .7 + 3 * sin(ph + a), hy - 30)), more(ramp('#1c1038', '#3c2470', '#6444a4', '#9c80d0')), base=.52) for a in (-9, 0, 9)]
+    leg(r['fk'], r['ff'], False); hd = r['head']; hq = lambda a, b: hd + (a, b)
+    c.tex = 'iron'; c.tube(P(r['neck'], hd), [6.4, 6.4], VI); c.tex = 'feather'; [c.poly(P(hq(-5 - k * 1.4, 9 - k * 2), hq(-22 - k * 3, 23 - k * 7 + 3 * sin(ph + k)), hq(-40 + k * 2, 27 - k * 10 + 4 * sin(ph + k)), hq(-10 - k, 4 - k * 2.4)), GQ[1 + k % 2:], base=.58) for k in range(5)]
+    c.tex = 'iron'; c.poly(P(hq(-11, -6), hq(-11, 8), hq(-3, 15), hq(8, 13), hq(15, 5), hq(12, -8), hq(0, -12)), GQ[:4], base=.54, round_=5); c.tex = None; c.poly(P(hq(7, 9), hq(20, 6), hq(32, -5), hq(33, -12), hq(24, -7), hq(12, -6)), GOLDEN, base=.6, curve=True); c.tube(P(hq(12, -1), hq(24, -4), hq(31, -9)), [.7, .7, .4], GOLDEN[:2]); c.tube(P(hq(3, 3), hq(13, 1)), [1.7, 1.1], GS, True)
+    arm(r['fs'], r['fe'], r['fh'], False); c.tex = 'feather'; [c.poly([(X + 100 * sin(z * 2.4 + t), Y - 24 - (z * 37 + t * 60) % 170), (X + 100 * sin(z * 2.4 + t) + 6, Y - 27 - (z * 37 + t * 60) % 170), (X + 100 * sin(z * 2.4 + t) + 11, Y - 23 - (z * 37 + t * 60) % 170)], GQ[2:], base=.6) for z in range(9 if o > .4 else 4)]
+
+ALL = dict(ashka=ashka, maren=maren, linden=linden, kestrel=kestrel)
 ALIAS = {'ashka': dict(hit1='punch1 flurry blast comet air1 kick', hit2='wheel punch2 backfist knee air2 air3 turn roll', slam='meteor axe dive air4', roar='burst upper transform victory', run='sprint dash skid fly', air='hover hurt fall', idle='land'),
          'maren': dict(hit1='whip1 lance serpent air1', hit2='ribbon whip2 twirl spin air2 air3 turn roll', slam='crash dive air4 rain', roar='raise undertow transform victory', run='sprint dash skid carve', air='hurt fall', idle='land'),
-         'linden': dict(hit1='lash cast1 air1 thorns', hit2='sweep whirl waltz air2 air3 turn roll', slam='slam_ dive air4 plant', roar='oak transform victory', run='sprint dash skid', air='perch glide hurt fall', idle='land')}
+         'linden': dict(hit1='lash cast1 air1 thorns', hit2='sweep whirl waltz air2 air3 turn roll', slam='slam_ dive air4 plant', roar='oak transform victory', run='sprint dash skid', air='perch glide hurt fall', idle='land'),
+         'kestrel': dict(hit1='fan1 dash_ air1 lance', hit2='fan2 gyre air2 air3 turn roll', slam='gale dive air4', roar='raise loft transform victory cyclone', run='sprint dash skid soar', air='hurt fall', idle='land')}
 def film(n):
     A, B, info = [], [], {}
     for mv, k in MOVES.items():
@@ -110,5 +143,5 @@ def film(n):
     for q, mv in al.items(): info.setdefault(q, info[mv])
     return n + '_t', dict(moves=info, art=1, lit=fa, shine=fb)
 if __name__ == '__main__':
-    with Pool(3) as p: R = p.map(film, ALL)
+    with Pool(3) as p: R = p.map(film, sys.argv[1:] or list(ALL))
     J = json.load(open(f'{OUT}/sprites.json')); J.update(dict(R)); json.dump(J, open(f'{OUT}/sprites.json', 'w'), separators=(',', ':')); print([k for k, _ in R])

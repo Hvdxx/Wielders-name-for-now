@@ -33,6 +33,8 @@ var burn_t := 0.0
 var ev := []             ## what is still to come of a scripted attack: [how far through, what happens]
 var poise := 0.0         ## a great one's balance: hit it enough and it breaks
 var broken := false
+var tell := {}           ## what it is about to do, while it is about to do it
+var told := 0.0          ## how long since it said so
 var born := 0.0          ## when it first stood here
 const HOLD := 3.0        ## how long it stays open then
 var mid: Vector2: get = _mid
@@ -55,8 +57,12 @@ func tick(dt: float) -> void:
 			if randf() < dt * 22: game.glow.jet(mid + Vector2(randf_range(-9, 9), randf_range(-8, 12)), Vector2(0, -1), "fire", 1, 60, 0.4, -60)
 		elif mark == "wet" and randf() < dt * 12: game.glow.jet(mid + Vector2(randf_range(-10, 10), -4), Vector2(0, 1), "water", 1, 20, 0.2, 260)
 		elif mark == "rooted" and randf() < dt * 9: game.glow.burst(mid + Vector2(randf_range(-10, 10), 8), "grass", 1, 22, 10, 2, 0.5, 20)
+		elif mark == "swept" and randf() < dt * 14: var sa := t * 9; game.glow.bits.append([mid.x + cos(sa) * 16, mid.y + sin(sa) * 8, -sin(sa) * 130, cos(sa) * 40, 0.3, 0.3, 3.0, "wind", 0.0, 0.0])
 		if mark_t <= 0: mark = ""
-	spr.rim(Color(1, 0.96, 0.86, clampf(bar * 1.5, 0, 0.9)) if state != "dead" else Color(0, 0, 0, 0))
+	told += dt; var due := coming()
+	if state == "dead": spr.rim(Color(0, 0, 0, 0))
+	elif due >= 0: spr.rim(Tells.RED.lerp(Color("ffd0a0"), 0.5 + 0.5 * sin(game.clock * 26))) # it has made up its mind
+	else: spr.rim(Color(1, 0.96, 0.86, clampf(bar * 1.5, 0, 0.9)))
 	if state == "dead":
 		dead_t += dt; spr.modulate.a = clampf(1.6 - dead_t * 1.6, 0, 1); _fall(dt); spr.tick(dt); return
 	poise = maxf(0, poise - dt * 2.2)
@@ -79,7 +85,12 @@ func perform(move: String, secs: float, events: Array) -> void: act = "script"; 
 func _perform() -> void:
 	while ev.size() and (spr.t >= ev[0][0] or spr.done): var q: Array = ev.pop_front(); q[1].call(); if state != "strike": return
 	if spr.done and ev.is_empty(): rest = randf_range(cfg.rest[0], cfg.rest[1]) * (0.7 if phase > 0 else 1.0); _go("move")
-func warn_() -> void: game.sfx.hit("warn", -4); game.glow.number(position + Vector2(0, -cfg.h - 26), "!", Elements.color(elem, 2), 24)
+func warn_(key := "") -> void: game.sfx.hit("warn", -4); tell = Tells.of(key); told = 0.0
+## 0..1: how close what it is winding up to is to landing. Below 0: nothing is coming.
+func coming() -> float:
+	if tell.is_empty() or held > 0 or state == "dead": return -1.0
+	if state != "strike": return -1.0
+	var k := spr.t; return clampf(k / tell.at, 0, 1) if k < tell.at else 1.0 if tell.has("till") and k < tell.till else -1.0
 
 # ---- shapes on the floor, for anyone who can call them up. There is always somewhere to stand.
 ## Every other stretch of ground, then the ones between, then the first again.
@@ -159,7 +170,7 @@ func _move(dt: float, d: float) -> void:
 	spr.play("run", 0.6 * cfg.speed / maxf(24, absf(vel.x)) if absf(vel.x) > 8 else 0.9, true, false) if absf(vel.x) > 8 else spr.play("idle", 0.9, true, false)
 
 func _attack(a: float) -> void:
-	hit = false; game.sfx.hit("warn", -6); game.glow.number(position + Vector2(0, -cfg.h - 8), "!", Elements.color(elem, 2), 16)
+	hit = false; if not cfg.has("boss"): game.sfx.hit("warn", -6); game.glow.number(position + Vector2(0, -cfg.h - 8), "!", Elements.color(elem, 2), 16)
 	match kind:
 		"imp": _go("wind"); spr.play("windup", cfg.wind)
 		"spitter": act = "spit"; _go("strike"); spr.play("spit", 0.95)
@@ -172,7 +183,7 @@ func _attack(a: float) -> void:
 			var opts := ["swipeR", "smash", "orbs"] if a < 96 else ["orbs", "leap", "smash"]
 			if phase > 0: opts.append_array(["rain", "vents", "closing"])
 			if phase > 1: opts.append("gap")
-			opts.erase(act); act = opts[randi() % opts.size()]
+			opts.erase(act); act = opts[randi() % opts.size()]; warn_(act)
 			if act in ["vents", "closing", "gap"]: var dd: float = cfg.dmg * (1 + (level - 1) * 0.085) * 0.8; call("pat_" + act, dd, "roar"); return
 			_go("strike"); var q: float = 1.0 - phase * 0.1; spr.play({"orbs": "roar", "leap": "smash", "rain": "roar"}.get(act, act), {"swipeR": 0.85, "smash": 1.15, "orbs": 1.1, "leap": 1.2, "rain": 1.2}[act] * q)
 			if act == "leap": vel = Vector2(clampf((game.hero.position.x - position.x) * 1.15, -300, 300), -430)
@@ -189,7 +200,7 @@ func _strike(_dt: float) -> void:
 		hit = true
 		match act if kind != "imp" else "claw":
 			"claw": g.slash(position + Vector2(f * 8, -18), 24, -1.4 if f > 0 else PI + 1.4, 0.8 if f > 0 else PI - 0.8, elem, 10, 0.2); game.sfx.hit("whoosh", -8, 1.4); _bite(Rect2(position.x + (0 if f > 0 else -40), position.y - 40, 40, 44), dmg)
-			"spit": game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "fire", -8); var to := (h.mid - mid); var T := clampf(absf(to.x) / 190, 0.4, 1.3); game.shoot({"p": mid + Vector2(f * 12, 0), "v": Vector2(to.x / T, to.y / T - 170 * T), "g": 340.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0}); g.jet(mid + Vector2(f * 12, 0), Vector2(f, -0.4), elem, 8, 110)
+			"spit": game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "gust" if elem == "wind" else "fire", -8); var to := (h.mid - mid); var T := clampf(absf(to.x) / 190, 0.4, 1.3); game.shoot({"p": mid + Vector2(f * 12, 0), "v": Vector2(to.x / T, to.y / T - 170 * T), "g": 340.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0}); g.jet(mid + Vector2(f * 12, 0), Vector2(f, -0.4), elem, 8, 110)
 			"smash": game.shake(8 if kind == "warden" else 5); game.sfx.hit("slam", -3); var R := 104 if kind == "warden" else 62; var x := position.x + f * R * 0.45; g.ring(Vector2(x, position.y), R * 0.7, elem, 0.4, 0.25); for i in range(-2, 3): g.spikes(Vector2(x + i * R * 0.24, position.y), elem, (40 if kind == "warden" else 24) - absi(i) * 6, 0.6)
 			"swipeR": g.sweep({"fire": "claws", "water": "koi", "grass": "frond"}[elem], position + Vector2(f * 30, -50), f, elem, 1.25, 0.36); game.sfx.hit("whoosh", 0, 0.6); _bite(Rect2(position.x + (0 if f > 0 else -112), position.y - 112, 112, 116), dmg)
 			"orbs":
@@ -216,7 +227,7 @@ func _strike_new(k: float, dmg: float) -> void:
 		"drop":
 			vel.x = move_toward(vel.x, 0, 4)
 			if not hit and k > 0.66:
-				hit = true; game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "fire", -7)
+				hit = true; game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "gust" if elem == "wind" else "fire", -7)
 				for i in 3: game.shoot({"p": mid + Vector2((i - 1) * 8, 12), "v": Vector2((i - 1) * 46 + clampf(h.position.x - position.x, -40, 40), 40), "g": 330.0 if elem != "grass" else 120.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0})
 		"hop":
 			if k < 0.3: vel.x = move_toward(vel.x, 0, 20)
@@ -251,7 +262,7 @@ func take(dmg: float, push: float, heavy: bool, from_x: float) -> void:
 	vel.x = dir * push * (0.4 if cfg.has("heavy") else 1.0); if heavy and not cfg.has("heavy"): vel.y = -110
 
 ## Off its balance: it cannot act, and everything lands half as hard again.
-func _break() -> void: poise = 0; broken = true; ev = []; act = ""; _go("move"); held = HOLD; reel(); vel = Vector2.ZERO; game.stop(0.16); game.shake(14); game.lens.shock(3); game.sfx.hit("slam", 2); game.sfx.hit("gate", 2, 1.4); game.glow.burst(mid, Color("ffe9a8"), 46, 280, 50, 5, 0.8); game.tally.say(mid + Vector2(0, -cfg.h * 0.6), "STAGGERED", Color("ffe08a"), 24)
+func _break() -> void: poise = 0; broken = true; ev = []; act = ""; _go("move"); held = HOLD; reel(); vel = Vector2.ZERO; game.stop(0.16); game.shake(14); game.lens.shock(3); game.sfx.hit("slam", 2); game.sfx.hit("gate", 2, 1.4); game.glow.burst(mid, Color("ffe9a8"), 46, 280, 50, 5, 0.8)
 func reel() -> void: spr.play("stunned", 0.9, true)
 
 ## The boss wears one element at a time, and changes when it is hurt enough.

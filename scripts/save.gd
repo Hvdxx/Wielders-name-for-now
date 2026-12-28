@@ -1,7 +1,7 @@
 class_name Save
 ## Your progress and your options, kept on the device (user://). In a browser that is the browser's own storage.
 const PATH := "user://wielders.json"
-const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": []}, "stone": false, "won": false, "camp": 0, "fires": [0], "seen": ["gloam"], "beasts": [], "boons": [], "allies": [], "tree": 0, "kills": 0, "time": 0.0}
+const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": [], "wind": []}, "stone": false, "won": false, "camp": 0, "fires": [0], "seen": ["gloam"], "beasts": [], "boons": [], "allies": [], "tree": 0, "kills": 0, "time": 0.0}
 const TREE := 3          ## goes up when the skill tree changes shape
 static var regrown := false
 const OPTIONS := {"music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true, "smooth": true, "lens": true}
@@ -16,10 +16,11 @@ static func load_all() -> void:
 		for k in FRESH: if d.get("run", {}).has(k): run[k] = d.run[k]
 		for k in OPTIONS: if d.get("options", {}).has(k): options[k] = d.options[k]
 		run.level = int(run.level); run.xp = int(run.xp); run.camp = int(run.camp); run.fires = run.fires.map(func(q): return int(q))
-		if run.stone and run.allies.is_empty() and not d.run.has("allies"): run.allies = Kit.ORDER.filter(func(q): return q != run.hero) # earned under the old rules
+		if run.stone and run.allies.is_empty() and not d.run.has("allies"): run.allies = Kit.ORDER.slice(0, 3).filter(func(q): return q != run.hero) # earned under the old rules
 		if int(run.tree) < TREE: # the trees have grown since this was saved: every point back, to spend again
 			for e in run.learned: run.learned[e] = []
 			run.tree = TREE; regrown = run.hero != ""
+		for e in Elements.ALL: if not run.learned.has(e): run.learned[e] = [] # someone new since this was saved
 		return
 ## Written beside the old one first, so that a crash half way through costs nothing.
 static func write() -> void:

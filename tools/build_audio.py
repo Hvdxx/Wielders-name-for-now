@@ -83,4 +83,9 @@ song('music_field', 96, [(62, 69, 72, 77), (60, 67, 72, 76), (65, 69, 72, 79), (
      [74, 0, 77, 81, 0, 79, 77, 0, 76, 0, 79, 84, 0, 79, 76, 0, 77, 0, 81, 84, 0, 86, 84, 81, 79, 0, 83, 86, 0, 83, 79, 74, 86, 0, 84, 81, 0, 77, 79, 0, 84, 0, 79, 76, 0, 79, 72, 0, 81, 0, 77, 72, 74, 0, 77, 0, 74, 0, 71, 74, 79, 0, 0, 0], 'B..bs..b.Bb.s.bb', False)
 song('music_boss', 138, [(62, 69, 74, 77), (62, 69, 74, 77), (58, 65, 70, 74), (60, 67, 72, 76), (62, 69, 74, 77), (65, 69, 72, 77), (58, 65, 70, 74), (57, 64, 69, 73)],
      [74, 74, 77, 74, 81, 0, 79, 77, 74, 74, 77, 74, 84, 82, 81, 77, 70, 74, 77, 82, 0, 81, 77, 74, 72, 76, 79, 84, 0, 82, 79, 76], 'B.bsB.bbsB.bs.bb', True)
+# ---- wind, made last so that everything above keeps the noise it always had
+save('rush_wind', loop(mix(band(noise(2.25), 300, 1500) * w(2.25, 2, .45), band(noise(2.25), 1600, 5200) * w(2.25, 3, .6) * .5)), .6)
+save('gust', mix(band(noise(.4), 250, 1500) * np.sin(np.pi * T(.4) / .4) ** 1.4, band(noise(.4), 2200, 6500) * np.sin(np.pi * T(.4) / .4) ** 3 * .6), .7)
+save('gale', verb(mix(band(noise(1.3), 90, 900) * np.sin(np.pi * T(1.3) / 1.3) ** 1.2 * 1.5, band(noise(1.3), 1200, 4200) * np.sin(np.pi * T(1.3) / 1.3) ** 2 * w(1.3, 7, .5) * .7), .5, .25), .8)
+save('screech', verb(band(np.sign(np.sin(2 * np.pi * np.cumsum(1500 - 700 * T(.5) + 60 * np.sin(2 * np.pi * 42 * T(.5))) / R)) + noise(.5) * .4, 800, 4200) * env(.5, .02, 6), .5, .3), .45)
 print(sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB', len(os.listdir(OUT)), 'sounds')

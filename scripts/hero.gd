@@ -1,6 +1,6 @@
 class_name Hero
 extends Node2D
-## The three heroes as one player: whoever is out front, their moves, and what they become.
+## The heroes as one player: whoever is out front, their moves, and what they become.
 
 var game: Game
 var spr := PixelSprite.new()
@@ -121,6 +121,12 @@ func _fly(dt: float, move: float) -> void:
 			var y := base - swell + sin(game.clock * 3.3) * 6; vel.y = lerpf(vel.y, clampf((y - position.y) * 7, -330, 350), 1 - exp(-13 * dt)); vel.x = move_toward(vel.x, (move if move != 0 else float(f)) * _pace() * (0.86 if busy else 1.0), dt * 1100)
 		"grass":
 			perch += (-215.0 if up else 270.0 if down else 0.0) * dt; perch = clampf(perch, g - 172, g - 16); vel.y = clampf((perch - position.y) * 10, -270, 300); vel.x = move_toward(vel.x, move * 232.0 * (0.7 if busy else 1.0), dt * 950)
+		"wind": # he only pays for going up
+			vel.x = move_toward(vel.x, move * _pace() * (0.86 if busy else 1.0), dt * 1700); var want_y := -262.0 if up else 340.0 if down else 26.0 + sin(game.clock * 3.0) * 16
+			if g - position.y > 186: want_y = maxf(want_y, 0)
+			vel.y = move_toward(vel.y, want_y, dt * 1600); if up: fuel -= dt / (4.4 + 2.0 * maxf(0, game.mods.leap - 1)) * (0.5 if game.has("wings") else 1.0) * (0.35 if busy else 1.0)
+			else: fuel = minf(1, fuel + dt * 0.16)
+			if fuel <= 0: fuel = 0; spent = true; sprint = false; aloft = false; latch = false; game.glow.burst(position + Vector2(0, -20), elem, 22, 90, 20, 5, 0.9, 40); game.sfx.hit("gust", -6, 0.7)
 	if game.slide(position, signf(vel.x) * 10, 7) == position.x and absf(vel.x) > 20: vel.y = minf(vel.y, -240); perch = position.y - 14; swell = maxf(swell, 40) # up and over anything in the way
 
 ## Look the other way. In the air that is a move of its own.
@@ -136,11 +142,12 @@ func _look(d: float) -> void:
 			for i in 5: g.jet(position + Vector2(-f * i * 6, -4), Vector2(-f * 0.8, -0.9 + i * 0.1), elem, 5, 270 - i * 20, 0.22, 460) # a fan of spray off the turn
 			game.sfx.hit("splash", -7, 1.3)
 		"grass": g.burst(mid, elem, 14, 110, 20, 3, 0.8, 60); game.sfx.hit("leaf", -5)
+		"wind": g.jet(mid, Vector2(-f, -0.1), elem, 12, 300, 0.4, 0); game.sfx.hit("gust", -8, 1.5)
 
 func _ignite() -> void:
 	ride.start(kin, spr.face if game.input.x == 0 else 1 if game.input.x > 0 else -1); game.tip("sprint")
 	melt = 1.0; _dust(12)
-	game.lens.wave(mid, 70, 3, 0.3); game.sfx.hit({"fire": "wildfire", "water": "splash", "grass": "roots"}[kin], -7, 1.25); game.glow.ring(position + Vector2(0, -20), 30, elem, 0.3, 1.0); game.glow.jet(position + Vector2(0, -18), Vector2(-spr.face, -0.15), elem, 16, 230, 0.6)
+	game.lens.wave(mid, 70, 3, 0.3); game.sfx.hit({"fire": "wildfire", "water": "splash", "grass": "roots", "wind": "gust"}[kin], -7, 1.25); game.glow.ring(position + Vector2(0, -20), 30, elem, 0.3, 1.0); game.glow.jet(position + Vector2(0, -18), Vector2(-spr.face, -0.15), elem, 16, 230, 0.6)
 
 func tick(dt: float) -> void:
 	for m in team:
@@ -218,12 +225,12 @@ func _show(dt: float, speed: float) -> void:
 	_air(fast)
 	tumble -= dt; sink = lerpf(sink, 0.0, 1.0 - exp(-20.0 * dt)); spr.position.y = roundf(sink * 4) / 4 - ride.lift()
 	var tilt := 0.0
-	if aloft and state in ["free", "attack"]: tilt = clampf(atan2(vel.y, maxf(80, absf(vel.x))) * {"fire": 0.75, "water": 0.55, "grass": 0.2}[kin], -0.7, 0.7) * spr.face * (1.0 if state == "free" else 0.4)
+	if aloft and state in ["free", "attack"]: tilt = clampf(atan2(vel.y, maxf(80, absf(vel.x))) * {"fire": 0.75, "water": 0.55, "grass": 0.2, "wind": 0.8}[kin], -0.7, 0.7) * spr.face * (1.0 if state == "free" else 0.4)
 	lean = lerpf(lean, tilt, 1 - exp(-14 * dt)); spr.rotation = lean if absf(lean) > 0.02 else 0.0
 	if state == "free":
 		var v := absf(vel.x)
 		if not ground and turning > 0: spr.play("turn", 0.3, false, false)
-		elif aloft: spr.play({"fire": "fly" if v > 110 else "hover", "water": "carve" if vel.y < -40 else "sprint", "grass": "sprint" if v > 70 else "perch"}[kin], 0.6 if kin != "grass" or v > 70 else 1.4, true, false)
+		elif aloft: spr.play({"fire": "fly" if v > 110 else "hover", "water": "carve" if vel.y < -40 else "sprint", "grass": "sprint" if v > 70 else "perch", "wind": "soar"}[kin], 0.6 if kin != "grass" or v > 70 else 1.4, true, false)
 		elif not ground and kin == "grass" and vel.y > 40 and game.input.get("hold_jump", false): spr.play("glide", 0.9, true, false)
 		elif not ground and tumble > 0: spr.play("roll", 0.4, false, false)
 		elif sprint and (ground or kin != "fire" or absf(vel.y) < 120): spr.play("sprint", 0.44 * _pace() / maxf(120, v) if kin == "fire" else 0.62, true, false)
@@ -232,6 +239,7 @@ func _show(dt: float, speed: float) -> void:
 		elif spr.move != "land" or spr.done: spr.play("idle", 1.1, true, false)
 		if ground and v > 12: _steps(dt)
 	if sprint and state in ["free", "attack"]: _wake(dt)
+	spr.rim(Color(Elements.color(elem, 3), 0.95 * game.tense)) # in a great fight you never lose sight of yourself
 	spr.tick(dt); spr.modulate.a = 0.55 if safe > 0 and state in ["free", "attack"] and fmod(safe, 0.12) < 0.06 else 1.0
 
 var hopping := false    ## going over a step by yourself, not a jump
@@ -240,6 +248,7 @@ func _air(fast: bool) -> void:
 	var L := game.lens; var f := spr.face
 	if kin == "fire" and (fast or state == "attack"): L.warp(mid + Vector2(-f * 34 if fast else f * 24, -4), Vector2(74, 34) if fast else Vector2(40, 34), 1.7, "heat")
 	elif kin == "water" and (fast or state == "attack"): L.warp(position + Vector2(-f * 24 if fast else f * 40, -14 if fast else -26), Vector2(80, 26) if fast else Vector2(56, 40), 1.8, "water")
+	elif kin == "wind" and fast: L.warp(mid + Vector2(-f * 30, 0), Vector2(80, 30), 1.3, "heat")
 	elif form > 0 and kin != "grass": L.warp(mid + Vector2(0, -10), Vector2(40, 60), 1.5, "heat" if kin == "fire" else "water")
 
 func _travel(dt: float) -> void:
@@ -270,11 +279,13 @@ func _wake(dt: float) -> void:
 		match kin:
 			"fire": g.pillar(at, elem, 0.3, 6)
 			"water": g.jet(at, Vector2(-f * 0.6, -1), elem, 10, 240, 0.3, 420)
+			"wind": g.spikes(at, elem, 34, 0.4)
 			_: g.tree(at, randf_range(16, 30), 0.9)
 	match kin:
 		"fire": if randf() < dt * 50: g.jet(position + Vector2(-f * 18, -28), Vector2(-f, -0.1), elem, 1, 200, 0.4, -40)
 		"water": if randf() < dt * 60: g.jet(position + Vector2(f * randf_range(-30, 18), -14), Vector2(-f * 0.7, -1), elem, 1, 130, 0.5, 420)
 		"grass": if randf() < dt * 26: g.burst(position + Vector2(-f * randf_range(0, 60), -14), elem, 1, 40, 30, 3, 0.9, 40)
+		"wind": if randf() < dt * 46: g.bits.append([position.x - f * randf_range(0, 40), position.y - randf_range(4, 56), -f * randf_range(160, 330), randf_range(-12, 12), 0.45, 0.45, 3.0, elem, 0.0, 0.6])
 	if rush_t > 0.09: rush_t = 0; g.ghost(spr, elem)
 	if stride > 96 and ground: stride = 0; game.trail(position + Vector2(-f * 24, 0), Elements.MARK[elem])
 
@@ -351,7 +362,7 @@ func _blink() -> void:
 func _art(which: String) -> void:
 	if game.mods[which] <= 0: return
 	var c: Dictionary = team[now].arts; if c[which] > 0: return
-	var a: Dictionary = Kit.ARTS[id][which].duplicate(); a.art = which; c[which] = a.cd * (1 - minf(0.6, game.mods.skill)); _do(a, "attack"); game.title_text(a.name.to_upper(), elem)
+	var a: Dictionary = Kit.ARTS[id][which].duplicate(); a.art = which; c[which] = a.cd * (1 - minf(0.6, game.mods.skill)); _do(a, "attack"); game.hud.say_art(a.name, elem)
 	if a.has("star"): safe = maxf(safe, 0.7); vel = Vector2(spr.face * 60, -260)
 
 func _mark(far: float) -> Foe:
@@ -368,7 +379,7 @@ func _diving() -> void:
 	if not ground:
 		vel = Vector2(spr.face * (330 if act.has("star") else 70), 680); if act.has("star"): g.jet(mid, Vector2(-spr.face * 0.5, -1), elem, 6, 260, 0.5); g.ring(mid, 18, elem, 0.2)
 		act_t = minf(act_t, 0.9); g.ghost(spr, elem); g.jet(mid, Vector2(0, -1), elem, 3, 200, 0.4); return
-	var dmg: float = act.dmg * (1 + game.mods.dmg) * game.might(); state = "free"; vel = Vector2.ZERO; spr.play("land", 0.24); spr.squash = 0.2; game.shake(9); game.sfx.hit("slam"); game.sfx.hit({"fire": "fire", "water": "splash", "grass": "roots"}[kin]); g.ring(position, act.reach, elem, 0.45, 0.25); game.lens.wave(position, 110, 5, 0.4)
+	var dmg: float = act.dmg * (1 + game.mods.dmg) * game.might(); state = "free"; vel = Vector2.ZERO; spr.play("land", 0.24); spr.squash = 0.2; game.shake(9); game.sfx.hit("slam"); game.sfx.hit({"fire": "fire", "water": "splash", "grass": "roots", "wind": "gust"}[kin]); g.ring(position, act.reach, elem, 0.45, 0.25); game.lens.wave(position, 110, 5, 0.4)
 	for i in range(-3, 4):
 		if kin == "water": g.jet(position + Vector2(i * 16, 0), Vector2(i * 0.12, -1), elem, 6, 250 - absi(i) * 30, 0.2, 440)
 		elif kin == "fire": g.jet(position + Vector2(i * 14, 0), Vector2(i * 0.3, -1), elem, 7, 210 - absi(i) * 26, 0.4, -40)
@@ -396,7 +407,7 @@ func _land() -> void:
 		g.jet(at, way, e, 8, 110); g.ring(at, 12, e, 0.18)
 		if not act.has("reach"): return
 	var r: float = act.reach * (1 + game.mods.reach) * (1.0 if form <= 0 else 1.2); var c := position + Vector2(f * r * 0.12, -27 if form <= 0 else -50)
-	game.sfx.hit({"fire": "fire", "water": "splash", "azure": "wildfire", "abyss": "splash", "elder": "roots"}.get(e, "leaf"), -6 if not act.get("heavy", false) else -2)
+	game.sfx.hit({"fire": "fire", "water": "splash", "azure": "wildfire", "abyss": "splash", "elder": "roots", "wind": "gust", "gale": "gust"}.get(e, "leaf"), -6 if not act.get("heavy", false) else -2)
 	match act.get("like", act.move):
 		"jab": # the fire keeps the shape of the fist, and goes on
 			g.pic("blow", c + Vector2(f * r * 0.3, 2 if act.move != "punch2" else -4), f, e, 0.62, 0.2, Vector2(f * r * 0.42, 0)); g.jet(c + Vector2(f * r * 0.4, 0), Vector2(f, -0.1), e, 8, 210, 0.4)
@@ -435,6 +446,15 @@ func _land() -> void:
 		"ribbon": back_.sweep("kraken", c + Vector2(-f * r * 0.12, 0), f, e, r / 94.0, 0.44); g.burst(c, e, 22, 220, 30, 3, 0.5)
 		"rain": # what she lifted falls, pointed
 			game.sfx.hit("splash", 0); for i in 9: game.later(i * 0.025, func(): var x := position.x + f * (20 + i * r / 9.0); var y := game.floor_at(x, position.y - 6); g.shapes.append({"kind": "beam", "p": Vector2(x - f * 26, y - 190), "q": Vector2(x, y), "elem": e, "t": 0.0, "len": 0.2}); g.jet(Vector2(x, y), Vector2(0, -1), e, 5, 200, 0.4, 420))
+		"gust": # one stroke of a fan, over or under
+			back_.sweep("gust", c + Vector2(f * 4, 0), f, e, r / 80.0, 0.26, Vector2(f * 10, 0), (0.5 if act.move in ["fan2", "air3"] else 0.0) * f); g.jet(c + Vector2(f * r * 0.5, 0), Vector2(f, 0.05), e, 7, 280, 0.3, 0)
+		"blade": back_.sweep("gust", c + Vector2(f * 6, 2), f, e, r / 84.0, 0.26); _blade(0.0, dmg * 0.5, 0.42)
+		"blades": back_.sweep("gust", c + Vector2(f * 8, 0), f, e, minf(1.5, r / 84.0), 0.32); game.shake(6); game.sfx.hit("gust", 2, 0.7); for q in [-0.22, 0.0, 0.22]: _blade(q + (0.5 if not ground and not aloft else 0.0), dmg * 0.35, 0.5)
+		"gyre": back_.sweep("cyclone", c + Vector2(-f * r * 0.12, 0), f, e, r / 82.0, 0.42); g.burst(c, e, 12, 200, 30, 3, 0.5, 40)
+		"updraft": back_.pillar(position + Vector2(f * 26, 0), e, 0.4, 15); g.jet(position + Vector2(f * 26, 0), Vector2(f * 0.1, -1), e, 18, 380, 0.25, 0); game.sfx.hit("gust", 0, 1.3)
+		"tempest": # everything that is not tied down
+			game.shake(15); game.sfx.hit("gale", 2); game.sfx.hit("slam", 1); game.lens.wave(c, 260, 9, 0.6); back_.sweep("cyclone", c + Vector2(-f * r * 0.12, 0), f, e, 1.7, 0.6); for i in [-3, -1, 1, 3]: game.later(absi(i) * 0.04, func(): var x: float = position.x + i * 40; back_.pillar(Vector2(x, game.floor_at(x, position.y - 6)), e, 0.42, 11))
+			for q in [0.0, PI]: _blade(q, dmg * 0.3, 0.7)
 		"undertow": # everything comes to her, and then goes up
 			game.shake(14); game.sfx.hit("splash", 3, 0.6); game.sfx.hit("slam"); game.lens.wave(mid, 280, -9, 0.7)
 			for foe in game.foes: if not foe.nap and foe.state != "dead" and absf(foe.position.x - position.x) < r + 60 and not foe.cfg.has("boss"): foe.position.x = lerpf(foe.position.x, position.x + signf(foe.position.x - position.x) * 40, 0.6)
@@ -466,7 +486,13 @@ func _rush(dmg: float) -> void:
 		"grass":
 			game.sfx.hit("roots", 2)
 			for i in 6: game.later(i * 0.03, func(): var x := position.x + f * (22 + i * 17); g.spikes(Vector2(x, game.floor_at(x, position.y - 6)), elem, 26 + i * 7, 0.7))
+		"wind": game.sfx.hit("gust", 2, 0.8); game.grove.sweep("gust", c + Vector2(f * 14, 0), f, elem, 1.35, 0.32, Vector2(f * 40, 0)); g.jet(c, Vector2(f, 0), elem, 26, 420, 0.4, 0); _blade(0.0, dmg * 0.4, 0.5)
 	var r: float = act.reach * (1 + game.mods.reach); game.strike(Rect2(position.x - 14 if f > 0 else position.x - r, position.y - 70, r + 14, 82), dmg, elem, act.push, true, position.x)
+
+## An edge of air that goes on by itself. off: how far from straight ahead.
+func _blade(off: float, dmg: float, life: float) -> void:
+	var f := spr.face; var way_ := Vector2(f, 0).rotated(off * f); if aim and off == 0.0: way_ = Vector2(f, clampf((aim.mid.y - mid.y) / maxf(40, absf(aim.mid.x - mid.x)), -0.7, 0.7)).normalized()
+	game.shoot({"p": mid + way_ * 24 + Vector2(0, -4), "v": way_ * 470, "elem": elem, "dmg": dmg, "mine": true, "r": 11, "push": 90, "life": life * (1 + game.mods.reach)})
 
 func _a(x: float) -> float: return x if spr.face > 0 else PI - x
 
@@ -488,11 +514,17 @@ func _skill(dmg: float) -> void:
 			for i in 7: game.later(i * 0.035, func(): var x := position.x + f * (26 + i * 21); g.spikes(Vector2(x, game.floor_at(x, position.y - 6)), elem, 34 + 8 * (i % 3), 1.0); g.burst(Vector2(x, position.y), elem, 4, 80, 50, 3))
 			game.strike(Rect2(position.x + (10 if f > 0 else -176), position.y - 60, 166, 72), dmg, elem, 20, true, position.x, "hold"); game.patch(position + Vector2(f * 60, 0), "rooted", 44); game.patch(position + Vector2(f * 130, 0), "rooted", 44)
 
+		"kestrel": # two walls of air, one each way, and whatever they meet goes with them
+			game.sfx.hit("gust", 3, 0.7); game.shake(5); game.lens.wave(mid, 190, 7, 0.5); game.grove.sweep("cyclone", mid, f, elem, 0.9, 0.4)
+			for i in [1, 3, 5]: game.later(i * 0.05, func():
+				for q in [-1, 1]: var x: float = position.x + q * i * 32; var y := game.floor_at(x, position.y - 6); g.pillar(Vector2(x, y), elem, 0.34, 10 + i); g.jet(Vector2(x, y - 20), Vector2(q, -0.2), elem, 5, 260, 0.3, 0); game.strike(Rect2(x - 32, y - 84, 64, 90), dmg, elem, 210, true, position.x))
+
 ## The great blow of each form: as big as the picture will hold.
 func _power(dmg: float) -> void:
-	game.dusk = 0.9; if kin == "fire": for i in 7: game.later(0.1 + i * 0.05, func(): for s in [-1, 1]: var x: float = clampf(position.x + s * (30 + i * 40), game.left + 6, game.right - 6); game.glow.spikes(Vector2(x, game.floor_at(x, position.y - 6)), elem, 54, 0.7))
+	if game.boss == null: game.dusk = 0.9
+	if kin == "fire": for i in 7: game.later(0.1 + i * 0.05, func(): for s in [-1, 1]: var x: float = clampf(position.x + s * (30 + i * 40), game.left + 6, game.right - 6); game.glow.spikes(Vector2(x, game.floor_at(x, position.y - 6)), elem, 54, 0.7))
 	if kin == "fire": game.later(0.5, func(): if form > 0: game.grove.sweep("nova", position + Vector2(0, -40), spr.face, elem, 2.0, 0.7); game.shake(16))
-	var g := game.glow; game.shake(12); game.title_text(kit.power, elem); game.lens.shock(3); game.lens.wave(mid, 300, -8 if kin == "water" else 9, 0.8); game.sfx.hit("roar", -2)
+	var g := game.glow; game.shake(12); game.hud.say_art(kit.power.capitalize(), elem); game.lens.shock(3); game.lens.wave(mid, 300, -8 if kin == "water" else 9, 0.8); game.sfx.hit("roar", -2)
 	great(dmg, true)
 
 ## The great art of each element: once in a while at any time, and far greater with nothing held back.
@@ -534,6 +566,17 @@ func great(dmg: float, all: bool) -> void:
 				game.patch(c, "rooted", 60)
 				if all: var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + me.max * 0.12); game.tally.count(self, mid + Vector2(0, -40), me.max * 0.12, "heal"); game.scar(c, e, 100, 8.0); for s in [-1, 1]: var x: float = c.x + s * 150; g.tree(Vector2(x, game.floor_at(x, c.y - 6)), 96, 1.6))
 
+		"wind": # it takes them up and round, and then the sky lands on it
+			var z := 1.3 if all else 0.92; var r := 74 * z; var p := c + Vector2(0, -96 * z); game.sfx.hit("gale", 2); g.great("twister", c, 1, e, z, 1.12); game.lens.wave(p, 200 * z, -6, 0.8)
+			for i in 26: game.later(i * 0.032, func():
+				g.jet(c + Vector2(randf_range(-r, r), -randf_range(0, 60)), Vector2(1 if i % 2 else -1, -0.7), e, 2, 260, 0.4, 0)
+				for q in game.foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("boss") and absf(q.position.x - c.x) < r + 90: var a := i * 0.62 + q.get_instance_id() % 7; q.vel = Vector2.ZERO; q.ground = false; q.position = q.position.lerp(Vector2(c.x + cos(a) * r * 0.62, c.y - 40 * z - i * 3.4 * z + sin(a) * 9), 0.24))
+			for i in 5: game.later(0.2 + i * 0.12, func(): game.strike(Rect2(c.x - r, c.y - 176 * z, r * 2, 180 * z), dmg * 0.2, e, 0, false, c.x))
+			game.later(0.7, func(): game.sfx.hit("screech", 3, 0.8); g.great("falcon", c, 1, e, z, 0.62))
+			game.later(0.92, func():
+				game.shake(20 if all else 13); game.stop(0.06); game.sfx.hit("slam", 4, 0.8); game.sfx.hit("gust", 4, 0.6); game.lens.shock(3); game.lens.wave(c + Vector2(0, -20), 330 * z, 11, 0.6); for i in [-2, -1, 1, 2]: game.later(absi(i) * 0.05, func(): var x: float = c.x + i * 62 * z; g.spikes(Vector2(x, game.floor_at(x, c.y - 6)), e, 52, 0.4))
+				g.burst(c + Vector2(0, -30), e, 60, 380, 60, 5, 1.1, 60); var w := r + 40; game.strike(Rect2(c.x - w, c.y - 190, w * 2, 200), dmg * 1.4, e, 260, true, c.x); if all: game.scar(c, e, 100, 8.0))
+
 ## What the tree adds to the end of a string: an explosion, a second wave, or five blades.
 func _edge(p: Vector2, dmg: float) -> void:
 	if game.has("riptide"): game.glow.ring(p, 90, "water", 0.35, 0.4); for q in game.foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("boss") and absf(q.position.x - p.x) < 190: q.vel.x = (p.x - q.position.x) * 3.2; q.vel.y = minf(q.vel.y, -60)
@@ -543,6 +586,7 @@ func _edge(p: Vector2, dmg: float) -> void:
 		"fire": game.later(0.16, func(): game.shake(10); game.sfx.hit("wildfire", 1); game.lens.wave(p + Vector2(0, -24), 130, 6, 0.4); g.ring(p + Vector2(0, -24), 72, e, 0.4); g.pillar(p, e, 0.4, 24); g.burst(p + Vector2(0, -24), e, 44, 320, 60, 5, 0.6); game.strike(Rect2(p.x - 66, p.y - 84, 132, 92), dmg * 0.6, e, 160, true, position.x); game.patch(p, "burning", 40))
 		"water": game.later(0.14, func(): var w := Call.new(); w.size = 0.62; w.begin(game, "breaker", Vector2(position.x + f * 40, position.y), f, dmg * 0.55, e); game.sfx.hit("splash", 0, 1.1))
 		"grass": game.later(0.12, func(): game.sfx.hit("leaf", 2, 0.8); for i in 5: game.shoot({"p": position + Vector2(f * 16, -28), "v": Vector2(f, 0).rotated((i - 2) * 0.17) * 430, "elem": e, "dmg": dmg * 0.4, "mine": true, "r": 8, "push": 60, "life": 0.7}))
+		"wind": game.later(0.12, func(): game.sfx.hit("gust", 1, 1.2); for q in [0.0, 0.16]: _blade(q, dmg * 0.45, 0.8))
 
 ## Whoever does this one's work for them.
 func _call(dmg: float) -> void:
@@ -573,6 +617,13 @@ func _cast(which: String, dmg: float) -> void:
 				for i in 3: g.spikes(Vector2(p.x + (i - 1) * 13, game.world.ground(p.x)), "grass", 30, 1.5, 6)
 				if foe.cfg.has("fly"): foe.position.y = minf(foe.position.y + 60, game.world.ground(p.x))
 				game.hurt(foe, dmg, e, 0, true, p.x); if foe.state != "dead": foe.hold(2.4)
+		"low_wind": # the ground lets go of them
+			game.shake(6); game.sfx.hit("gust", 3, 0.6); game.lens.wave(position, 190, -7, 0.6); for i in [-2, 0, 2]: game.later(absi(i) * 0.05, func(): var x: float = position.x + i * 42; g.pillar(Vector2(x, game.floor_at(x, position.y - 6)), e, 0.55, 15))
+			game.strike(Rect2(position.x - 118, position.y - 120, 236, 128), dmg, e, 20, true, position.x); game.launch(430); vel.y = -330; ground = false
+		"rush_wind": Call.new().begin(game, "storm", position + Vector2(f * 50, 0), f, dmg, e); game.sfx.hit("gale", 1, 1.2)
+		"ward_wind": Call.new().begin(game, "embers", mid, f, dmg, e); game.sfx.hit("gust", 1, 1.3); g.ring(mid, 60, e, 0.4)
+		"high_wind": vel.y = -210; game.sfx.hit("gust", 2, 1.1); for i in 7: game.later(i * 0.03, func(): game.shoot({"p": mid + Vector2(f * 8, 0), "v": Vector2.from_angle(PI / 2 + (i - 3) * 0.2) * 480, "elem": e, "dmg": dmg, "mine": true, "r": 10, "push": 40, "life": 0.7}))
+		"ally_wind": Call.new().begin(game, "falcon", mid + Vector2(0, -30), f, dmg, e); g.ring(mid + Vector2(0, -30), 50, e, 0.4); g.burst(mid + Vector2(0, -30), e, 34, 240, 40, 4, 0.7); game.sfx.hit("screech", -1, 1.2)
 		"rush_fire": Call.new().begin(game, "wyrm", position + Vector2(f * 20, -34), f, dmg, e); game.sfx.hit("roar", 1, 1.2); game.sfx.hit("wildfire", 1); game.shake(9); game.lens.wave(mid, 170, 6, 0.5)
 		"rush_water": Call.new().begin(game, "breaker", position + Vector2(f * 30, 0), f, dmg, e); game.sfx.hit("splash", 3, 0.6); game.shake(8); game.lens.wave(mid, 190, 7, 0.6)
 		"rush_grass": Call.new().begin(game, "storm", position + Vector2(f * 50, 0), f, dmg, e); game.sfx.hit("whoosh", 2, 0.6); game.sfx.hit("leaf", 2)
@@ -606,7 +657,7 @@ func swap(i: int, forced := false) -> void:
 	game.glow.ghost(spr, elem); var f := spr.face; now = i; game.refresh(); game.leave_behind(); spr.setup(id); spr.face = f; spr.squash = -0.2; state = "free"; swap_cd = 0.7; chain = 0; safe = maxf(safe, 0.25)
 	game.sfx.hit("swap", -2); game.glow.ring(mid, 44, elem, 0.35); game.glow.burst(mid, elem, 24, 170, 20, 3, 0.5); game.tip("swap")
 	if not forced and Save.run.stone: # the Braided Stone: whoever comes in comes in swinging
-		var q: Array = {"fire": ["wings", 1.15], "water": ["koi", 1.2], "grass": ["briars", 1.15]}[kin]; game.glow.sweep(q[0], mid, spr.face, elem, q[1], 0.42); game.strike(Rect2(position.x - 96, position.y - 80, 192, 90), 30.0 * (1 + game.mods.dmg) * game.might(), elem, 150, true, position.x)
+		var q: Array = {"fire": ["wings", 1.15], "water": ["koi", 1.2], "grass": ["briars", 1.15], "wind": ["cyclone", 1.15]}[kin]; game.glow.sweep(q[0], mid, spr.face, elem, q[1], 0.42); game.strike(Rect2(position.x - 96, position.y - 80, 192, 90), 30.0 * (1 + game.mods.dmg) * game.might(), elem, 150, true, position.x)
 	elif not forced: game.strike(Rect2(position.x - 48, position.y - 62, 96, 72), 8.0 * (1 + game.mods.dmg) * game.might(), elem, 90, false, position.x)
 
 var still_t := 0.0     ## until Still Water can happen again

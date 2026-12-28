@@ -32,14 +32,17 @@ static func fit(s: int) -> int: return 16 if s <= 17 else 24 if s <= 26 else 32 
 ## A number or word that floats up. It looks for a clear spot, and never repeats a word already there.
 func number(p: Vector2, words: String, c: Color, size := 16) -> void: game.tally.say(p, words, c, size)
 ## One of the wide blows (painted by tools/build_sweeps.py), whichever form of it the element has.
-const SWEEPS := ["wings", "claws", "nova", "koi", "kraken", "frond", "briars", "wings_azure", "claws_azure", "nova_azure", "koi_abyss", "briars_elder"]
+const SWEEPS := ["wings", "claws", "nova", "koi", "kraken", "frond", "briars", "wings_azure", "claws_azure", "nova_azure", "koi_abyss", "briars_elder", "gust", "cyclone", "gust_gale", "cyclone_gale"]
 ## One of the great arts (painted by tools/build_greats.py). go: how far it moves, all at once, at the moment it strikes.
-const GREATS := ["sphere", "front", "leviathan", "hand"]
+const GREATS := ["sphere", "front", "leviathan", "hand", "twister", "falcon"]
 func great(row: String, p: Vector2, face: int, elem: String, z: float, secs: float, go := 0.0) -> void: (self if row == "front" else _back()).shapes.append({"kind": "great", "row": GREATS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go})
 func _great(s: Dictionary) -> void:
-	var c := Color.WHITE if s.elem not in ["abyss", "elder"] else Color(0.75, 1.2, 1.15) if s.elem == "abyss" else Color(1.25, 1.05, 1.1); var i := 0; var u: float = s.t
+	var c := Color.WHITE if s.elem not in ["abyss", "elder", "gale"] else Color(0.75, 1.2, 1.15) if s.elem == "abyss" else Color(0.84, 0.7, 1.25) if s.elem == "gale" else Color(1.25, 1.05, 1.1); var i := 0; var u: float = s.t
 	if s.row < 2: # it swells, turns, and is gone
 		i = int(u * s.len * 11) % 6; var z: float = s.z * (1 - pow(1 - minf(1, u * 3.2), 3)) * (1 + 0.03 * sin(u * 40)); c.a = (0.62 if s.row == 0 else 0.95) * minf(1, (1 - u) * 8); draw_set_transform(s.p.round(), 0, Vector2(z, z)); draw_texture_rect_region(sheet("greats"), Rect2(-88, -88, 176, 176), Rect2(i * 176, s.row * 176, 176, 176), c); draw_set_transform(Vector2.ZERO); return
+	if s.row == 5: # out of the top of the picture, and into the ground
+		var k_ := pow(clampf(u / 0.36, 0, 1), 2.2); i = 0 if u < 0.1 else 1 if u < 0.18 else 2 if u < 0.3 else 3 if u < 0.42 else 4 if u < 0.6 else 5; c.a = minf(1, (1 - u) * 2.6) * (0.96 if u < 0.4 else 0.7); draw_set_transform((s.p + Vector2(0, lerpf(-420, -72 * s.z, k_))).round(), 0, Vector2(s.z, s.z)); draw_texture_rect_region(sheet("greats"), Rect2(-88, -92, 176, 176), Rect2(i * 176, 5 * 176, 176, 176), c); draw_set_transform(Vector2.ZERO); return
+	if s.row == 4: i = int(u * s.len * 14) % 6; var g_: float = s.z * (1 - pow(1 - minf(1, u * 3.4), 3)); c.a = 0.9 * minf(1, (1 - u) * 6); _planted(sheet("greats"), Rect2(i * 176, 4 * 176, 176, 176), s.p, Vector2(g_, g_), false, c, true); return
 	if s.row == 2: i = 0 if u < 0.08 else 1 if u < 0.16 else 2 if u < 0.42 else 3 if u < 0.62 else 4 if u < 0.84 else 5
 	else: i = 0 if u < 0.09 else 1 if u < 0.18 else 2 if u < 0.44 else 3 if u < 0.5 else 4 if u < 0.86 else 5
 	c.a = minf(1, (1 - u) * 9); var k: float = clampf((u - 0.44) / 0.07, 0, 1); _planted(sheet("greats"), Rect2(i * 176, s.row * 176, 176, 176), s.p + Vector2(s.go * k * k, 0), Vector2(s.z, s.z), s.face < 0, c, true)
@@ -57,6 +60,7 @@ func _stream(s: Dictionary) -> void:
 			for l in 3: for i in int(L / 2) + 1: var u := i * 2.0 / L; var p := a + d * i * 2.0 + o * sin(i * 0.33 - s.t * 22) * 3.0; var w: float = (3.0 + 7.0 * u) * k + 1; if l < 2 or i % 9 < 5: draw_rect(Rect2((p - Vector2(w, w) * (0.5 if l < 2 else 0.24) - Vector2(1 - l, 1 - l) * float(l == 0)).round(), Vector2(w + 2, w + 2) if l == 0 else Vector2(w, w) if l == 1 else Vector2(w, w) * 0.42), C[l])
 			for i in 12: var u := fmod(i * 0.618 + s.t, 1.0); draw_circle((a + d * u * L + o * sin(i * 2.4) * (5 + 9 * s.t)).round(), 1.6 * k + 0.5, C[3])
 			for i in 5: var q := (i - 2) * 0.42; draw_line(b, b + d.rotated(q) * 15 * k, C[3], 2)
+		"wind": for l in 5: var y0 := (l - 2) * 3.4; for i in int(L / 6): var u := i * 6.0 / L; if fmod(u * 5 + l * 0.37 - s.t * 4, 1.0) > -0.35: var p := a + d * i * 6.0 + o * (y0 * (0.4 + u) + sin(i * 0.5 + l + s.t * 12) * 1.6); draw_line(p.round(), (p + d * 6).round(), Color(C[3 if l % 2 else 2], k), 2 if l == 2 else 1)
 		_: for i in int(L / 12) + 1: _mote(a + d * i * 12.0, s.elem, 9 * k + 1, d.angle(), k)
 
 ## A whip of water from p to q, with its own weight in it.
@@ -75,7 +79,7 @@ func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
 	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
 	pts.append(b); shapes.append({"kind": "bolt", "pts": pts, "elem": elem, "t": 0.0, "len": secs})
-func ghost(s: PixelSprite, elem: String) -> void: shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": to_local(s.global_position), "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})
+func ghost(s: PixelSprite, elem: String) -> void: _back().shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": to_local(s.global_position), "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})
 
 func tick(dt: float) -> void:
 	var keep := []
@@ -112,7 +116,20 @@ func hue(e, k: float) -> Color: # k: 1 = just born, 0 = gone
 	if e is Color: return Color(e, minf(1, k * 2))
 	return Elements.color(e, 3 if k > 0.78 else 2 if k > 0.5 else 1 if k > 0.22 else 0)
 
+## Everything behind the fighters falls back into shadow, and what is about to be struck shows red.
+func _stage() -> void:
+	if game.tense > 0: draw_rect(Rect2(game.cam - Vector2(60, 60), Vector2(760, 480)), Color(0.02, 0.02, 0.06, 0.46 * game.tense))
+	var f := game.boss; if f == null or not is_instance_valid(f): return
+	var k: float = f.coming(); if k < 0: return
+	var a := Tells.area(f.tell, f.position, f.spr.face); if a.size.x <= 0: return
+	var low := minf(a.end.y, game.world.ground(f.position.x)); a = Rect2(a.position.round(), Vector2(a.size.x, maxf(8, low - a.position.y)).round()); var c := Tells.RED
+	draw_rect(a, Color(c, 0.1 + 0.16 * k)); draw_rect(Rect2(a.position.x, a.end.y - a.size.y * k, a.size.x, a.size.y * k), Color(c, 0.13)) # it fills from the ground, and lands when it is full
+	for i in int((a.size.x + a.size.y) / 16) + 1: # hatched, so that it is not only the color that says so
+		var x := i * 16.0 + fmod(game.clock * 26, 16.0); var p := Vector2(minf(x, a.size.x), maxf(0, x - a.size.x)); var q := Vector2(maxf(0, x - a.size.y), minf(x, a.size.y)); if p.x >= 0 and q.y >= 0 and p.y <= a.size.y and q.x <= a.size.x: draw_line(a.position + p, a.position + q, Color(c, 0.2 + 0.16 * k), 2)
+	draw_rect(a, Color(c, 0.55 + 0.45 * k), false, 2)
+
 func _draw() -> void:
+	if self == game.grove: _stage()
 	for s in shapes:
 		match s.kind:
 			"slash": _slash(s)
@@ -162,10 +179,10 @@ func _draw() -> void:
 				var p: Vector2 = s.p + Vector2(0, -22 * (1 - pow(1 - s.t, 3))); var a := minf(1, (1 - s.t) * 3); var font := cut(s.size); var w := font.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size).x; p = (p - Vector2(w / 2, 0)).round()
 				draw_string_outline(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, 4, Color(0.05, 0.03, 0.08, a)); draw_string(font, p, s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, Color(s.c, a))
 			"ghost":
-				draw_set_transform(s.p, 0, Vector2(s.face, 1)); draw_texture_rect_region(s.tex, Rect2(s.off, s.rect.size), s.rect, Color(Elements.color(s.elem, 2), 0.5 * (1 - s.t))); draw_set_transform(Vector2.ZERO)
+				draw_set_transform(s.p, 0, Vector2(s.face, 1)); draw_texture_rect_region(s.tex, Rect2(s.off, s.rect.size), s.rect, Color(Elements.color(s.elem, 2), (0.5 - 0.3 * game.tense) * (1 - s.t))); draw_set_transform(Vector2.ZERO)
 	for b in bits:
 		var k: float = b[4] / b[5]; var z: float = ceilf(b[6] * (0.4 + 0.6 * k)); var c := hue(b[7], k); var fam: String = Elements.FAMILY.get(b[7], "") if b[7] is String and z > 2 else ""
-		if b[7] is String and b[7] == "wind": var tail := Vector2(b[2], b[3]) * 0.045; draw_line(Vector2(b[0], b[1]).round(), (Vector2(b[0], b[1]) - tail).round(), Color(c, 0.75 * k), 2 if z > 2 else 1); continue
+		if b[7] is String and b[7] in ["wind", "gale"]: var tail := Vector2(b[2], b[3]) * 0.045; draw_line(Vector2(b[0], b[1]).round(), (Vector2(b[0], b[1]) - tail).round(), Color(c, 0.75 * k), 2 if z > 2 else 1); continue
 		match fam:
 			"grass": var up := sin(b[4] * 14 + b[0] * 0.1) > 0; draw_rect(Rect2(roundf(b[0] - z * 0.3), roundf(b[1]), z * 1.7 if up else z * 0.8, z * 0.7 if up else z * 1.5), c) # leaves turn over as they fall
 			"water": var v := clampf(absf(b[3]) / 90.0, 0, 2.2); draw_rect(Rect2(roundf(b[0]), roundf(b[1] - v), z - 1, z + v * 2), c); draw_rect(Rect2(roundf(b[0]), roundf(b[1] - v), 1, 2), Elements.color(b[7], 3))
@@ -205,9 +222,11 @@ func _mote(p: Vector2, e: String, z: float, a: float, k: float) -> void:
 		"fire": _tri(p - Vector2(z * 0.5, 0), p + Vector2(0, -z * 1.5), p + Vector2(z * 0.5, 0), hue(e, k * 0.7)); _tri(p - Vector2(z * 0.25, 0), p + Vector2(0, -z * 0.8), p + Vector2(z * 0.25, 0), hue(e, 0.9))
 		"water": draw_circle(p.round(), maxf(1, z * 0.42), hue(e, k * 0.8)); draw_rect(Rect2(p.round() - Vector2(z * 0.3, z * 0.3), Vector2(maxf(1, z * 0.3), maxf(1, z * 0.3))), Elements.color(e, 3))
 		"grass": _tri(p - d * z * 0.8, p + d * z, p + o * z * 0.42, hue(e, k * 0.5)); _tri(p - d * z * 0.8, p + d * z, p - o * z * 0.42, hue(e, 0.72))
+		"wind": # a quill
+			_tri(p - d * z, p + d * z * 1.1, p + o * z * 0.34, hue(e, k * 0.6)); _tri(p - d * z, p + d * z * 1.1, p - o * z * 0.34, hue(e, 0.9))
 		_: draw_rect(Rect2((p - Vector2(z, z) / 2).round(), Vector2(z, z)), hue(e, k))
 
-const SHEET := ["fire", "water", "grass", "azure", "abyss", "elder", "wind"]  ## the rows of rises.png
+const SHEET := ["fire", "water", "grass", "azure", "abyss", "elder", "wind", "gale"]  ## the rows of rises.png
 static var sheets := {}
 static func sheet(n: String) -> Texture2D:
 	if not sheets.has(n): sheets[n] = load("res://assets/sprites/%s.png" % n)

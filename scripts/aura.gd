@@ -78,5 +78,15 @@ func _draw() -> void:
 				var g := clampf(k * 1.9 - h(i + 20) * 0.8, 0, 1); var H := (5 + 11 * h(i + 5)) * g; if H < 1: continue
 				var b := sin(t * 1.4 + i) * 2; _px(x, -H, 2, H + 1, C[0] if i % 3 else C[1]); _px(x + b - 1, -H, 4, 3, C[1]); if g > 0.7 and i % 3 == 0: var f: Color = [Color("f4b4c4"), Color("ffffff"), Color("f0e0a0")][i % 9 / 3]; _px(x + b - 2, -H - 2, 6, 3, f); _px(x + b - 1, -H - 4, 3, 7, f); _px(x + b, -H - 1, 2, 2, Color("ffd86a"))
 			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 74 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), Color("d87c98")][i % 3], sin(q * PI))) # petals
+		"wind", "gale": # the air will not leave him alone
+			var many := 4 if elem == "wind" else 6
+			for r in many: # loops of it, at different heights and speeds
+				var n := 30; var y0 := -tall * (0.08 + 0.86 * r / (many - 1.0)); var R := 17.0 + 7.0 * h(r + 1) + (7.0 if elem == "gale" else 0.0)
+				for i in n:
+					var u := i / float(n); var a := t * (2.2 + h(r) * 1.4) * (1 if r % 2 else -1) + r * 2.1 - u * 3.4; if not _mine(sin(a)) or u > 0.2 + k: continue
+					var w := (0.6 + 2.2 * sin(u * PI)) * minf(1, k * 1.4); _px(cos(a) * R - 1, y0 + sin(a) * 4 - w / 2, 3, w, Color(C[2 if u > 0.4 else 1], 0.9)); if i % 5 == 0: _px(cos(a) * R, y0 + sin(a) * 4 - w / 2, 2, 1, C[3])
+			for i in 6: # quills that never land
+				var a := t * (0.9 + 0.4 * h(i)) + i * 1.05; if not _mine(sin(a)) or h(i + 9) > 0.35 + k: continue
+				var y := -tall * (0.1 + 0.9 * h(i + 2)) + sin(t * 1.9 + i * 2) * 6; _px(cos(a) * (22 + 7 * h(i)), y, 5, 1, C[3]); _px(cos(a) * (22 + 7 * h(i)) + 1, y + 1, 3, 1, C[1])
 
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())

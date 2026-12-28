@@ -5,10 +5,12 @@ class_name Elements
 ##   Elements.reaction("wet", "fire") -> "steam"
 
 const BASE := ["fire", "water", "grass"]
+## Wind stands outside the triangle: nothing beats it and it beats nothing. What it does is carry the others further.
+const ALL := ["fire", "water", "grass", "wind"]
 ## Each element taken as far as it goes. An evolved form is always more of the same thing, never a
 ## different one: ice, lightning, crystal and the rest belong to heroes who are still to come.
-const EVOLVED := {"fire": "azure", "water": "abyss", "grass": "elder"}
-const FAMILY := {"fire": "fire", "water": "water", "grass": "grass", "azure": "fire", "abyss": "water", "elder": "grass"}
+const EVOLVED := {"fire": "azure", "water": "abyss", "grass": "elder", "wind": "gale"}
+const FAMILY := {"fire": "fire", "water": "water", "grass": "grass", "azure": "fire", "abyss": "water", "elder": "grass", "wind": "wind", "gale": "wind"}
 const BEATS := {"fire": "grass", "grass": "water", "water": "fire"}
 const STRONG := 1.5
 const WEAK := 0.7
@@ -16,20 +18,26 @@ const STRONG_GREAT := 1.15  ## against bosses and rivals: they have learned to s
 const REACT_GREAT := 0.6    ## and reactions of the element that beats them do this much
 
 ## The mark each element leaves, and how long it lasts (seconds).
-const MARK := {"fire": "burning", "water": "wet", "grass": "rooted", "azure": "burning", "abyss": "wet", "elder": "rooted"}
-const MARK_TIME := {"burning": 4.0, "wet": 6.0, "rooted": 5.0}
+const MARK := {"fire": "burning", "water": "wet", "grass": "rooted", "azure": "burning", "abyss": "wet", "elder": "rooted", "wind": "swept", "gale": "swept"}
+const MARK_TIME := {"burning": 4.0, "wet": 6.0, "rooted": 5.0, "swept": 5.0}
 const DEEPER := 1.5     ## how much more a reaction does when an evolved form sets it off
 
 const REACTIONS := {
 	"wet+fire": "steam", "burning+water": "steam",
 	"rooted+fire": "wildfire", "burning+grass": "wildfire",
 	"wet+grass": "bloom", "rooted+water": "bloom",
+	"burning+wind": "firestorm", "swept+fire": "firestorm",
+	"wet+wind": "squall", "swept+water": "squall",
+	"rooted+wind": "seedstorm", "swept+grass": "seedstorm",
 }
 ## name on screen, damage as a share of the blow that set it off, radius it reaches, what it does
 const REACTION := {
 	"steam": {"title": "STEAM BURST", "dmg": 1.4, "radius": 62.0, "stun": 1.1, "color": Color("e9f3f5")},
 	"wildfire": {"title": "WILDFIRE", "dmg": 1.0, "radius": 88.0, "spread": "burning", "color": Color("ff9a2e")},
 	"bloom": {"title": "OVERGROWTH", "dmg": 0.7, "radius": 70.0, "hold": 2.2, "heal": 6.0, "color": Color("b9c46a")},
+	"firestorm": {"title": "FIRESTORM", "dmg": 0.9, "radius": 132.0, "spread": "burning", "color": Color("ffb45a")},
+	"squall": {"title": "SQUALL", "dmg": 0.8, "radius": 132.0, "spread": "wet", "lift": 260.0, "color": Color("a8e4f0")},
+	"seedstorm": {"title": "SEEDSTORM", "dmg": 0.7, "radius": 132.0, "spread": "rooted", "hold": 1.0, "heal": 4.0, "color": Color("d8d890")},
 }
 ## dark, main, light, hot
 const COLORS := {
@@ -39,13 +47,14 @@ const COLORS := {
 	"azure": [Color("2430a8"), Color("3f6cff"), Color("a4d0ff"), Color("ffffff")],
 	"abyss": [Color("0c2444"), Color("1f7a98"), Color("54e0e4"), Color("e8ffff")],
 	"elder": [Color("4a3a30"), Color("8c8246"), Color("f0b0bc"), Color("fff0ee")],
-	"wind": [Color("7c7090"), Color("cdbfae"), Color("fbeed2"), Color("ffffff")], ## nobody's yet: only the sky's own
+	"wind": [Color("7c7090"), Color("cdbfae"), Color("fbeed2"), Color("ffffff")],
+	"gale": [Color("3a2468"), Color("8464c8"), Color("cdb4f8"), Color("ffffff")],
 }
 ## Damage multiplier of `att` against a target of element `def` ("" = none).
 static func matchup(att: String, def: String, great := false) -> float:
 	var a: String = FAMILY.get(att, "")
 	if a == "" or def == "": return 1.0
-	if BEATS[a] == def: return STRONG if not great else STRONG_GREAT
+	if BEATS.get(a, "-") == def: return STRONG if not great else STRONG_GREAT
 	if BEATS.get(def, "") == a: return WEAK
 	return 1.0
 

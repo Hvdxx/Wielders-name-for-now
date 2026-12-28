@@ -167,7 +167,7 @@ def hedge(c, i): # thorns, all the way across
 
 
 if __name__ == '__main__':
-    R = (jaw, fist, phoenix, lambda c, i: phoenix(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), ray, sapling, serpent, blow, lion, wyrm, shark, tentacle, breaker, hedge); A = Image.new('RGBA', (W * 6, H * len(R))); B = A.copy()
+    R = (jaw, fist, phoenix, lambda c, i: phoenix(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), ray, sapling, serpent, blow, lion, wyrm, shark, tentacle, breaker, hedge, lambda c, i: phoenix(c, i, more(ramp('#4c4064', '#786c8c', '#a89cac', '#d8c8c0', '#f0e2d0', '#fff6e4', '#ffffff')), more(ramp('#2c2440', '#4a3e60', '#706488')))); A = Image.new('RGBA', (W * 6, H * len(R))); B = A.copy()
     for j, fn in enumerate(R):
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); A.paste(c.image(), (i * W, j * H)); B.paste(c.glow_image(), (i * W, j * H))
     for im, n in ((A, 'calls_blue'), (B, 'calls_blue_glow')): q = np.asarray(im).copy(); q[..., :3] = q[..., [2, 1, 0]]; q[:H * 7] = 0; q[H * 10:] = 0; Image.fromarray(q).save(f'{OUT}/{n}.png', optimize=True)  # fire burning blue is the same fire
