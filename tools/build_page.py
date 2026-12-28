@@ -10,7 +10,7 @@ ICONS = base64.b64encode(open(f'{R}/../assets/scenery/signs.png', 'rb').read()).
 open(P + '/index.html', 'w').write(f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Wielders</title>
-<meta name="claude:search" content="A side-view pixel art action roguelite. Choose a hero of fire, water or grass, roam a dark open world in both directions, level up, grow a skill tree, earn the other two heroes, combine elements into reactions, let your element all the way out and face a boss. Plays with keys, a controller or touch.">
+<meta name="claude:search" content="A side-view pixel art action roguelite. Choose a hero of fire, water, grass or wind, roam a dark open world in both directions, level up, grow a skill tree, earn the other three heroes, combine elements into reactions, let your element all the way out and face a boss. Plays with keys, a controller or touch.">
 <style>
 html,body{{margin:0;height:100%;background:#0b1013;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}}
 canvas{{display:block;position:absolute;inset:0;outline:0}}
@@ -23,11 +23,11 @@ const load = document.getElementById('load'), say = load.querySelector('p'), rea
 // the picture: a different one from last time, every time
 let last = null, at = 0; try {{ last = localStorage.getItem('wielders.loading'); at = +localStorage.getItem('wielders.loadingAt'); }} catch (e) {{}}
 const pick = last === '0' ? 1 : last === '1' ? 0 : Math.floor(Math.random() * 2); try {{ localStorage.setItem('wielders.loading', pick); localStorage.setItem('wielders.loadingAt', Date.now()); }} catch (e) {{}}
-const g = document.getElementById('art').getContext('2d'), art = new Image(), SIGNS = new Image(), HUE = ['#f59a36', '#7fd6de', '#a9ae5c'], AT = [.2, .55, .92]; SIGNS.src = 'data:image/png;base64,{ICONS}'; let goal = 0, k = 0, on = true, t0 = performance.now(); art.src = 'load_' + pick + '.png'; g.imageSmoothingEnabled = false;
-// the bar is a root that grows across the dark and wakes the three signs as it reaches them
+const g = document.getElementById('art').getContext('2d'), art = new Image(), SIGNS = new Image(), COL = [0, 1, 2, 6], AT = [.16, .42, .68, .94]; SIGNS.src = 'data:image/png;base64,{ICONS}'; let goal = 0, k = 0, on = true, t0 = performance.now(); art.src = 'load_' + pick + '.png'; g.imageSmoothingEnabled = false;
+// the bar is a root that grows across the dark and wakes the four signs as it reaches them
 const draw = (t) => {{ if (!on) return; k += (goal - k) * .06; const f = Math.floor((t - t0) / 143) % 4; if (art.complete && art.naturalWidth) g.drawImage(art, f % 2 * 640, (f >> 1) * 360, 640, 360, 0, 0, 640, 360);
 for (let x = 0; x < 260 * k; x++) {{ const y = 334 + Math.round(Math.sin(x * .09) * 3 + Math.sin(x * .031) * 2); g.fillStyle = '#5e4532'; g.fillRect(190 + x, y, 1, 3); g.fillStyle = '#a88a5e'; g.fillRect(190 + x, y, 1, 1); if (x % 23 === 11) {{ g.fillStyle = '#7f8a44'; g.fillRect(190 + x, y - 4, 2, 4); }} }}
-if (SIGNS.complete && SIGNS.naturalWidth) AT.forEach((a, i) => g.drawImage(SIGNS, i * 28, k >= a ? 28 : 112, 17, 17, Math.round(190 + a * 260) - 9, 309, 17, 17)); requestAnimationFrame(draw); }}; requestAnimationFrame(draw);
+if (SIGNS.complete && SIGNS.naturalWidth) AT.forEach((a, i) => g.drawImage(SIGNS, COL[i] * 28, k >= a ? 28 : 112, 17, 17, Math.round(190 + a * 260) - 9, 309, 17, 17)); requestAnimationFrame(draw); }}; requestAnimationFrame(draw);
 // the engine arrives squeezed: hand it over unpacked when it is asked for
 window.fetch = (u, o) => String(u.url || u).includes('index.wasm') ? real('engine.bin').then((r) => {{ if (!r.ok) throw new Error('engine ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), {{ headers: {{ 'Content-Type': 'application/wasm' }} }}); }}) : real(u, o);
 const cfg = {cfg}; cfg.canvas = document.getElementById('canvas'); cfg.serviceWorker = undefined;
