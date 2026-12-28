@@ -1,7 +1,8 @@
 class_name Hall
 extends Node2D
 ## A room inside a shrine (painted by tools/build_halls.py, rules in Puzzle). It lies far past the end of the
-## world; the camera holds still on it, nobody can fly in here, and nothing in it can hurt you.
+## world and the camera holds still on it. First whoever is waiting inside, then the riddle, then what the shrine sends (the keeper),
+## and then the crystal, which has to be broken open. stage_: ambush, puzzle, keeper, crystal, over.
 const X := 20000.0
 const DOOR := 50.0
 var game: Game
@@ -20,6 +21,15 @@ var bot_i := 0
 var bot_t := 0.0
 var plan := []
 var duel := false         ## a fight, not a riddle
+var stage_ := "ambush"
+var rest_ := 1.2          ## a breath before the next thing
+var quiet := 10.0         ## how much longer you are left alone with the riddle
+var due := 0              ## how many are still to come in
+var keeper: Foe = null
+var index := 0            ## which shrine this is
+func lv() -> int: return maxi(1, mini(Save.run.level, game.world.foe_level(back_to) + 2 + int(Save.run.depth.get(str(data.at), 0))))
+## Somebody in here wants a fight.
+func busy() -> bool: return won_t < 0 if duel else due > 0 or game.foes.any(func(q): return q.state != "dead")
 var rival: Rival = null
 var back: Texture2D       ## kept, because a drawing does not hold on to its picture
 static var bits: Texture2D = load("res://assets/scenery/hall.png")
@@ -28,7 +38,7 @@ static var slabs: Texture2D = load("res://assets/scenery/hall_slabs.png")
 func begin(g: Game, d: Dictionary) -> Hall:
 	back = load("res://assets/scenery/hall_%s.png" % d.elem); game = g; data = d; back_to = float(d.at); puz = Puzzle.new().setup(d); position = Vector2(X, 0); z_index = 0; flare = range(puz.count()).map(func(_i): return 0.0); turn = flare.duplicate(); level = puz.state.map(func(v): return float(v)) if puz.kind == "tide" else []; plan = puz.solve()
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
-	duel = d.kind == "duel"
+	duel = d.kind == "duel"; if not duel: index = Puzzle.HALLS.find(d); due = 5 + mini(7, lv() / 2)
 	if not duel and data.boon in Save.run.boons: won_t = 99.0; puz.solved = true; if puz.kind == "tide": puz.state = data.goal.duplicate(); level = data.goal.map(func(v): return float(v))
 	return self
 
@@ -50,8 +60,9 @@ func pick() -> int:
 		var d := ((spot(n) - p) * Vector2(1, 0.8)).length(); if d < d0: d0 = d; best = n
 	return best
 
+## You put your hand to it. Only that works a riddle: what flies about in a fight does not count.
 func strike() -> void:
-	if duel: return
+	if duel or stage_ != "puzzle": return
 	if lock > 0 or puz.solved or puz.kind == "order" and show_t < 90: return
 	var n := pick(); if n < 0: return
 	lock = 0.3; flare[n] = 1.0; var p := spot(n) + position; var e: String = data.elem; var r := puz.hit(n)
@@ -62,7 +73,7 @@ func strike() -> void:
 		_: game.sfx.hit("fire", -3, 0.8 + n * 0.1); game.glow.jet(p + Vector2(0, -14), Vector2(0, -1), e, 14, 220, 0.4, -40)
 	if puz.kind == "climb": for i in data.pods[n].kill: var l: Array = data.leaves[i]; game.glow.burst(Vector2(l[0] + l[2] / 2.0, l[1]) + position, Color("8a6c4a"), 12, 90, 0, 3, 0.7)
 	match r:
-		"wrong": game.sfx.hit("select", 2, 0.45); game.shake(5); show_t = -0.8; for i in flare.size(): flare[i] = 0.0
+		"wrong": due += 3; game.sfx.hit("select", 2, 0.45); game.shake(5); show_t = -0.8; for i in flare.size(): flare[i] = 0.0
 		"turn": if puz.kind == "order": show_t = -0.9; game.sfx.hit("ready", -2)
 		"done": _done()
 
@@ -77,16 +88,38 @@ func _duel(dt: float) -> void:
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
 
 func _done() -> void:
-	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.ALL.find(data.elem)]].name.capitalize()}, "t": -0.6}
+	won_t = 0.0; stage_ = "keeper"; rest_ = 3.4; due = 0; for q in game.foes: if q.state != "dead": q.die(1)
+	Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": "", "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.ALL.find(data.elem)]].name.capitalize()}, "t": -0.6}
 	for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
 	game._heal_all()
 
+## One thing after another. Nothing in here is given away.
+func _stages(dt: float) -> void:
+	rest_ -= dt; var live := game.foes.filter(func(q): return q.state != "dead").size(); if rest_ > 0: return
+	if due > 0 and live < 7: due -= 1; rest_ = 0.14; var x := position.x + clampf((game.hero.position.x - position.x) + (1 if randf() < 0.5 else -1) * randf_range(120, 330), 90, 600); game.spawn(Horde.who(lv(), randf()), data.elem if data.elem != "wind" and randf() < 0.6 else Elements.BASE.pick_random(), x, lv()).thin(Horde.MOB); return
+	match stage_:
+		"ambush": if live == 0 and due == 0: stage_ = "puzzle" if not puz.solved else "keeper"; rest_ = 1.0; if stage_ == "puzzle": game.hud.shout("NOW THE RIDDLE", data.elem); show_t = -1.2
+		"puzzle": # it does not leave you alone with it for long, except where you have to climb
+			if puz.kind != "climb" and live == 0: quiet -= dt; if quiet <= 0: quiet = 12.0; due = 2 + mini(3, lv() / 4)
+		"keeper":
+			if keeper == null: _wake()
+			elif not is_instance_valid(keeper) or keeper.state == "dead": game.boss = null; stage_ = "crystal"; rest_ = 1.4; game.sfx.music("field"); game.sfx.hit("win", 1); for q in game.foes: if q.state != "dead": q.die(1)
+		"crystal":
+			var e: String = game.hero.kit.elem; if index in Save.run.finds[e]: _over(); return # that hero has had theirs
+			if game.spoils.stone.is_empty() and game.spoils.held.is_empty(): game.spoils.offer(e, index, position + Vector2(338, 262)); game.sfx.hit("crystal", 0, 0.8); game.hud.shout("BREAK IT OPEN", e); rest_ = 0.4
+			stage_ = "stone"
+		"stone": if game.spoils.stone.is_empty(): _over()
+func _wake() -> void:
+	keeper = game.spawn("keeper", data.elem, position.x + (500 if game.hero.position.x - position.x < 330 else 150), lv()); keeper.top *= 1.0 + 0.09 * (lv() - 1); keeper.hp = keeper.top; game.boss = keeper; game.heal(0.3); game.sfx.music("boss"); game.sfx.hit("roar", 3, 0.7); game.shake(14); game.lens.shock(3); game.blaze(keeper.mid, data.elem, 2.0); game.hud.banner("THE WALKING SHRINE", "You solved it. Now it would like a word", data.elem)
+func _over() -> void:
+	stage_ = "over"; won_t = maxf(won_t, 6.0); Save.run.depth[str(data.at)] = int(Save.run.depth.get(str(data.at), 0)) + 1; Save.run.open.erase(data.at); game.spoils.scatter(position + Vector2(338, 240), game.hero.kit.elem, int(round(Horde.pay(lv(), int(Save.run.depth[str(data.at)])) * Spoils.times(Save.run.heat)))); Save.write()
+
 func tick(dt: float) -> void:
 	if duel: _duel(dt); return
-	t += dt; lock -= dt; puz.tick(dt); near_ = pick() if not puz.solved else -1; if won_t >= 0: won_t += dt
+	t += dt; lock -= dt; puz.tick(dt); _stages(dt); near_ = pick() if not puz.solved and stage_ == "puzzle" else -1; if won_t >= 0: won_t += dt
 	for i in flare.size(): flare[i] = move_toward(flare[i], 0.0, dt * 2.2); turn[i] = move_toward(turn[i], 0.0, dt * 6)
 	for i in level.size(): level[i] = move_toward(level[i], float(puz.state[i]), dt * 5)
-	if puz.kind == "order" and not puz.solved and show_t < 90: # the fires go through it, one after another
+	if puz.kind == "order" and not puz.solved and show_t < 90 and stage_ == "puzzle": # the fires go through it, one after another
 		var was := int(floor(show_t / 0.55)); show_t += dt; var now := int(floor(show_t / 0.55))
 		if now != was and now >= 0 and now < puz.long: flare[data.seq[now]] = 1.0; game.sfx.hit("fire", -5, 0.8 + data.seq[now] * 0.1)
 		if now > puz.long: show_t = 99.0; puz.fresh = false
@@ -95,7 +128,7 @@ func tick(dt: float) -> void:
 	if puz.kind == "climb": for i in data.leaves.size(): if puz.state[i] > 0: var l: Array = data.leaves[i]; game.world.extra.append([X + l[0], l[1], float(l[2])])
 	var h := game.hero; var p := h.position - position
 	if puz.kind == "climb" and not puz.solved: var g: Array = data.stones[data.goal]; if h.ground and absf(p.y - g[1]) < 3 and absf(p.x - g[0] - g[2] / 2.0) < 30: puz.reach_goal(); _done()
-	var use: bool = game.input.get("use", false); game.hud.near = "door" if p.x < DOOR + 34 and p.y > 290 else "work" if near_ >= 0 else ""
+	var use: bool = game.input.get("use", false); game.hud.near = "door" if p.x < DOOR + 34 and p.y > 290 and not busy() else "work" if near_ >= 0 else ""
 	if use and game.hud.near == "door": game.leave_hall(); return
 	if use: strike()
 	if randf() < dt * 14: # the air of the place
@@ -132,15 +165,16 @@ func _draw() -> void:
 			for i in data.leaves.size(): if puz.state[i] > 0 or done: var left: float = puz.state[i]; var l: Array = data.leaves[i]; if left > 1.6 or done or fmod(left, 0.2) > 0.08: _slab(l, true, minf(1, (left if left < 9000 else 9.0) * 4) if not done else 1.0)
 			for n in data.pods.size(): if there(n) or done: _cell(13 if flare[n] > 0.05 else 12, Vector2(data.pods[n].x, data.pods[n].y + 1), Color.WHITE)
 			var g: Array = data.stones[data.goal]; var at := Vector2(g[0] + g[2] / 2.0, g[1] + 1); draw_texture_rect(Game.haze, Rect2(at + Vector2(-40, -72), Vector2(80, 80)), false, Color(1, 0.85, 0.4, 0.3 + 0.15 * glow_)); _cell(15 if done else 14, at)
-	if near_ >= 0 and not (F == "order" and show_t < 90): var p := spot(near_); var c := Elements.color(e, 3); for q in 4: var d: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][q] * (31 + sin(t * 6) * 1.5); draw_rect(Rect2((p + d - Vector2(7 if d.x > 0 else 0, 1)).round(), Vector2(8, 2)), c); draw_rect(Rect2((p + d - Vector2(1, 7 if d.y > 0 else 0)).round(), Vector2(2, 8)), c)
+	if near_ >= 0 and not busy() and not (F == "order" and show_t < 90): var p := spot(near_); var c := Elements.color(e, 3); for q in 4: var d: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][q] * (31 + sin(t * 6) * 1.5); draw_rect(Rect2((p + d - Vector2(7 if d.x > 0 else 0, 1)).round(), Vector2(8, 2)), c); draw_rect(Rect2((p + d - Vector2(1, 7 if d.y > 0 else 0)).round(), Vector2(2, 8)), c)
 	if won_t >= 0 and won_t < 6: # what it taught you, coming down into your hands
 		var k := minf(1, won_t / 1.6); var p := Vector2(330, 120).lerp(game.hero.mid - position, k * k * (3 - 2 * k)); var a := 1 - clampf(won_t - 1.6, 0, 1); draw_texture_rect(Game.haze, Rect2(p - Vector2(50, 50), Vector2(100, 100)), false, Color(Elements.color(e, 2), 0.7 * a)); draw_circle(p, 6 * a, Elements.color(e, 3))
 
 ## The bot's way through: walk to the next thing, and work it. Climbs one leaf at a time.
 func play(dt: float) -> void:
 	var I := game.input; var h := game.hero; var p := h.position - position; bot_t -= dt; I.hold_jump = true
-	if game.opts.has("log") and fmod(t, 1.0) < dt: print("t=%.0f at %s step %d of %s" % [t, p.round(), bot_i, plan])
-	if puz.solved or duel: I.hold_jump = false; I.x = -1.0 if won_t > 3.0 else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
+	if stage_ == "stone" and not game.spoils.stone.is_empty(): var d_: float = game.spoils.stone.p.x - h.position.x; I.hold_jump = false; I.x = signf(d_) if absf(d_) > 34 or signf(d_) != h.spr.face else 0.0; I.attack = absf(d_) < 60 and randf() < 0.3; return
+	if stage_ not in ["puzzle", "over"] and not duel: return
+	if puz.solved or duel: I.hold_jump = false; I.x = -1.0 if won_t > 3.0 and game.spoils.loose.is_empty() else 0.0; I.use = won_t > 3.0 and p.x < DOOR + 20; return
 	if puz.kind == "order" and show_t < 90: return
 	if bot_i >= plan.size(): plan = puz.solve(); bot_i = 0; if plan.is_empty(): return
 	var a = plan[bot_i]

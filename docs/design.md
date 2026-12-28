@@ -97,15 +97,15 @@ None is an arc or a ring (`tools/build_sweeps.py`): wings, claws and an eruption
 ## Shrines at work
 Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
 
-**Every shrine has a door.** Inside is one still room with a riddle (`scripts/puzzle.gd` holds the rules, the answers and the eight halls; `scripts/hall.gd` the room; `tools/build_halls.py` the pictures). Five kinds: *order* (fires to repeat), *flip* (a blow turns a brazier and its neighbours), *pipes* (turn the pieces until the water runs), *tide* (each wheel lifts its own column and the next), *climb* (seeds grow leaves that wither, or pull others down). Nothing in there can hurt you; nobody flies, and there is one jump, so every step is at most 56 up and 58 across. `Puzzle.solve()` finds an answer: the tests use it on every hall, and the bot plays them (`hall=0..7 bot`).
+**Every shrine has a door, and it is shut** until you have beaten what comes round it (*The loop*). Inside is one room with a riddle (`scripts/puzzle.gd` holds the rules, the answers and the eight halls; `scripts/hall.gd` the room; `tools/build_halls.py` the pictures). Five kinds: *order* (fires to repeat), *flip* (a blow turns a brazier and its neighbours), *pipes* (turn the pieces until the water runs), *tide* (each wheel lifts its own column and the next), *climb* (seeds grow leaves that wither, or pull others down). Nobody flies, and there is one jump, so every step is at most 56 up and 58 across. `Puzzle.solve()` finds an answer: the tests use it on every hall, and the bot plays them (`hall=0..7 bot`).
 
-Each teaches something no tree has, one to its own element: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
+Each teaches something no tree has, one to its own element: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Undertow (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
 
 ## The skill tree
 Fifteen things to learn, and every one is a move (`Trees.SHAPE`). Six great ones cost two points. Plain numbers (damage, reach, cooldowns, longer form) are not choices, so they come with levels for nothing (`Trees.GROWS`).
 
 ## The great arts
-One each, on their own key (I), and the same art, larger, is the skill of the form (`Hero.great`, `tools/build_greats.py`). Ashka's **White Heat**: there and back through everyone, ending among them, and then it goes up. Maren's **Leviathan**: a sphere of water lifts them off the ground and something comes up through it. Linden's **The Old Hands**: two hands of root rise on either side and clap. No full-screen flash on these; the drawing is the point.
+One each, on their own key (I), and the same art, larger, is the skill of the form (`Hero.great`, `tools/build_greats.py`). Ashka's **White Heat**: there and back through everyone, ending among them, and then it goes up. Maren's **Riptide**, Linden's **Wild Hunt** and Kestrel's **Thousand Cuts** put them in the middle of it in the same way (*The loop*). No full-screen flash on these; the drawing is the point.
 
 ## Gifts belong to their element
 What a shrine teaches works only for the hero of that shrine's element (`Puzzle.works`). When heroes trade places, whatever the last one had around them (bubble, embers, companion, warmth) goes with them (`Game.leave_behind`). Trophies from the great ones are plain strength and belong to everyone.
@@ -157,7 +157,7 @@ A boss says what it is about to do. `Tells.ALL` gives every one of its moves a n
 
 ## Wind
 
-Kestrel fights with two fans and is won over in the High Aerie. Wind takes no side in the triangle: nothing is weak to it, nothing resists it. What it does is carry: on a burning, soaked or rooted foe it sets off a firestorm, a squall or a seedstorm, which spreads to everyone near. In flight only climbing costs Kestrel anything. The evolved form is the Tempest.
+Kestrel is a swordsman in a straw hat and a blank mask, with a torn scarf that never comes down, and is won over in the High Aerie. Wind takes no side in the triangle: nothing is weak to it, nothing resists it. What it does is carry: on a burning, soaked or rooted foe it sets off a firestorm, a squall or a seedstorm, which spreads to everyone near. In flight only climbing costs Kestrel anything. The evolved form is the Tempest.
 
 ## Falling
 
@@ -177,22 +177,29 @@ Kestrel fights with two fans and is won over in the High Aerie. Wind takes no si
 
 ## The loop
 
-**Leave the fire > hunt > push on, or turn back > bank it at a fire > temper a move > pick the next hunt.** The question all of it asks: do I rest now, or go one more fight? Rules and numbers: `scripts/spoils.gd`.
+**The fun is in the crowd, so everything leads to a bigger fight.** Horde > shrine > crystal > weapon > a harder horde. Rules: `scripts/horde.gd`, `scripts/hall.gd`, `scripts/arms.gd`, `scripts/spoils.gd`.
 
-**Everyone looks for their own.** You see only the treasure of whoever you are playing.
+1. **Hordes.** All eight shrines are shut, and each is the middle of an arena. Press F at the door: the ways out close and three waves come in, 14 to 60 at a time, up to 24 of them on you at once. The last wave has a chief. One of many has about half the health and half the bite of one met alone.
+2. **Kills feed you.** Every kill takes 1.1 seconds off your great art and a little off the rest. Kills within 3 seconds of each other are a streak, and streaks heal.
+3. **The shrine.** Open now: an ambush, then its riddle (F works it; more of them drop in while you think, except on the climbs), then the **Walking Shrine**, which is what was guarding it. Then the crystal comes down and you break it open.
+4. **Crystals.** One in every shrine for each element, eight each: +10 health and +2% strength for good. There is no other way to get one. The shrine shuts again, and its next horde is larger.
+5. **Weapons.** Three to each hero. The first crystal of their element brings the second weapon, the third brings the third. Chosen at any fire.
 
-| Hero | Lying about | In | Great find (6 each, once only) |
+| Hero | Their own | At 1 crystal | At 3 crystals |
 |---|---|---|---|
-| Fire | Embers | burnt stumps | Undying Ember |
-| Water | Frozen Tears | ice | Frozen Heart |
-| Grass | Heartseeds | brambles | First Seed |
-| Wind | Forbidden Feathers | the air | Forbidden Wind |
+| Ashka | Iron Fists | Slag: greatsword, burns the ground | Twin Cinders: chain blades, drag them in |
+| Maren | Tide Song | The Drowned Fork: trident, goes through a line | Moon Rings: thrown, and come back |
+| Linden | Rootstaff | The Stump: maul, knocks everyone down | Harvest: scythe, heals with each cut |
+| Kestrel | The Long Wind | War Fans: every stroke sends a blade ahead | Kite Spear: glaive, lifts what it touches |
 
-- **Carried, it helps at once**: +1% strength each, up to 30%. Resting banks it, and the strength goes.
-- **Heat**: each kill without a rest adds to a multiplier, up to x3, on all you find. From x2 worse things come, edged in gold, worth three.
-- **Falling** drops what you carried where you fell, under a beam of light. Fall again before you reach it and it is gone.
-- **Hunts**: three at every fire, one of each sort (a name, a nest, a search). The pay is carried, not banked: you still have to get it home.
-- **Tempers**: five for each hero. They change what a move does, never only a number. The first costs 20, and each one after it 30 more.
-- **Great finds**: they hum when you are near, take three blows from the hero they belong to, and give +10 health and +2% strength for good. The world goes dark and waits while it is held up. Seen by the others too, but grey, so that you know to come back.
+A test holds every string to about the same damage a second, so a weapon is a way of fighting and never simply better.
+
+**Treasure** (Embers, Frozen Tears, Heartseeds, Forbidden Feathers) comes only from fighting. Nothing lies about. Carried, +1% strength each up to 30%; rest to bank it; fall and you have one chance to fetch it. Heat, hunts and tempers are as they were: heat multiplies what drops and brings gold-edged foes, each blow you take cools it, three hunts at every fire, five tempers to each hero (20, and 30 more each time).
+
+**Great arts put the hero in the middle of it.** White Heat was the best thing in the game because he *is* the attack. So: Maren becomes the wave (Riptide), Linden goes from one to the next on a vine and ties them together (Wild Hunt), Kestrel vanishes and every cut lands at once (Thousand Cuts). Learned at level 3. In a form each ends with what it used to be: the leviathans, the hands, the falcon.
+
+**Fire and wind feed each other.** Each lands half as hard again on what the other has marked. Wind on fire: a **fire tornado** that walks about and pulls them in. Fire on wind: **flashover**, a chain of explosions.
+
+**Fire is kept low**: smaller, thinner and behind the fighters (`Fx.FIRE_Z`, `FIRE_A`), and no stroke is ever larger than you can see past.
 
 **Next: the Turning.** Beating the Warden should make the world harder, lean it to one element, and bring someone new.

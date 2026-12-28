@@ -17,7 +17,7 @@ const HALLS := [
 	{"at": 2820, "elem": "fire", "kind": "flip", "name": "THE FIVE BRAZIERS", "hint": "Every blow turns a fire and its neighbours. Light them all", "boon": "afterglow", "n": 5, "start": [0, 1, 1, 1, 0]},
 	{"at": 4380, "elem": "grass", "kind": "climb", "name": "THE JEALOUS VINES", "hint": "What one seed raises, another pulls down", "boon": "gleaning", "leaves": [[150, 246, 84], [286, 246, 84], [424, 192, 84], [286, 138, 84]], "stones": [[424, 86, 84]], "pods": [{"x": 118, "y": 300, "on": -1, "grow": [0, 1], "kill": [2], "secs": 0.0}, {"x": 560, "y": 300, "on": -1, "grow": [2], "kill": [0], "secs": 0.0}, {"x": 488, "y": 192, "on": 2, "grow": [3], "kill": [1], "secs": 0.0}], "goal": 0},
 	{"at": 5700, "elem": "water", "kind": "tide", "name": "THE FOUR TIDES", "hint": "Each wheel lifts its own water and the next. Bring all to the gold line", "boon": "echo", "n": 4, "start": [1, 0, 2, 1], "goal": [3, 2, 2, 3]},
-	{"at": 8220, "elem": "wind", "kind": "climb", "name": "THE HANGING GARDEN", "hint": "Be quick. Up here nothing holds on for long", "boon": "wings", "leaves": [[440, 246, 80], [306, 192, 80], [172, 246, 80], [172, 138, 80], [306, 86, 80]], "stones": [[440, 86, 90]], "pods": [{"x": 556, "y": 300, "on": -1, "grow": [0], "kill": [], "secs": 6.5}, {"x": 460, "y": 246, "on": 0, "grow": [1], "kill": [], "secs": 6.0}, {"x": 326, "y": 192, "on": 1, "grow": [2, 3], "kill": [0], "secs": 6.5}, {"x": 192, "y": 138, "on": 3, "grow": [4], "kill": [2], "secs": 6.0}], "goal": 0},
+	{"at": 8220, "elem": "wind", "kind": "climb", "name": "THE HANGING GARDEN", "hint": "Be quick. Up here nothing holds on for long", "boon": "wings", "leaves": [[430, 246, 96], [298, 192, 96], [168, 246, 92], [168, 138, 92], [298, 86, 96]], "stones": [[432, 86, 98]], "pods": [{"x": 556, "y": 300, "on": -1, "grow": [0], "kill": [], "secs": 8.0}, {"x": 460, "y": 246, "on": 0, "grow": [1], "kill": [], "secs": 7.5}, {"x": 326, "y": 192, "on": 1, "grow": [2, 3], "kill": [0], "secs": 8.0}, {"x": 192, "y": 138, "on": 3, "grow": [4], "kill": [2], "secs": 6.0}], "goal": 0},
 ]
 ## Whose a gift is: only a hero of that element can use it.
 static func whose(boon: String) -> String:
@@ -29,7 +29,7 @@ const BOONS := {
 	"still": {"name": "STILL WATER", "gives": "Dash through a blow and time slows down"},
 	"spring": {"name": "SECOND SPRING", "gives": "A killing blow leaves you standing, once every two minutes"},
 	"cinder": {"name": "CINDER STEP", "gives": "Your dash bursts into flame where it starts and where it ends"},
-	"riptide": {"name": "RIPTIDE", "gives": "Heavy blows drag everyone near into them"},
+	"riptide": {"name": "UNDERTOW", "gives": "Heavy blows drag everyone near into them"},
 	"afterglow": {"name": "AFTERGLOW", "gives": "Each kill warms you: 25% more damage for five seconds"},
 	"gleaning": {"name": "GLEANING", "gives": "Every twelfth hit in a row heals you"},
 	"echo": {"name": "ECHO", "gives": "Your skill and your arts strike a second time, at half strength"},

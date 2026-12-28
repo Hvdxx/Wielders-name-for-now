@@ -47,7 +47,10 @@ func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
 
 ## Worse than the others, worth three of them, and edged in gold so that you know. k: how much more it can take.
 var bold := false
+var mob := false        ## one of a great many
 var name_ := ""          ## what it is called, if you have come for it
+## One of many: less of it, and less in it. k: Horde.MOB or Horde.MOB_OUT.
+func thin(k: Dictionary) -> Foe: mob = true; cfg = cfg.duplicate(); top *= k.hp; hp = top; cfg.dmg *= k.dmg; cfg.speed *= k.speed; cfg.rest = [cfg.rest[0] * 1.2, cfg.rest[1] * 1.6]; cfg.xp = maxi(1, int(round(cfg.xp * k.xp))); return self
 func embolden(k := 2.2) -> void: bold = true; top *= k; hp = top; cfg = cfg.duplicate(); cfg.dmg *= 1.2
 
 func tick(dt: float) -> void:
@@ -176,7 +179,7 @@ func _move(dt: float, d: float) -> void:
 	spr.play("run", 0.6 * cfg.speed / maxf(24, absf(vel.x)) if absf(vel.x) > 8 else 0.9, true, false) if absf(vel.x) > 8 else spr.play("idle", 0.9, true, false)
 
 func _attack(a: float) -> void:
-	hit = false; if not cfg.has("boss"): game.sfx.hit("warn", -6); game.glow.number(position + Vector2(0, -cfg.h - 8), "!", Elements.color(elem, 2), 16)
+	hit = false; if not cfg.has("boss"): game.sfx.hit("warn", -6 if not mob else -14); if not cfg.has("boss") and not mob: game.glow.number(position + Vector2(0, -cfg.h - 8), "!", Elements.color(elem, 2), 16)
 	match kind:
 		"imp": _go("wind"); spr.play("windup", cfg.wind)
 		"spitter": act = "spit"; _go("strike"); spr.play("spit", 0.95)
@@ -185,6 +188,12 @@ func _attack(a: float) -> void:
 		"toad": act = "hop"; _go("strike"); spr.play("leap", 1.0)
 		"shell": act = "bash"; _go("strike"); spr.play("bash", 0.95)
 		"brute": act = "smash"; _go("strike"); spr.play("smash", 1.15)
+		"keeper":
+			var opts := ["smash", "smash", "leap"] if a < 110 else ["leap", "vents", "closing"]
+			if phase > 0: opts.append("vents")
+			opts.erase(act); act = opts[randi() % opts.size()]; warn_(act); var dk: float = cfg.dmg * (1 + (level - 1) * 0.085) * 0.8
+			if act in ["vents", "closing"]: call("pat_" + act, dk, "roar"); return
+			_go("strike"); spr.play("smash", (1.2 if act == "leap" else 1.05) - 0.12 * phase); if act == "leap": vel = Vector2(clampf((game.hero.position.x - position.x) * 1.15, -300, 300), -400)
 		"warden":
 			var opts := ["swipeR", "smash", "orbs"] if a < 96 else ["orbs", "leap", "smash"]
 			if phase > 0: opts.append_array(["rain", "vents", "closing"])
@@ -207,7 +216,7 @@ func _strike(_dt: float) -> void:
 		match act if kind != "imp" else "claw":
 			"claw": g.slash(position + Vector2(f * 8, -18), 24, -1.4 if f > 0 else PI + 1.4, 0.8 if f > 0 else PI - 0.8, elem, 10, 0.2); game.sfx.hit("whoosh", -8, 1.4); _bite(Rect2(position.x + (0 if f > 0 else -40), position.y - 40, 40, 44), dmg)
 			"spit": game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "gust" if elem == "wind" else "fire", -8); var to := (h.mid - mid); var T := clampf(absf(to.x) / 190, 0.4, 1.3); game.shoot({"p": mid + Vector2(f * 12, 0), "v": Vector2(to.x / T, to.y / T - 170 * T), "g": 340.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0}); g.jet(mid + Vector2(f * 12, 0), Vector2(f, -0.4), elem, 8, 110)
-			"smash": game.shake(8 if kind == "warden" else 5); game.sfx.hit("slam", -3); var R := 104 if kind == "warden" else 62; var x := position.x + f * R * 0.45; g.ring(Vector2(x, position.y), R * 0.7, elem, 0.4, 0.25); for i in range(-2, 3): g.spikes(Vector2(x + i * R * 0.24, position.y), elem, (40 if kind == "warden" else 24) - absi(i) * 6, 0.6)
+			"smash": game.shake(8 if cfg.has("boss") else 5); game.sfx.hit("slam", -3); var R := 104 if cfg.has("boss") else 62; var x := position.x + f * R * 0.45; g.ring(Vector2(x, position.y), R * 0.7, elem, 0.4, 0.25); for i in range(-2, 3): g.spikes(Vector2(x + i * R * 0.24, position.y), elem, (40 if cfg.has("boss") else 24) - absi(i) * 6, 0.6)
 			"swipeR": g.sweep({"fire": "claws", "water": "koi", "grass": "frond"}[elem], position + Vector2(f * 30, -50), f, elem, 1.25, 0.36); game.sfx.hit("whoosh", 0, 0.6); _bite(Rect2(position.x + (0 if f > 0 else -112), position.y - 112, 112, 116), dmg)
 			"orbs":
 				game.sfx.hit("roar", -4)
@@ -216,7 +225,7 @@ func _strike(_dt: float) -> void:
 				game.sfx.hit("roar", -4)
 				for i in 7: var x := h.position.x + (i - 3) * 62 + randf_range(-12, 12); game.warn_at(x, 26, 0.75 + i * 0.05, elem, dmg * 0.8)
 			"leap": game.shake(11); game.sfx.hit("slam"); g.ring(position, 120, elem, 0.5, 0.25); game.wave(position, elem, dmg * 0.8)
-		if act == "smash" and kind != "imp": var R2 := 108 if kind == "warden" else 64; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 60, R2 + 14, 66), dmg * 1.2); if kind == "warden" and phase > 0: game.wave(position, elem, dmg * 0.7)
+		if act == "smash" and kind != "imp": var R2 := 108 if cfg.has("boss") else 64; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 60, R2 + 14, 66), dmg * 1.2); if cfg.has("boss") and phase > 0: game.wave(position, elem, dmg * 0.7)
 	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12); _go("move")
 
 func _strike_new(k: float, dmg: float) -> void:
@@ -273,6 +282,9 @@ func reel() -> void: spr.play("stunned", 0.9, true)
 
 ## The boss wears one element at a time, and changes when it is hurt enough.
 func _turn() -> void:
+	if kind == "keeper": # half gone: it stops being patient, and calls for help
+		if phase == 0 and hp < top * 0.5: phase = 1; game.sfx.hit("roar", 2, 0.8); game.shake(12); game.lens.shock(3); game.hud.shout("IT WAKES", elem); for i in 4: game.later(i * 0.15, func(): game.spawn("imp", elem, position.x + (i - 1.5) * 90, level).thin(Horde.MOB))
+		return
 	var p := 0 if hp > top * 0.68 else 1 if hp > top * 0.34 else 2
 	if p == phase: return
 	phase = p; elem = Elements.BASE[(Elements.BASE.find(elem) + 1) % 3]; mark = ""; held = 0; spr.tint = Color(0, 0, 0, 0); var f := spr.face; spr.setup("warden_" + elem); spr.face = f; act = "orbs"; hit = false; _go("strike"); spr.play("roar", 1.3); game.shake(12); game.sfx.hit("transform", -4, 1.4); game.flash(0.3, Elements.color(elem, 2)); game.glow.pillar(position, elem, 0.8, 50); game.title_text("THE WARDEN WEARS " + {"fire": "FIRE", "water": "WATER", "grass": "THE GREEN"}[elem], elem)

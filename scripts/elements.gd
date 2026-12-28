@@ -20,13 +20,15 @@ const REACT_GREAT := 0.6    ## and reactions of the element that beats them do t
 ## The mark each element leaves, and how long it lasts (seconds).
 const MARK := {"fire": "burning", "water": "wet", "grass": "rooted", "azure": "burning", "abyss": "wet", "elder": "rooted", "wind": "swept", "gale": "swept"}
 const MARK_TIME := {"burning": 4.0, "wet": 6.0, "rooted": 5.0, "swept": 5.0}
+const FAN := 1.5        ## fire and wind feed each other: each lands this much harder on what the other has marked
+static func feeds(mark: String, e: String) -> bool: return mark == "burning" and FAMILY.get(e, "") == "wind" or mark == "swept" and FAMILY.get(e, "") == "fire"
 const DEEPER := 1.5     ## how much more a reaction does when an evolved form sets it off
 
 const REACTIONS := {
 	"wet+fire": "steam", "burning+water": "steam",
 	"rooted+fire": "wildfire", "burning+grass": "wildfire",
 	"wet+grass": "bloom", "rooted+water": "bloom",
-	"burning+wind": "firestorm", "swept+fire": "firestorm",
+	"burning+wind": "firestorm", "swept+fire": "flashover",
 	"wet+wind": "squall", "swept+water": "squall",
 	"rooted+wind": "seedstorm", "swept+grass": "seedstorm",
 }
@@ -35,7 +37,8 @@ const REACTION := {
 	"steam": {"title": "STEAM BURST", "dmg": 1.4, "radius": 62.0, "stun": 1.1, "color": Color("e9f3f5")},
 	"wildfire": {"title": "WILDFIRE", "dmg": 1.0, "radius": 88.0, "spread": "burning", "color": Color("ff9a2e")},
 	"bloom": {"title": "OVERGROWTH", "dmg": 0.7, "radius": 70.0, "hold": 2.2, "heal": 6.0, "color": Color("b9c46a")},
-	"firestorm": {"title": "FIRESTORM", "dmg": 0.9, "radius": 132.0, "spread": "burning", "color": Color("ffb45a")},
+	"firestorm": {"title": "FIRE TORNADO", "dmg": 1.0, "radius": 110.0, "spread": "burning", "color": Color("ffb45a")},
+	"flashover": {"title": "FLASHOVER", "dmg": 1.3, "radius": 84.0, "spread": "burning", "color": Color("ffd27a")},
 	"squall": {"title": "SQUALL", "dmg": 0.8, "radius": 132.0, "spread": "wet", "lift": 260.0, "color": Color("a8e4f0")},
 	"seedstorm": {"title": "SEEDSTORM", "dmg": 0.7, "radius": 132.0, "spread": "rooted", "hold": 1.0, "heal": 4.0, "color": Color("d8d890")},
 }

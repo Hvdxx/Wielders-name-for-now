@@ -14,7 +14,7 @@ func _init() -> void:
 	ok(Elements.matchup("fire", "grass") > 1 and Elements.matchup("grass", "water") > 1 and Elements.matchup("water", "fire") > 1, "classic order")
 	ok(Elements.matchup("fire", "") == 1.0, "no element: plain damage")
 	for a in Elements.BASE: # wind takes no side, and carries whatever it meets
-		var w_ := Elements.reaction(Elements.MARK[a], "wind"); ok(w_ != "" and w_ == Elements.reaction("swept", a) and w_ == Elements.reaction(Elements.MARK[a], "gale") and Elements.REACTION[w_].spread == Elements.MARK[a], "wind spreads " + a); ok(Elements.matchup("wind", a) == 1.0 and Elements.matchup(a, "gale") == 1.0, "wind is even with " + a)
+		var w_ := Elements.reaction(Elements.MARK[a], "wind"); ok(w_ != "" and (a == "fire" or w_ == Elements.reaction("swept", a)) and w_ == Elements.reaction(Elements.MARK[a], "gale") and Elements.REACTION[w_].spread == Elements.MARK[a], "wind spreads " + a); ok(Elements.matchup("wind", a) == 1.0 and Elements.matchup(a, "gale") == 1.0, "wind is even with " + a)
 		ok(Elements.REACTION[w_].radius > Elements.REACTION.values().filter(func(q): return not q.has("spread") or q.radius < 100).map(func(q): return q.radius).max(), "and further than anything else does")
 	ok(Elements.reaction("swept", "wind") == "", "wind does nothing to wind")
 	for e in Elements.ALL: ok(Kit.ORDER.filter(func(h): return Kit.HEROES[h].elem == e).size() == 1 and Fx.SHEET.has(Elements.EVOLVED[e]) and Hud.ORDER_.has(Elements.EVOLVED[e]) and FileAccess.file_exists("res://assets/type/runes_%s.png" % Elements.EVOLVED[e]), "one hero, and all its signs: " + e)
@@ -80,7 +80,20 @@ func _more() -> void:
 		ok(Spoils.offers(e, mine.slice(0, 4), 9).size() == 1 and Spoils.offers(e, mine, 9).is_empty() and Spoils.price(e, mine.slice(0, 2)) == 80 and Spoils.price(e, []) == 20, "each costs more than the last, until there are none: " + e)
 	ok(Spoils.has("patch", "fire", ["heel"]) and not Spoils.has("patch", "water", ["heel"]), "a temper works only for its own element")
 	var w_ := World.new(); w_.build() if w_.has_method("build") else null
-	var B_ := Spoils.beds(w_); for e in B_: ok(B_[e].size() == Spoils.HEARTS and B_[e].all(func(q): return not w_._flat(q.x) and q.x > World.X0), "six great finds, on good ground: " + e)
+	ok(Spoils.HEARTS == Puzzle.HALLS.size(), "a crystal in every shrine, for each element")
+	for lv_ in range(1, 20): # hordes: a great many, more each wave and each time, and never more at once than there are
+		var W_ := Horde.plan(lv_); ok(W_.size() == Horde.WAVES and W_[0].n >= 9 and W_[2].n > W_[0].n and W_.all(func(w): return w.live <= w.n and w.live <= 24) and Horde.size(lv_, 1) > Horde.size(lv_) and Horde.size(lv_) >= Horde.size(maxi(1, lv_ - 1)), "the waves grow (level %d)" % lv_)
+	for i in 40: ok(Kit.FOES.has(Horde.who(1 + i % 14, i / 40.0)), "somebody who exists comes")
+	ok(Horde.who(1, 0.999) not in ["shell", "drifter", "toad"], "and nobody too strange at the start")
+	for id in Kit.ORDER: # three weapons each, every one with moves that have been drawn, and none of them a fist in disguise
+		ok(Arms.ALL[id].size() == 3 and not Arms.can(1, 0) and Arms.can(1, 1) and Arms.can(2, 3) and not Arms.can(2, 2), "crystals bring weapons: " + id)
+		for n_ in 3:
+			var sh := Arms.sheet(id, n_); ok(info.has(sh), "drawn: " + sh); var C_ := Arms.string(id, n_) + Arms.air(id, n_); ok(Arms.string(id, n_).size() == 6 and C_.all(func(b): return info[sh].moves.has(b.move)), "every blow of it: " + sh)
+			ok(["idle", "run", "sprint", "air", "roll", "dash", "hurt", "fall", "victory", "transform", "dive", "turn", Kit.HEROES[id].skill.move].all(func(q): return info[sh].moves.has(q)) and Kit.ARTS[id].values().all(func(q): return info[sh].moves.has(q.move)), "and everything else they do: " + sh)
+			var pace_: float = Arms.string(id, n_).reduce(func(a, b): return a + b.dmg * b.get("multi", 1), 0.0) / Arms.string(id, n_).reduce(func(a, b): return a + b.len, 0.0); ok(pace_ > 32 and pace_ < 62, "none far better than another: %s %.0f a second" % [sh, pace_])
+	var held_ := Save.FRESH.duplicate(true); held_.arms = {"maren": 2}; ok(Arms.held("maren", held_) == 0, "you cannot hold what you have not earned"); held_.finds.water = [0, 1, 4]; ok(Arms.held("maren", held_) == 2 and Arms.held("ashka", held_) == 0, "and you can once you have")
+	ok(Elements.feeds("burning", "wind") and Elements.feeds("burning", "gale") and Elements.feeds("swept", "fire") and Elements.feeds("swept", "azure") and not Elements.feeds("wet", "fire") and not Elements.feeds("burning", "fire"), "fire and wind feed each other, both ways")
+	ok(Elements.reaction("burning", "wind") == "firestorm" and Elements.reaction("swept", "fire") == "flashover", "a tornado one way, a chain of explosions the other")
 	ok(Spoils.life("fire", {"fire": [0, 3]}) == 20.0 and Spoils.whole({"fire": [1.0]}) == {"fire": [1], "water": [], "grass": [], "wind": []}, "what they give adds up, and old saves have none")
 	for turn in 60:
 		var lv_: int = 1 + turn % 14; var H_ := Spoils.hunts(w_, ["gloam", "hollow", "cinder", "spire", "sky"], lv_, "fire", turn)

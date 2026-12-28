@@ -6,6 +6,11 @@ extends Node2D
 
 static var INFO: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
 const SHADER := "shader_type canvas_item; uniform float flash = 0.0; uniform vec4 tint : source_color = vec4(0.0); uniform vec4 flat_ = vec4(0.0); uniform vec4 rim = vec4(0.0); void fragment(){ vec4 c = texture(TEXTURE, UV); c.rgb = mix(c.rgb, tint.rgb * (0.35 + dot(c.rgb, vec3(0.5))), tint.a); c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.9), flash); COLOR = c * COLOR; COLOR.rgb = mix(COLOR.rgb, flat_.rgb, flat_.a);  if (rim.a > 0.0 && c.a < 0.1) { vec2 q = TEXTURE_PIXEL_SIZE; float n = max(max(texture(TEXTURE, UV + vec2(q.x, 0.0)).a, texture(TEXTURE, UV - vec2(q.x, 0.0)).a), max(texture(TEXTURE, UV + vec2(0.0, q.y)).a, texture(TEXTURE, UV - vec2(0.0, q.y)).a)); if (n > 0.5) COLOR = rim; } }"
+## Made once and shared: a crowd arriving must not mean a crowd of shaders to build.
+static var shader_: Shader = _shader()
+static func _shader() -> Shader: var s := Shader.new(); s.code = SHADER; return s
+static var plain_: CanvasItemMaterial = _plain()
+static func _plain() -> CanvasItemMaterial: var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; return m
 var who := ""
 var info := {}
 var body := Sprite2D.new()
@@ -25,10 +30,9 @@ var lit := Color.WHITE
 func setup(name: String) -> void:
 	who = name; info = INFO[name]
 	if body.get_parent() == null:
-		var sh := Shader.new(); sh.code = SHADER
 		for s in [body, shine]: s.region_enabled = true; s.centered = false; add_child(s)
-		body.material = ShaderMaterial.new(); body.material.shader = sh
-		var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; shine.material = m
+		body.material = ShaderMaterial.new(); body.material.shader = shader_
+		shine.material = plain_
 	body.texture = load("res://assets/sprites/%s.png" % name); shine.texture = load("res://assets/sprites/%s_glow.png" % name)
 	lit = Color(1.16, 1.16, 1.18) if name.ends_with("_x") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; with nothing held back they bring their own light
 	body.self_modulate = lit; move = ""; play("idle", 0.9, true)

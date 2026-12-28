@@ -27,6 +27,8 @@ var size := 1.0
 ## What strikes does not fade: it comes apart along its length, and what is left goes on.
 const APART := "shader_type canvas_item; %s uniform float gone = 0.0; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void fragment(){ vec2 q = floor(UV / TEXTURE_PIXEL_SIZE); vec2 at = q - vec2(floor(gone * 14.0 * h(vec2(floor(q.y / 3.0), 3.0))), 0.0); vec4 c = texture(TEXTURE, mix(UV, (at + 0.5) * TEXTURE_PIXEL_SIZE, step(0.001, gone))); float n = 0.6 * h(floor(q / vec2(9.0, 3.0))) + 0.4 * h(floor(q / vec2(3.0, 2.0)) + 7.0); if (gone > 0.0 && n < gone * 1.05) c.a = 0.0; COLOR = c * COLOR; }"
 var apart: Array[ShaderMaterial] = []
+static var aparts := [_apart(""), _apart("render_mode unshaded;")]
+static func _apart(how: String) -> Shader: var s := Shader.new(); s.code = APART % how; return s
 const FOOT := ["jaw", "fist", "sapling", "shark", "tentacle", "breaker", "hedge"]  ## these stand on the ground
 
 ## Whether it keeps someone company, rather than striking once.
@@ -38,13 +40,13 @@ func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 		var s := Sprite2D.new(); s.texture = load("res://assets/sprites/%s.png" % n); s.region_enabled = true; s.centered = false; s.offset = Vector2(-W / 2.0, -88 if k in FOOT else -46); s.visible = not bare; add_child(s); parts.append(s)
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; parts[1].material = m
 	if not bare and not stays():
-		for i in 2: var sh := Shader.new(); sh.code = APART % ("render_mode unshaded;" if i else ""); var am := ShaderMaterial.new(); am.shader = sh; parts[i].material = am; apart.append(am)
+		for i in 2: var am := ShaderMaterial.new(); am.shader = aparts[i]; parts[i].material = am; apart.append(am)
 		g.blaze(p + Vector2(0, -30), e, 1.3)
 	if e in ["azure", "abyss", "elder", "gale"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0), "gale": Color(0.86, 0.74, 1.25)}[e]
 	else: parts[0].self_modulate = Color(0.98, 0.98, 1.0)
 	if bare: material = m
 	if k in ["bird", "blue", "falcon"]: size = 0.72
-	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76)
+	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76, 0.82); size *= 0.74
 	_show(0); g.stage.add_child(self); g.calls.append(self); return self
 
 func _show(i: int) -> void:
