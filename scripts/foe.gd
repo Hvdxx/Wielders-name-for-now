@@ -33,11 +33,13 @@ var burn_t := 0.0
 var ev := []             ## what is still to come of a scripted attack: [how far through, what happens]
 var poise := 0.0         ## a great one's balance: hit it enough and it breaks
 var broken := false
+var born := 0.0          ## when it first stood here
 const HOLD := 3.0        ## how long it stays open then
 var mid: Vector2: get = _mid
 func _mid() -> Vector2: return position + Vector2(0, -cfg.h * 0.5)
 
 func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
+	born = g.clock
 	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
 	spr.modulate.a = 0; game.glow.burst(mid, e, 22, 120, 30, 3, 0.6); game.glow.ring(mid, 30, e, 0.4)
 
@@ -54,6 +56,7 @@ func tick(dt: float) -> void:
 		elif mark == "wet" and randf() < dt * 12: game.glow.jet(mid + Vector2(randf_range(-10, 10), -4), Vector2(0, 1), "water", 1, 20, 0.2, 260)
 		elif mark == "rooted" and randf() < dt * 9: game.glow.burst(mid + Vector2(randf_range(-10, 10), 8), "grass", 1, 22, 10, 2, 0.5, 20)
 		if mark_t <= 0: mark = ""
+	spr.rim(Color(1, 0.96, 0.86, clampf(bar * 1.5, 0, 0.9)) if state != "dead" else Color(0, 0, 0, 0))
 	if state == "dead":
 		dead_t += dt; spr.modulate.a = clampf(1.6 - dead_t * 1.6, 0, 1); _fall(dt); spr.tick(dt); return
 	poise = maxf(0, poise - dt * 2.2)

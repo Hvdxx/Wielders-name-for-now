@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from pixels import fbm, ramp, rgb, HASH
+import rough
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'scenery'); W = 1280; H = 360
 
@@ -198,7 +199,7 @@ LANDS = dict(
 
 def build(name):
     land = LANDS[name]; L = dict(sky=sky(land), **land['make'](land), slab=slab(land), fore=fore(land)); mistband(land).save(f'{OUT}/{name}_mist.png', optimize=True)
-    for k, v in L.items(): im = v.image(); im.quantize(96, method=Image.Quantize.FASTOCTREE).save(f'{OUT}/{name}_{k}.png', optimize=True) if k != 'sky' else im.convert('RGB').quantize(96).save(f'{OUT}/{name}_{k}.png', optimize=True)
+    for k, v in L.items(): im = v.image(); im = rough.sky([rgb(h) for h in land['sky']], W, H, land['seed'], land.get('cloud', 1.1) * .9) if k == 'sky' else rough.rough(im, .8, land['seed'] + len(k)) if k in ('far', 'mid', 'near') else im; im.quantize(96, method=Image.Quantize.FASTOCTREE).save(f'{OUT}/{name}_{k}.png', optimize=True) if k != 'sky' else im.convert('RGB').quantize(96).save(f'{OUT}/{name}_{k}.png', optimize=True)
     return name
 
 

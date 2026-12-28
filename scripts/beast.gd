@@ -10,7 +10,7 @@ var forced := []        ## what it has already decided to do next
 var last_stand := false ## the last quarter
 
 func setup(g: Game, k: String, _e: String, x: float, lv := 1) -> void:
-	game = g; kind = k; cfg = Kit.BEASTS[k]; elem = cfg.elem; level = lv; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top * float(g.opts.get("weak", "1")); position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup(k); spr.face = 1 if game.hero.position.x > x else -1; spr.modulate.a = 0; t = 0; rest = 1.2; state = "in"
+	born = g.clock; game = g; kind = k; cfg = Kit.BEASTS[k]; elem = cfg.elem; level = lv; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top * float(g.opts.get("weak", "1")); position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup(k); spr.face = 1 if game.hero.position.x > x else -1; spr.modulate.a = 0; t = 0; rest = 1.2; state = "in"
 	game.glow.pillar(Vector2(x, game.world.ground(x)), elem, 1.0, 46); game.glow.burst(mid, elem, 60, 260, 60, 5, 1.0); game.shake(14); spr.play("b", 1.4)
 
 func _dmg() -> float: return cfg.dmg * (1 + (level - 1) * 0.085)

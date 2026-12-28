@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from pixels import ramp, rgb
 from fine import Fine as Canvas, more
+from rough import rough
 from build_calls import bend, leaf, GREEN, WAVE_, FOAM_, FIRE, lick, THORN
 OUT = os.path.join(os.path.dirname(__file__), '../assets/scenery'); W, H, M = 960, 360, 150; sin, cos, pi = math.sin, math.cos, math.pi
 def far_(ram, mist, k): return ram * (1 - k) + np.asarray(rgb(mist)) * k  # further off: closer to the colour of the air
@@ -133,6 +134,8 @@ def cinder_far():
     mount(170, 340, 190, 170, R, 1); mount(860, 340, 170, 150, R, 2); mount(520, 340, 230, 250, R2, 3)
     top = (520, 340 - 250); c.tex = 'flame'; c.poly([(M + top[0] - 26, top[1] + 22), (M + top[0] - 12, top[1] + 10), (M + top[0] + 14, top[1] + 9), (M + top[0] + 28, top[1] + 24), (M + top[0], top[1] + 30)], FIRE[2:6], True)
     for pts, w in ((((-6, 26), (-22, 70), (-14, 110), (-44, 170)), 4), (((8, 26), (22, 60), (16, 120), (40, 200)), 5), (((0, 28), (4, 80), (-4, 130), (6, 180)), 3.4)): q = bend([(M + top[0] + a, top[1] + b) for a, b in pts], 8); c.tex = None; c.tube(q, np.linspace(w + 1.4, 1.6, len(q)), FIRE[1:3], True); c.tube(q, np.linspace(w * .6, .6, len(q)), FIRE[3:6], True)
+    for z in range(70): # crust, riding down on it
+        k = z % 3; P0 = (((-6, 26), (-22, 70), (-14, 110), (-44, 170)), ((8, 26), (22, 60), (16, 120), (40, 200)), ((0, 28), (4, 80), (-4, 130), (6, 180)))[k]; q = bend([(M + top[0] + a, top[1] + b) for a, b in P0], 8); X_, Y_ = q[int(r.integers(1, len(q)))]; X_ += r.uniform(-4, 4); Y_ += r.uniform(-4, 4); e = r.uniform(1, 2.6); c.poly([(X_ - e, Y_), (X_, Y_ - e * 1.3), (X_ + e * 1.2, Y_ + .4), (X_, Y_ + e)], FIRE[0:2] if z % 4 else FIRE[4:6], True)
     [lick(c, (M + top[0] + a, top[1] + 16), -pi / 2 + a * .012, l, 7, a, FIRE[1:5], .6) for a, l in ((-14, 34), (0, 56), (13, 40))]; SM = far_(more(ramp('#241418', '#3c2024', '#5c3430', '#84503c')), m, .1); [pile(p, top[0] + a, top[1] - 20 - b, w, h_, SM, 11, 60) for a, b, w, h_ in ((6, 6, 28, 30), (26, 34, 44, 34), (60, 56, 62, 30))]
     mount(20, 346, 130, 90, R2, 4); mount(330, 346, 120, 84, R2, 5); mount(730, 346, 140, 96, R2, 6); return p.done(.1, .1, .3, ink='#6e3428')
 def cinder_mid():
@@ -145,7 +148,8 @@ def cinder_mid():
     [crag(p, x, 350, w, h, D[:4]) for x, w, h in ((140, 50, 34), (260, 50, 28), (370, 44, 34), (570, 40, 26), (780, 50, 30), (960, 44, 34))]; return p.done(ink='#1c0c10')
 
 ALL = {f.__name__: f for f in (hollow_far, hollow_mid, hollow_near, sky_far, sky_mid, sky_near, spire_far, spire_mid, spire_near, cinder_far, cinder_mid)}
-def one(n): ALL[n]().quantize(110, method=Image.Quantize.FASTOCTREE).save(f'{OUT}/{n}.png', optimize=True); return n
+HOW = dict(far=.85, mid=1., near=.8)
+def one(n): rough(ALL[n](), HOW[n.split('_')[1]], sum(map(ord, n))).quantize(110, method=Image.Quantize.FASTOCTREE).save(f'{OUT}/{n}.png', optimize=True); return n
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(4) as ex: print(*ex.map(one, sys.argv[1:] or ALL))

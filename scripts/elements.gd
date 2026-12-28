@@ -12,6 +12,8 @@ const FAMILY := {"fire": "fire", "water": "water", "grass": "grass", "azure": "f
 const BEATS := {"fire": "grass", "grass": "water", "water": "fire"}
 const STRONG := 1.5
 const WEAK := 0.7
+const STRONG_GREAT := 1.15  ## against bosses and rivals: they have learned to stand it
+const REACT_GREAT := 0.6    ## and reactions of the element that beats them do this much
 
 ## The mark each element leaves, and how long it lasts (seconds).
 const MARK := {"fire": "burning", "water": "wet", "grass": "rooted", "azure": "burning", "abyss": "wet", "elder": "rooted"}
@@ -40,10 +42,10 @@ const COLORS := {
 	"wind": [Color("7c7090"), Color("cdbfae"), Color("fbeed2"), Color("ffffff")], ## nobody's yet: only the sky's own
 }
 ## Damage multiplier of `att` against a target of element `def` ("" = none).
-static func matchup(att: String, def: String) -> float:
+static func matchup(att: String, def: String, great := false) -> float:
 	var a: String = FAMILY.get(att, "")
 	if a == "" or def == "": return 1.0
-	if BEATS[a] == def: return STRONG
+	if BEATS[a] == def: return STRONG if not great else STRONG_GREAT
 	if BEATS.get(def, "") == a: return WEAK
 	return 1.0
 

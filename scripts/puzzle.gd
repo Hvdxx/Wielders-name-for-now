@@ -19,7 +19,12 @@ const HALLS := [
 	{"at": 5700, "elem": "water", "kind": "tide", "name": "THE FOUR TIDES", "hint": "Each wheel lifts its own water and the next. Bring all to the gold line", "boon": "echo", "n": 4, "start": [1, 0, 2, 1], "goal": [3, 2, 2, 3]},
 	{"at": 8220, "elem": "grass", "kind": "climb", "name": "THE HANGING GARDEN", "hint": "Be quick. Up here nothing holds on for long", "boon": "wings", "leaves": [[440, 246, 80], [306, 192, 80], [172, 246, 80], [172, 138, 80], [306, 86, 80]], "stones": [[440, 86, 90]], "pods": [{"x": 556, "y": 300, "on": -1, "grow": [0], "kill": [], "secs": 6.5}, {"x": 460, "y": 246, "on": 0, "grow": [1], "kill": [], "secs": 6.0}, {"x": 326, "y": 192, "on": 1, "grow": [2, 3], "kill": [0], "secs": 6.5}, {"x": 192, "y": 138, "on": 3, "grow": [4], "kill": [2], "secs": 6.0}], "goal": 0},
 ]
-## What each shrine teaches. These work for all three heroes, always.
+## Whose a gift is: only a hero of that element can use it.
+static func whose(boon: String) -> String:
+	for d in HALLS: if d.boon == boon: return d.elem
+	return ""
+static func works(boon: String, elem: String) -> bool: return whose(boon) == elem
+## What each shrine teaches. Each belongs to the element of its shrine, and works only while you play that element.
 const BOONS := {
 	"still": {"name": "STILL WATER", "gives": "Dash through a blow and time slows down"},
 	"spring": {"name": "SECOND SPRING", "gives": "A killing blow leaves you standing, once every two minutes"},

@@ -40,6 +40,10 @@ func _more() -> void:
 		var seen := {}; for c in k.combo: seen[c.move] = 1
 		ok(k.combo.size() >= 6 and seen.size() >= 4, h + " has a long, varied string")
 		ok(k.lore.size() == 2, "has its lore: " + h)
+	for b in Puzzle.BOONS: ok(Elements.BASE.filter(func(e): return Puzzle.works(b, e)).size() == 1, "one element, and only one, can use " + b)
+	for a in Elements.BASE: var d_: String = Elements.BEATS[a]; ok(Elements.matchup(a, d_, true) > 1 and Elements.matchup(a, d_, true) < Elements.matchup(a, d_) and Elements.matchup(d_, a, true) == Elements.matchup(d_, a), "the right element helps against a boss, but less: " + a)
+	for id in Trees.SHAPE: ok(Trees.SHAPE[id].k.keys().any(func(q): return q in ["art", "string", "leap", "dive", "soar", "low", "high", "rush", "ally", "ward", "edge", "can_form"]), "a point buys something you can do: " + id)
+	ok(Trees.sum([], 1).dmg == 0 and Trees.sum([], Trees.TOP).dmg > 0 and Trees.sum([], Trees.TOP).skill > 0 and Trees.sum([], Trees.TOP).crit > 0, "the rest comes with levels, free"); ok(Trees.points(9, ["root", "form"]) == 6 + Trees.extra, "a great art costs two")
 	for h in Kit.ORDER: # each hero can be challenged, waits on level ground by a fire, and has a titan to become
 		var Q: Dictionary = Kit.RIVALS[h]; ok(World.CAMPS.any(func(c): return absf(c - Q.at) == 100), "waits by a fire: " + h); ok(info.has(h + "_t") and ["idle", "run", "air", "hit1", "hit2", "slam", "roar"].all(func(q): return info[h + "_t"].moves.has(q)), "has a titan: " + h)
 		for m in ["punch1", "punch2", "comet", "blast", "upper", "whip1", "whip2", "lance", "raise", "crash", "lash", "cast1", "plant", "sweep", "slam", "oak", "undertow", "meteor", "burst"]: if info[h].moves.has(m) or info[h + "_t"].moves.has(m): ok(info[h + "_t"].moves.has(m), "%s, as a titan, can %s" % [h, m])
@@ -90,7 +94,7 @@ func _more() -> void:
 	ok(Trees.sum(L).string == 3 and Trees.sum(L).leap == 1 and Trees.sum(L).soar > 0 and Trees.sum(L).dive > 0 and Trees.sum(L).art > 0, "and can earn all the rest")
 	ok(Tally.kind_of(1.5, true) == "crit" and Tally.kind_of(1.5, false) == "strong" and Tally.kind_of(0.6, false) == "weak" and Tally.kind_of(1.0, false) == "hit", "each kind of blow has its own figure")
 	var seen_c := {}; for q in Tally.KINDS.values(): seen_c[q.c.to_html()] = 1
-	ok(seen_c.size() == Tally.KINDS.size(), "no two kinds of figure share a color"); ok(Kit.CRIT.chance > 0 and Kit.CRIT.chance + Trees.sum(L).crit < 0.3 and Kit.CRIT.times > 1.4, "critical hits are rare and worth it")
+	ok(seen_c.size() == Tally.KINDS.size(), "no two kinds of figure share a color"); ok(Kit.CRIT.chance > 0 and Kit.CRIT.chance + Trees.sum(L, Trees.TOP).crit < 0.3 and Kit.CRIT.times > 1.4, "critical hits are rare and worth it")
 	for q in ["wings", "claws", "nova", "koi", "kraken", "frond", "briars"]: ok(q in Fx.SWEEPS, "a blow of its own: " + q)
 	for h in Kit.ORDER: ok(Kit.HEROES[h].combo.slice(0, 3).all(func(c): return not c.has("call") and not c.has("lift")), h + " begins with the plain part of the string")
 	ok(Trees.sum(L).can_form > 0 and Trees.sum([]).can_form == 0, "the form has to be learned"); for a in ["low", "high", "ally", "rush", "ward", "edge"]: ok(Trees.sum(L)[a] > 0 and Trees.sum([])[a] == 0, "an art has to be learned: " + a)

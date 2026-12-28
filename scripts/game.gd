@@ -120,7 +120,7 @@ func _keys() -> void:
 # ------------------------------------------------------------------ beginnings
 func _hero(who: String) -> void:
 	if hero: hero.queue_free()
-	hero = Hero.new(); hero.z_index = 2; stage.add_child(hero); hero.setup(self, who)
+	hero = Hero.new(); hero.z_index = 3; stage.add_child(hero); hero.setup(self, who)
 
 func to_title() -> void:
 	Save.write(); _clear(); mode = "title"; hud.enter("title"); hero.position = Vector2(-9999, 0); hero.visible = false; sfx.music("field"); cam = Vector2(300, 0); _open(0)
@@ -153,7 +153,7 @@ func _braid() -> void:
 func unlearned(id: String) -> void: hud.note("%s: %s" % [Trees.WORDS[hero.kit.elem][id][0], "learn it in the skill tree (T)" if not touch.on else "learn it in the skill tree"]); sfx.hit("select", 0, 0.6)
 ## What you have learned and how strong you are, worked out again.
 func refresh() -> void:
-	Trees.extra = Save.run.beasts.size(); mods = Trees.sum(Save.run.learned[hero.kit.elem]); var gift := 0.0
+	Trees.extra = Save.run.beasts.size(); mods = Trees.sum(Save.run.learned[hero.kit.elem], Save.run.level); var gift := 0.0
 	for b in Save.run.beasts: for k in Kit.BEASTS[b].k: if k == "hp": gift += Kit.BEASTS[b].k[k]
 	else: mods[k] += Kit.BEASTS[b].k[k]
 	for m in hero.team: var k: Dictionary = Kit.HEROES[m.id]; var top: float = k.hp + (Save.run.level - 1) * 9 + Trees.sum(Save.run.learned[k.elem]).hp + gift; m.hp += maxf(0, top - m.max); m.max = top; m.hp = minf(m.hp, m.max)
@@ -173,6 +173,7 @@ func gain(xp: int) -> void:
 	while Save.run.xp >= Trees.need(Save.run.level) and Save.run.level < Trees.TOP:
 		Save.run.xp -= Trees.need(Save.run.level); Save.run.level += 1; refresh(); _heal_all(); sfx.hit("win", -2); hud.shout("LEVEL %d" % Save.run.level, hero.kit.elem); hud.point = 4.0; glow.pillar(hero.position, hero.kit.elem, 0.8, 22); glow.ring(hero.mid, 80, hero.kit.elem, 0.6); glow.burst(hero.mid, hero.kit.elem, 40, 200, 80, 4, 0.9); flash(0.25, Elements.color(hero.kit.elem, 2)); Save.write()
 		for g in World.REGIONS: if g.lv == Save.run.level and g.why != "": hud.note(g.name + " will not kill you now")
+		for g in Trees.GROWS: if g.lv == Save.run.level: hud.note(g.say)
 
 func learn(e: String, id: String) -> bool:
 	var L: Array = Save.run.learned[e]
@@ -392,7 +393,7 @@ var sleepers := {}      ## the beasts you can see lying there
 func _lair(x: float, lv: int) -> bool:
 	for k in World.LAIRS:
 		var at: float = World.LAIRS[k][0]; var need: int = World.LAIRS[k][1]; var d := absf(x - at); var due: bool = k not in Save.run.beasts
-		if due and d < 900 and not sleepers.has(k): var s := PixelSprite.new(); stage.add_child(s); s.z_index = 1; s.setup(k); s.hold("fall", 0.99); s.tick(0.0); s.position = Vector2(at, world.ground(at) + 2); s.modulate = Color(0.42, 0.42, 0.5); s.face = -1; s.scale.x = -1; sleepers[k] = s
+		if due and d < 900 and not sleepers.has(k): var s := PixelSprite.new(); stage.add_child(s); s.z_index = 2; s.setup(k); s.hold("fall", 0.99); s.tick(0.0); s.position = Vector2(at, world.ground(at) + 2); s.modulate = Color(0.42, 0.42, 0.5); s.face = -1; s.scale.x = -1; sleepers[k] = s
 		elif sleepers.has(k) and (d > 1000 or not due): sleepers[k].queue_free(); sleepers.erase(k)
 		if not due: continue
 		if sleepers.has(k): sleepers[k].scale.y = 1 + 0.012 * sin(clock * 1.5) # it is only asleep
@@ -402,7 +403,7 @@ func _lair(x: float, lv: int) -> bool:
 			poked = false
 			left = maxf(left, at - 330); right = minf(right, at + 330); for f in foes: f.queue_free()
 			foes.clear(); shots = []; if sleepers.has(k): sleepers[k].queue_free(); sleepers.erase(k)
-			var b = Beast.new(); b.z_index = 1; stage.add_child(b); b.setup(self, k, "", at, maxi(need, mini(lv, need + 4))); foes.append(b); boss = b; sfx.hit("roar", 3); sfx.music("boss"); hud.banner(b.cfg.name, b.cfg.line, b.elem); return true
+			var b = Beast.new(); b.z_index = 2; stage.add_child(b); b.setup(self, k, "", at, maxi(need, mini(lv, need + 4))); foes.append(b); boss = b; sfx.hit("roar", 3); sfx.music("boss"); hud.banner(b.cfg.name, b.cfg.line, b.elem); return true
 	hud.asleep = {}; poked = false; return false
 
 ## The other heroes, by their fires.
@@ -422,7 +423,11 @@ func _tamed() -> void:
 
 ## Through the door of a shrine, and out again.
 var hall: Hall = null
-func has(b: String) -> bool: return b in Save.run.boons
+func has(b: String) -> bool: return b in Save.run.boons and Puzzle.works(b, hero.kit.elem)
+## Someone else takes over: whatever the last one had around them goes too. No element keeps another's gifts.
+func leave_behind() -> void:
+	warm = 0.0; hush = 0.0; hero.shield = 0.0
+	for c in calls: if c.stays() and Elements.FAMILY.get(c.elem, c.elem) != hero.kit.elem: c.t = maxf(c.t, Call.LIFE[c.kind])
 ## Inside a shrine, where nobody flies or fights.
 func calm() -> bool: return hall != null and not hall.duel
 func enter_hall(at: int) -> void:
@@ -495,7 +500,7 @@ func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x:
 
 ## The instant a string ends: for three drawings the world drops away and only the blow is left.
 func impact(p: Vector2, e: String) -> void:
-	if not Save.options.lens or hit_t < 0.8: return # never a flicker
+	if not Save.options.lens or hit_t < 2.6: return # never a flicker
 	hit_t = 0; hit_p = p; hit_e = e; stop(0.13); kick += Vector2(hero.spr.face * 9, -3); sfx.hit("slam", -3, 1.2)
 
 func _impact(real: float) -> void:
@@ -557,10 +562,10 @@ func _strike_altars(box: Rect2, e: String) -> void:
 ## One blow on one foe: the triangle, then whatever its mark makes of this element.
 func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float, chained := false) -> void:
 	if f.state == "dead": return
-	var m := Elements.matchup(e, f.elem); var d := dmg * m * randf_range(0.92, 1.08) * (1.35 if boon != "" and not chained else 1.0);
+	var great: bool = f.cfg.has("boss"); var m := Elements.matchup(e, f.elem, great); var d := dmg * m * (Elements.REACT_GREAT if great and chained and m > 1 else 1.0) * randf_range(0.92, 1.08) * (1.35 if boon == hero.kit.elem and not chained else 1.0);
 	var r := Elements.reaction(f.mark, e) if not chained and f.calm <= 0 else ""
 	var crit: bool = not chained and randf() < Kit.CRIT.chance + mods.crit; if crit: d *= Kit.CRIT.times; stop(0.05); shake(5); sfx.hit("punch", 2, 1.35); glow.burst(f.mid, Color("ffd92e"), 14, 240, 30, 4, 0.5)
-	if f.broken: d *= 1.5
+	if f.broken: d *= 1.5 if m <= 1 else 1.3
 	tally.count(f, f.mid + Vector2(0, -f.cfg.h * 0.5 - 27), d, Tally.kind_of(m, crit))
 	glow.burst(f.mid, e, 9 if not heavy else 18, 150 if not heavy else 230, 20, 3, 0.4)
 	if not chained: _fill(d / might() * 0.17)
@@ -592,6 +597,7 @@ func scratch(f: Foe, d: float, e: String) -> void:
 	if f.hp <= 0: f.die(1)
 
 func slain(f: Foe) -> void:
+	if opts.has("log") and f.cfg.has("boss"): print("FELL ", f.kind, " by ", hero.id, " level ", Save.run.level, " in ", int(clock - f.born), "s")
 	if has("afterglow"): warm = 5.0
 	Save.run.kills += 1; stop(0.08); shake(5); _fill(4); var xp := int(f.cfg.xp * (1 + (f.level - 1) * 0.3)); gain(xp); tally.count("xp", hero.mid + Vector2(0, -66), xp, "xp")
 	if mods.feed > 0: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + mods.feed)
@@ -663,7 +669,7 @@ func _patches(dt: float) -> void:
 		elif randf() < dt * 6: glow.burst(p.p + Vector2(randf_range(-p.r, p.r), -2), p.get("deep", "water" if p.kind == "wet" else "grass"), 1, 16, 16, 2, 0.6, 20)
 		if p.tick > 0: continue
 		p.tick = 0.5
-		if p.get("deep", "") == "elder" and absf(hero.position.x - p.p.x) < p.r: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.01)
+		if p.get("deep", "") == "elder" and hero.kit.elem == "grass" and absf(hero.position.x - p.p.x) < p.r: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.01)
 		for f in foes: if not f.nap and f.state not in ["dead", "in"] and absf(f.position.x - p.p.x) < p.r and absf(f.position.y - p.p.y) < 20:
 			if p.has("deep"):
 				scratch(f, 6.0 if p.kind == "burning" else 3.5, p.deep); if f.state == "dead": continue

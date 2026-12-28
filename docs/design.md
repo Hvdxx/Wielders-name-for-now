@@ -65,7 +65,7 @@ for each land; Steam, App Store, Play Store.
 
 Everything big is painted with `tools/fine.py`: few colours pushed far apart, a grain for each material, a dark line wherever one part passes another. Straight beams of light are kept for a light element that does not exist yet: fire comes up as flame, water as a geyser, grass as thorns (`tools/build_rises.py`).
 
-What stands behind the Hollow, the Aerie, the Heartspire and the Cinder Waste is `tools/build_vistas.py`, run after `build_scenery.py`. Nothing may touch the edge of its own frame unless it stands on the ground there.
+What stands behind the Hollow, the Aerie, the Heartspire and the Cinder Waste is `tools/build_vistas.py`, run after `build_scenery.py`. `tools/rough.py` goes over all of it, skies too: chipped edges, cracks, grain and hard dithering, so that nothing is left smooth. Nothing may touch the edge of its own frame unless it stands on the ground there.
 
 ## Light and lens
 Our own versions of effects film editors use (the kind OpenFX plugins provide), kept to whole pixels so the art stays crisp. Options has a switch, and a slow device turns them off by itself.
@@ -100,6 +100,15 @@ Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four se
 **Every shrine has a door.** Inside is one still room with a riddle (`scripts/puzzle.gd` holds the rules, the answers and the eight halls; `scripts/hall.gd` the room; `tools/build_halls.py` the pictures). Five kinds: *order* (fires to repeat), *flip* (a blow turns a brazier and its neighbours), *pipes* (turn the pieces until the water runs), *tide* (each wheel lifts its own column and the next), *climb* (seeds grow leaves that wither, or pull others down). Nothing in there can hurt you; nobody flies, and there is one jump, so every step is at most 56 up and 58 across. `Puzzle.solve()` finds an answer: the tests use it on every hall, and the bot plays them (`hall=0..7 bot`).
 
 Each teaches something no tree has, for all three heroes: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
+
+## The skill tree
+Fourteen things to learn, and every one is a move (`Trees.SHAPE`). Five great ones cost two points. Plain numbers (damage, reach, cooldowns, longer form) are not choices, so they come with levels for nothing (`Trees.GROWS`).
+
+## Gifts belong to their element
+What a shrine teaches works only for the hero of that shrine's element (`Puzzle.works`). When heroes trade places, whatever the last one had around them (bubble, embers, companion, warmth) goes with them (`Game.leave_behind`). Trophies from the great ones are plain strength and belong to everyone.
+
+## Being able to see
+Anything large that an attack draws goes behind the fighters (`Fx._back`); only sparks and the point of impact are in front. Flames stand on the ground strip by strip (`Fx._planted`). Whoever you have just struck has a pale line round them, and every figure has its own dark plate. Against a boss or a rival the right element gives 1.15x, not 1.5x, and its reactions 0.6x.
 
 ## Rivals
 You choose one hero. The other two wait by a fire in their own lands (`Kit.RIVALS`, `scripts/rival.gd`): talk to them and you fight, one on one, in their hall. They use their own moves, slip away when crowded, and at half strength become their titan. Beat them and they join. The Braided Stone no longer calls anyone; while you hold it, whoever you trade places with arrives in the middle of a blow.

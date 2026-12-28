@@ -2,7 +2,7 @@ class_name Save
 ## Your progress and your options, kept on the device (user://). In a browser that is the browser's own storage.
 const PATH := "user://wielders.json"
 const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": []}, "stone": false, "won": false, "camp": 0, "fires": [0], "seen": ["gloam"], "beasts": [], "boons": [], "allies": [], "tree": 0, "kills": 0, "time": 0.0}
-const TREE := 2          ## goes up when the skill tree changes shape
+const TREE := 3          ## goes up when the skill tree changes shape
 static var regrown := false
 const OPTIONS := {"music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true, "smooth": true, "lens": true}
 static var run: Dictionary = FRESH.duplicate(true)

@@ -11,7 +11,7 @@ var ease_ := 1.0
 static func fair(yours: String, theirs: String) -> float: return 0.68 if Elements.matchup(yours, theirs) < 1 else 1.0
 
 func setup(g: Game, k: String, _e: String, x: float, lv := 1) -> void:
-	game = g; kind = k; cfg = Kit.RIVALS[k]; elem = Kit.HEROES[k].elem; level = lv; ease_ = fair(g.hero.kit.elem, elem); top = cfg.hp * (1 + (lv - 1) * 0.17) * ease_; hp = top; position = Vector2(x, 300); add_child(spr); spr.setup(k); spr.face = -1; rest = 1.4; state = "in"; t = 0; game.glow.burst(mid, elem, 40, 220, 60, 4, 0.8)
+	born = g.clock; game = g; kind = k; cfg = Kit.RIVALS[k]; elem = Kit.HEROES[k].elem; level = lv; ease_ = fair(g.hero.kit.elem, elem); top = cfg.hp * (1 + (lv - 1) * 0.17) * ease_; hp = top; position = Vector2(x, 300); add_child(spr); spr.setup(k); spr.face = -1; rest = 1.4; state = "in"; t = 0; game.glow.burst(mid, elem, 40, 220, 60, 4, 0.8)
 
 func _dmg(z := 1.0) -> float: return cfg.dmg * z * ease_ * (1 + (level - 1) * 0.085) * (1.2 if titan else 1.0)
 func _c() -> Vector2: return position + Vector2(0, -50 if titan else -28)

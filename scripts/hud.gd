@@ -373,7 +373,7 @@ func _party() -> void:
 		if on: draw_rect(Rect2(x, y, 22, 22), c, false, 1); bar(Rect2(x + 27, y + 2, 126, 8), m.hp / m.max, Color("b83a34"), m.id); text(Vector2(x + 27, y + 24), k.name, 12); bar(Rect2(x + 78, y + 16, 75, 3), 1 - m.cd / ((Kit.FORM[m.id].skill if h.form > 0 else k.skill).cd), Elements.color(e, 1)); _arts(m, Vector2(x + 27, y + 30), h.elem); y += 31 + (15 if game.mods.low + game.mods.high + game.mods.ally + game.mods.rush + game.mods.ward > 0 else 0)
 		else: bar(Rect2(x + 23, y + 6, 60, 4), m.hp / m.max, Color("8a3432") if not m.down else Color("3a3440"), m.id); text(Vector2(x + 87, y + 12), str(i + 1), 12, Color("a89c8c")); y += 23
 	var lv: int = Save.run.level; text(Vector2(630, 24), "LEVEL %d" % lv, 14, Color("f0e6d2"), 2); bar(Rect2(538, 30, 92, 4), float(Save.run.xp) / Trees.need(lv) if lv < Trees.TOP else 1.0, Color("b98a3c"))
-	var pts := Trees.points(lv, Save.run.learned[h.kit.elem]); if pts > 0: text(Vector2(630, 50), ("T: " if not game.touch.on else "") + "%d to learn" % pts, 12, Color("f5d27a") if fmod(game.clock, 1.0) < 0.6 or point <= 0 else Color.WHITE, 2)
+	var pts := Trees.points(lv, Save.run.learned[h.kit.elem]); if Trees.ready(Save.run.learned[h.kit.elem], lv): text(Vector2(630, 50), ("T: " if not game.touch.on else "") + "%d to learn" % pts, 12, Color("f5d27a") if fmod(game.clock, 1.0) < 0.6 or point <= 0 else Color.WHITE, 2)
 	if game.mods.can_form <= 0: return
 	var full := h.surge >= 100; var e2: String = Elements.EVOLVED[h.kit.elem]; var P := Vector2(34, 334); var v: float = h.form / (Kit.FORM_TIME + game.mods.form) if h.form > 0 else h.surge / 100.0
 	for i in 40: var a := -PI / 2 + TAU * i / 40.0; var lit_: bool = i / 40.0 < v; draw_rect(Rect2((P + Vector2(cos(a), sin(a)) * 17).round() - Vector2(1, 1), Vector2(3, 3)), (Elements.color(e2, 2 if not full or fmod(game.clock, 0.3) < 0.15 else 3)) if lit_ else Color("2a2230"))
@@ -394,7 +394,7 @@ func _paused() -> void:
 	for b in [["resume", "RESUME"], ["tree", "SKILL TREE"], ["map", "MAP"], ["options", "OPTIONS"], ["help", "HOW TO PLAY"], ["leave", "SAVE AND LEAVE"]]: _button(b[0], Rect2(236, y, 180, 24), b[1], 18); y += 26
 	var r := Save.run; text(Vector2(320, 278), "%s, level %d     %d foes     %d:%02d" % [Kit.HEROES[r.hero].name.capitalize(), r.level, r.kills, int(r.time) / 60, int(r.time) % 60], 12, Color("a89c8c"), 1); text(Vector2(320, 294), game.world.region(game.hero.position.x if game.hall == null else game.hall.back_to).name, 12, Color("a89c8c"), 1)
 	text(Vector2(118, 104), "From the shrines  %d of %d" % [r.boons.size(), Puzzle.HALLS.size()], 12, Color("f5d27a"), 1); text(Vector2(522, 104), "From the great ones  %d of %d" % [r.beasts.size(), Kit.BEASTS.size()], 12, Color("f5d27a"), 1); var i := 0 # what you carry
-	for d in Puzzle.HALLS: var got: bool = d.boon in r.boons; sign_(Vector2(50, 114 + i * 19), d.elem, Elements.color(d.elem, 2) if got else Color("4a4250"), 1.0); text(Vector2(68, 122 + i * 19), Puzzle.BOONS[d.boon].name.capitalize() if got else "not found yet", 12, Color("f0e6d2") if got else Color("6e6470")); i += 1
+	for d in Puzzle.HALLS: var got: bool = d.boon in r.boons; sign_(Vector2(50, 114 + i * 19), d.elem, Elements.color(d.elem, 2) if got else Color("4a4250"), 1.0); text(Vector2(68, 122 + i * 19), Puzzle.BOONS[d.boon].name.capitalize() if got else "not found yet", 12, Color("f0e6d2") if got and d.elem == game.hero.kit.elem else Color("8a8088") if got else Color("6e6470")); i += 1
 	i = 0
 	for k in Kit.BEASTS:
 		var got: bool = k in r.beasts; text(Vector2(522, 124 + i * 34), Kit.BEASTS[k].gift if got else "still out there", 12, Color("f0e6d2") if got else Color("6e6470"), 1); if got: text(Vector2(522, 137 + i * 34), Kit.BEASTS[k].gives, 12, Color("a89c8c"), 1)
@@ -439,7 +439,7 @@ func _tree() -> void:
 		var n: Dictionary = Trees.SHAPE[id]; if n.from == "": continue
 		var a := _node(n.from); var b := _node(id); var got: bool = id in L; for k in 24: var t := k / 23.0; var p := a.lerp(b, t) + Vector2(sin(t * PI) * 5 * signf(b.x - a.x), 0); draw_rect(Rect2(p.round() - Vector2(1, 1), Vector2(3, 3) if got else Vector2(2, 2)), c if got else Color("3e3646"))
 	for id in Trees.SHAPE: # each thing to learn is a flame, a drop or a leaf, and what they open into
-		var p := _node(id); var got: bool = id in L; var can := Trees.can(id, L, lv); var big_: bool = id in ["root", "form", "deep", "high", "ally", "rush", "ward"]; buttons.append({"id": id, "r": Rect2(p - Vector2(23, 23), Vector2(46, 46))})
+		var p := _node(id); var got: bool = id in L; var can := Trees.can(id, L, lv); var big_: bool = id in ["root", "form", "deep", "high", "ally", "rush", "ward", "edge"]; buttons.append({"id": id, "r": Rect2(p - Vector2(23, 23), Vector2(46, 46))})
 		var s := Elements.EVOLVED[e] as String if id in ["call", "form", "long"] else e; var row_ := ORDER_.find(s); var col := (2 if got else 1 if can else 0) + (3 if big_ else 0); var lift := sin(game.clock * 2 + p.x) * 1.5 if got or can else 0.0; var at := p + Vector2(0, lift)
 		if id == node_ or can: draw_texture_rect(Game.haze, Rect2(at - Vector2(34, 34), Vector2(68, 68)), false, Color(Elements.color(s, 2) if id != node_ else Color.WHITE, 0.55 if id == node_ else 0.25 + 0.2 * sin(game.clock * 5)))
 		draw_texture_rect_region(nodes, Rect2((at - Vector2(23, 23)).round(), Vector2(46, 46)), Rect2(col * 46, row_ * 46, 46, 46), Color.WHITE if id != node_ else Color(1.25, 1.25, 1.25))
@@ -448,9 +448,12 @@ func _tree() -> void:
 	var w: Array = Trees.WORDS[e][node_]; var n: Dictionary = Trees.SHAPE[node_]; panel(Rect2(432, 60, 188, 196), c); text(Vector2(526, 86), w[0], 16, c, 1); para(Vector2(444, 110), w[1], 164, 13, Color("f0e6d2"), HORIZONTAL_ALIGNMENT_CENTER)
 	if node_ == "form": for i in 2: para(Vector2(444, 146 + i * 28), Kit.HEROES[Kit.ORDER[Elements.BASE.find(e)]].lore[i], 164, 12, Color("a89c8c"), HORIZONTAL_ALIGNMENT_CENTER)
 	if node_ in L: text(Vector2(526, 236), "Learned", 13, c, 1)
-	elif Trees.can(node_, L, lv): _button("learn", Rect2(476, 220, 110, 24), "LEARN", 16)
-	else: text(Vector2(526, 236), "Needs level %d" % n.lv if lv < n.lv else "Learn %s first" % Trees.WORDS[e][n.from][0] if n.from != "" and n.from not in L else "No points left", 12, Color("ff8a78"), 1)
-	text(Vector2(526, 282), "%d to learn" % pts, 16, Color("f5d27a") if pts > 0 else Color("6a6270"), 1); text(Vector2(526, 298), "A point comes with every level", 12, Color("a89c8c"), 1); _button("back", Rect2(480, 318, 100, 24), "Back", 14)
+	elif Trees.can(node_, L, lv): _button("learn", Rect2(498 if Trees.cost(node_) < 2 else 462, 220, 128, 24), "LEARN" if Trees.cost(node_) < 2 else "LEARN (2 points)", 16 if Trees.cost(node_) < 2 else 13)
+	else: text(Vector2(526, 236), "Needs level %d" % n.lv if lv < n.lv else "Learn %s first" % Trees.WORDS[e][n.from][0] if n.from != "" and n.from not in L else "Costs %d points" % Trees.cost(node_), 12, Color("ff8a78"), 1)
+	text(Vector2(526, 282), "%d to learn" % pts, 16, Color("f5d27a") if pts > 0 else Color("6a6270"), 1); text(Vector2(526, 298), "A point comes with every level", 12, Color("a89c8c"), 1)
+	var next := Trees.GROWS.filter(func(g): return g.lv > lv); panel(Rect2(108, 294, 304, 52), Color("4a4250")); text(Vector2(260, 311), "These come by themselves as you level up", 12, Color("f5d27a"), 1)
+	text(Vector2(260, 327), Trees.GROWS[Trees.GROWS.size() - next.size() - 1].say if next.size() < Trees.GROWS.size() else "None yet", 12, Color("f0e6d2"), 1); text(Vector2(260, 341), "Level %d: %s" % [next[0].lv, next[0].say] if next.size() else "You have all of them", 12, Color("8a8088"), 1)
+	_button("back", Rect2(480, 318, 100, 24), "Back", 14)
 
 func _gift() -> void:
 	dim(0.78); var k := clampf(gift.t * 1.2, 0, 1); _stone(Vector2(320, 120), 3.0); runes(Vector2(320, 206), "THE BRAIDED STONE", "stone", 1, k, 1.0, gift.t)

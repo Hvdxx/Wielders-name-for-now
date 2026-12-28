@@ -5,7 +5,7 @@ extends Node2D
 ##   s.setup("ashka"); s.play("punch1", 0.3); s.tick(delta)   s.done is true when a move has ended
 
 static var INFO: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
-const SHADER := "shader_type canvas_item; uniform float flash = 0.0; uniform vec4 tint : source_color = vec4(0.0); uniform vec4 flat_ = vec4(0.0); void fragment(){ vec4 c = texture(TEXTURE, UV); c.rgb = mix(c.rgb, tint.rgb * (0.35 + dot(c.rgb, vec3(0.5))), tint.a); c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.9), flash); COLOR = c * COLOR; COLOR.rgb = mix(COLOR.rgb, flat_.rgb, flat_.a); }"
+const SHADER := "shader_type canvas_item; uniform float flash = 0.0; uniform vec4 tint : source_color = vec4(0.0); uniform vec4 flat_ = vec4(0.0); uniform vec4 rim = vec4(0.0); void fragment(){ vec4 c = texture(TEXTURE, UV); c.rgb = mix(c.rgb, tint.rgb * (0.35 + dot(c.rgb, vec3(0.5))), tint.a); c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.9), flash); COLOR = c * COLOR; COLOR.rgb = mix(COLOR.rgb, flat_.rgb, flat_.a);  if (rim.a > 0.0 && c.a < 0.1) { vec2 q = TEXTURE_PIXEL_SIZE; float n = max(max(texture(TEXTURE, UV + vec2(q.x, 0.0)).a, texture(TEXTURE, UV - vec2(q.x, 0.0)).a), max(texture(TEXTURE, UV + vec2(0.0, q.y)).a, texture(TEXTURE, UV - vec2(0.0, q.y)).a)); if (n > 0.5) COLOR = rim; } }"
 var who := ""
 var info := {}
 var body := Sprite2D.new()
@@ -42,6 +42,8 @@ func hold(m: String, k: float) -> void:
 	move = m; length = 1e9; looped = false; done = false; t = clampf(k, 0, 0.999)
 
 ## One flat colour for an impact picture; a clear one gives everything back.
+## A thin line round the whole figure: who you are fighting.
+func rim(c: Color) -> void: body.material.set_shader_parameter("rim", c)
 func ink(c: Color) -> void: shine.visible = c.a <= 0; body.self_modulate = Color.WHITE if c.a > 0 else lit; body.material.set_shader_parameter("flat_", c)
 
 func tick(dt: float) -> void:

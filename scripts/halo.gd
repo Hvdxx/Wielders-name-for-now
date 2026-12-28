@@ -13,13 +13,13 @@ func _draw() -> void:
 	if not Save.options.lens: return
 	_beams(); var t := game.clock
 	for c in World.CAMPS: if absf(c - game.cam.x - 320) < 480: var y := game.world.ground(c); spot(Vector2(c, y - 24), 78 + 5 * sin(t * 9 + c), Color("ff8a3a"), 0.34 + 0.05 * sin(t * 13)); spot(Vector2(c, y - 2), 120, Color("ff7a30"), 0.16, 0.16)
-	for s in game.glow.shapes:
+	for s in game.glow.shapes + game.grove.shapes:
 		var k: float = 1 - s.t
 		match s.kind:
 			"slash": var a: float = lerpf(s.a0, s.a1, minf(1, s.t * 2)); spot(s.p + Vector2(cos(a), sin(a) * 0.8) * s.r * 0.8, s.r * 0.9, _hue(s.elem), k * 0.55)
 			"ring": spot(s.p, s.r * (0.6 + s.t * 0.5), _hue(s.elem), k * 0.3, s.flat if s.flat > 0.5 else 0.5)
-			"pillar": spot(s.p - Vector2(0, 60), s.w * 3.6, _hue(s.elem), k * 0.4); if s.w > 40: spot(s.p - Vector2(0, 70), 420 * (0.5 + k * 0.5), _hue(s.elem, 2), k * 0.9, 0.022); spot(s.p - Vector2(0, 70), 230, _hue(s.elem, 3), k * 0.7, 0.012)
-			"hit": spot(s.p, s.r * 1.7, _hue(s.elem), k * 0.7)
+			"pillar": spot(s.p - Vector2(0, 60), s.w * 3.6, _hue(s.elem), k * 0.2); if s.w > 40: spot(s.p - Vector2(0, 70), 420 * (0.5 + k * 0.5), _hue(s.elem, 2), k * 0.9, 0.022); spot(s.p - Vector2(0, 70), 230, _hue(s.elem, 3), k * 0.7, 0.012)
+			"hit": spot(s.p, s.r * 1.3, _hue(s.elem), k * 0.45)
 			"beam": spot((s.p + s.q) / 2, 80, _hue(s.elem), k * 0.6, 0.4)
 			"bolt": spot(s.pts[-1], 70, _hue(s.elem), k * 0.8); spot(s.pts[s.pts.size() / 2], 50, _hue(s.elem), k * 0.5)
 	for a in game.world.altars: if a.heat > 0.02 and absf(a.x - game.cam.x - 320) < 520: var y := game.world.ground(a.x); spot(Vector2(a.x, y - 46), 60 + 70 * a.heat, _hue(a.elem), 0.5 * a.heat + 0.05 * sin(t * 7)); spot(Vector2(a.x, y), 190, _hue(a.elem), 0.22 * a.heat, 0.14)

@@ -13,17 +13,19 @@ static func _crisp(n: int) -> Font: # hard pixels, no smoothing (cut by tools/bu
 static func cut(s: int) -> Font: return small if s <= 17 or s > 26 and s <= 36 else tall
 var game: Game
 
+## Whatever is large is drawn behind the fighters. Only sparks and the blow itself pass in front.
+func _back() -> Fx: return game.grove if game != null and self == game.glow else self
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
 	for i in n:
 		var a := randf() * TAU; var v := speed * randf_range(0.25, 1.0); var L := life * randf_range(0.5, 1.2)
-		bits.append([p.x + randf_range(-3, 3), p.y + randf_range(-3, 3), cos(a) * v, sin(a) * v - up, L, L, randf_range(1, size), elem, grav, 1.6])
+		(self if i % 3 == 0 else _back()).bits.append([p.x + randf_range(-3, 3), p.y + randf_range(-3, 3), cos(a) * v, sin(a) * v - up, L, L, randf_range(1, size), elem, grav, 1.6])
 	if bits.size() > 900: bits = bits.slice(bits.size() - 900)
 
 func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, grav := 60.0) -> void:
-	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
+	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); (self if i % 3 == 0 else _back()).bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
 
 func slash(p: Vector2, r: float, a0: float, a1: float, elem: String, wide := 13.0, secs := 0.24) -> void: shapes.append({"kind": "slash", "p": p, "r": r, "a0": a0, "a1": a1, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randf() * 99})
-func ring(p: Vector2, r: float, elem, secs := 0.4, flat := 1.0) -> void: shapes.append({"kind": "ring", "p": p, "r": r, "elem": elem, "t": 0.0, "len": secs, "flat": flat})
+func ring(p: Vector2, r: float, elem, secs := 0.4, flat := 1.0) -> void: _back().shapes.append({"kind": "ring", "p": p, "r": r, "elem": elem, "t": 0.0, "len": secs, "flat": flat})
 ## The sizes at which this font lands exactly on the pixels.
 static func fit(s: int) -> int: return 16 if s <= 17 else 24 if s <= 26 else 32 if s <= 36 else 48
 
@@ -31,9 +33,9 @@ static func fit(s: int) -> int: return 16 if s <= 17 else 24 if s <= 26 else 32 
 func number(p: Vector2, words: String, c: Color, size := 16) -> void: game.tally.say(p, words, c, size)
 ## One of the wide blows (painted by tools/build_sweeps.py), whichever form of it the element has.
 const SWEEPS := ["wings", "claws", "nova", "koi", "kraken", "frond", "briars", "wings_azure", "claws_azure", "nova_azure", "koi_abyss", "briars_elder"]
-func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void: shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
+func sweep(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.34, go := Vector2.ZERO, rot := 0.0) -> void: _back().shapes.append({"kind": "sweep", "row": maxi(SWEEPS.find(row + "_" + elem), SWEEPS.find(row)), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A picture from the called things, seen for a moment: a fist, a head, a wave.
-func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void: shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
+func pic(row: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.24, go := Vector2.ZERO, rot := 0.0) -> void: _back().shapes.append({"kind": "pic", "row": Call.ROWS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go, "rot": rot})
 ## A line of an element from p to q: fire as a run of tongues, water as a twisting jet, leaves in single file.
 func _stream(s: Dictionary) -> void:
 	var a: Vector2 = s.p; var b: Vector2 = s.q; var L := a.distance_to(b); if L < 2: return
@@ -53,12 +55,12 @@ func whip(p: Vector2, q: Vector2, elem: String, secs := 0.32, over := 1.0) -> vo
 func impact(p: Vector2, elem, dir: float, big: bool) -> void:
 	shapes.append({"kind": "hit", "p": p + Vector2(randf_range(-4, 4), randf_range(-5, 5)), "elem": elem, "dir": dir, "r": 34.0 if big else 21.0, "a": randf() * TAU, "t": 0.0, "len": 0.17 if big else 0.13})
 	for i in 7 if big else 4: var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
-func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
+func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: _back().shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
 ## A small tree in flower, up out of the ground and gone again.
 func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: game.grove.shapes.append({"kind": "tree", "p": p, "elem": "elder", "h": h, "t": 0.0, "len": secs, "s": randf_range(-0.2, 0.2), "n": randi() % 97})
 ## A vine thrown from p to q: out, and back.
 func vine(p: Vector2, q: Vector2, secs := 0.34, elem := "grass", wide := 5.0) -> void: shapes.append({"kind": "vine", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "w": wide, "s": randf_range(-1, 1)})
-func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randi()})
+func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: _back().shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randi()})
 func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
 	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
 	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
@@ -105,13 +107,15 @@ func _draw() -> void:
 		match s.kind:
 			"slash": _slash(s)
 			"pic": _pic(s)
-			"sweep": var i := mini(5, int(pow(s.t, 0.8) * 6)); draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("sweeps"), Rect2(-96, -70, 192, 120), Rect2(i * 192, s.row * 120, 192, 120), Color(1, 1, 1, minf(1, (1 - s.t) * 5))); draw_set_transform(Vector2.ZERO)
+			"sweep": var i := mini(5, int(pow(s.t, 0.8) * 6)); draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("sweeps"), Rect2(-96, -70, 192, 120), Rect2(i * 192, s.row * 120, 192, 120), _calm(s.elem, minf(1, (1 - s.t) * 5))); draw_set_transform(Vector2.ZERO)
 			"whip": _whip(s)
 			"ring":
+				var deep: float = s.p.y + 400 if s.flat < 0.6 or game.hall else game.floor_at(s.p.x, s.p.y) + 2 # it does not go into the ground
 				# not a circle: a burst, thrown further one way than another, every piece the shape of what it is
 				var out: float = 1.0 - pow(1.0 - s.t, 3); var n := clampi(int(s.r * 0.26), 6, 22); var k: float = 1 - s.t; var q0: float = s.p.x * 0.37 + s.r
 				for i in n:
-					var u := fposmod(sin(q0 + i * 12.9898) * 43758.5453, 1.0); var a := TAU * (i + u * 0.8) / n; var r: float = s.r * out * (0.55 + 0.6 * fposmod(u * 7.3, 1.0)); var d := Vector2(cos(a), sin(a) * s.flat); var p: Vector2 = s.p + d * r + Vector2(0, 16 * s.t * s.t); var w: float = (3.0 + 4.0 * u) * k + 1
+					var u := fposmod(sin(q0 + i * 12.9898) * 43758.5453, 1.0); var a := TAU * (i + u * 0.8) / n; var r: float = s.r * out * (0.55 + 0.6 * fposmod(u * 7.3, 1.0)); var d := Vector2(cos(a), sin(a) * s.flat); var p: Vector2 = s.p + d * r + Vector2(0, 16 * s.t * s.t); if p.y > deep: continue
+					var w: float = (3.0 + 4.0 * u) * k + 1
 					if i % 3 == 0: draw_line(p - d * minf(r, 10 + s.r * 0.14) * k, p, hue(s.elem, 0.4 + 0.5 * k), maxf(1, 2.4 * k))
 					if s.elem is String and Elements.FAMILY.has(s.elem): _mote(p, s.elem, w * 1.5, a, k)
 					else: draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, w)), hue(s.elem, k))
@@ -121,7 +125,7 @@ func _draw() -> void:
 					for w in [[5.0, Color(Elements.color(s.elem, 1), 0.5)], [3.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
 			"tree": _tree(s)
 			"spike" when SHEET.has(s.elem): # the ground breaks open: lava, a splash, briars
-				var i := 0 if s.t < 0.07 else 1 if s.t < 0.16 else 5 if s.t > 0.9 else 4 if s.t > 0.78 else 2 + int(s.t * s.len * 9) % 2; var z: float = clampf(s.h / 44.0, 0.5, 1.3); draw_set_transform(s.p.round() + Vector2(0, 2), s.s * 0.4, Vector2(z if s.s > 0 else -z, z)); draw_texture_rect_region(sheet("bursts"), Rect2(-36, -60, 72, 64), Rect2(i * 72, SHEET.find(s.elem) * 64, 72, 64)); draw_set_transform(Vector2.ZERO)
+				var i := 0 if s.t < 0.07 else 1 if s.t < 0.16 else 5 if s.t > 0.9 else 4 if s.t > 0.78 else 2 + int(s.t * s.len * 9) % 2; var z: float = clampf(s.h / 44.0, 0.5, 1.3); _planted(sheet("bursts"), Rect2(i * 72, SHEET.find(s.elem) * 64, 72, 64), s.p, Vector2(z, z), s.s < 0, _calm(s.elem, 1))
 			"spike":
 				var k: float = minf(1, s.t * 9) * (1.0 if s.t < 0.75 else (1 - s.t) * 4); var h: float = s.h * k; var tip: Vector2 = s.p + Vector2(s.s * h, -h); var w: float = s.w
 				if h > 1: _tri(s.p + Vector2(-w, 3), tip, s.p + Vector2(0, 3), Elements.color(s.elem, 2)); _tri(s.p + Vector2(0, 3), tip, s.p + Vector2(w, 3), Elements.color(s.elem, 1)); draw_line(s.p + Vector2(-w * 0.4, 2), tip, Elements.color(s.elem, 3), 1)
@@ -138,7 +142,7 @@ func _draw() -> void:
 			"vine": _vine(s)
 			"beam": _stream(s)
 			"pillar" when SHEET.has(s.elem): # it has a shape of its own: a flame, a geyser, a knot of roots
-				var i := 0 if s.t < 0.08 else 5 if s.t > 0.88 else 4 if s.t > 0.72 else 1 + int(s.t * s.len * 15 + s.s) % 3; var z: float = clampf(s.w / 15.0, 0.5, 1.5) * minf(1, 0.4 + s.t * 9); draw_set_transform(s.p.round(), 0, Vector2(z if s.s % 2 else -z, z)); draw_texture_rect_region(sheet("rises"), Rect2(-36, -122, 72, 128), Rect2(i * 72, SHEET.find(s.elem) * 128, 72, 128), Color(1, 1, 1, minf(1, (1 - s.t) * 6))); draw_set_transform(Vector2.ZERO)
+				var i := 0 if s.t < 0.08 else 5 if s.t > 0.88 else 4 if s.t > 0.72 else 1 + int(s.t * s.len * 15 + s.s) % 3; var z: float = clampf(s.w / 15.0, 0.5, 1.5) * minf(1, 0.4 + s.t * 9); _planted(sheet("rises"), Rect2(i * 72, SHEET.find(s.elem) * 128, 72, 128), s.p, Vector2(z, z), s.s % 2 == 0, _calm(s.elem, minf(1, (1 - s.t) * 6)))
 			"pillar":
 				var w: float = s.w * (1.0 - pow(s.t, 2)) * minf(1, s.t * 8)
 				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:
@@ -157,6 +161,21 @@ func _draw() -> void:
 			"fire": draw_rect(Rect2(roundf(b[0]), roundf(b[1]), z, z), c); draw_rect(Rect2(roundf(b[0] + 1), roundf(b[1] - z * 0.7), maxf(1, z - 2), z), c)
 			_: draw_rect(Rect2(roundf(b[0]), roundf(b[1]), z, z), c)
 
+## A picture that stands on the ground, drawn in narrow strips so that it follows the ground: it climbs a step,
+## reaches down off one, and ends in a ragged line among the grass, never in a straight cut.
+const STRIP := 3
+## Fire behind the fighters burns a little lower, so that they stand out against it.
+func _calm(e: String, a: float) -> Color: return Color(0.8, 0.68, 0.66, a) if Elements.FAMILY.get(e, "") == "fire" else Color(0.9, 0.9, 0.9, a)
+func _planted(tex: Texture2D, src: Rect2, p: Vector2, z: Vector2, flip: bool, c: Color) -> void:
+	var wide := src.size.x * z.x; var tall := src.size.y * z.y; var x0 := roundf(p.x - wide / 2); var x := 0.0
+	while x < wide:
+		var w := minf(STRIP, wide - x); var gx := x0 + x; var g: float = game.floor_at(gx + w / 2, p.y - 6) if game.hall == null else p.y; var foot := absi(int(gx) * 7919 >> 3) % 4
+		if g > p.y + 26: x += w; continue # nothing under it here
+		var high: float = float(game.world.ground(gx + w / 2)) if game.hall == null else p.y; if high < p.y - 1 and high < g: g = high
+		var top := roundf(p.y - tall + 5 * z.y); var low := g + 1 - foot; var down := maxf(0, g - p.y); top += down; var h := low - top; if h > 1:
+			var sx := (x if not flip else wide - x - w) / z.x; draw_texture_rect_region(tex, Rect2(gx, top, w, h), Rect2(src.position + Vector2(sx, 0), Vector2(w / z.x, minf(src.size.y, h / z.y))), c)
+		x += w
+
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())
 
 ## One small thing made of an element, pointing along a: a flame, a drop or a leaf.
@@ -174,7 +193,7 @@ static func sheet(n: String) -> Texture2D:
 	if not sheets.has(n): sheets[n] = load("res://assets/sprites/%s.png" % n)
 	return sheets[n]
 func _pic(s: Dictionary) -> void:
-	var u: float = s.t; var i := mini(5, int(u * 6)); var blue: bool = s.elem == "azure" and s.row >= 7 and s.row <= 9; var z: float = s.z * (0.7 + 0.3 * minf(1, u * 5)); var a := minf(1, (1 - u) * 3); var c := Color(1, 1, 1, a) if s.elem not in ["abyss", "elder"] else Color(0.8, 1.25, 1.25, a) if s.elem == "abyss" else Color(1.4, 1.1, 1.15, a)
+	var u: float = s.t; var i := mini(5, int(u * 6)); var blue: bool = s.elem == "azure" and s.row >= 7 and s.row <= 9; var z: float = s.z * (0.7 + 0.3 * minf(1, u * 5)); var a := minf(1, (1 - u) * 3); var c := _calm(s.elem, a) if s.elem not in ["abyss", "elder"] else Color(0.8, 1.25, 1.25, a) if s.elem == "abyss" else Color(1.4, 1.1, 1.15, a)
 	draw_set_transform((s.p + s.go * u).round(), s.rot, Vector2(s.face * z, z)); for n in ["calls_blue" if blue else "calls", "calls_blue_glow" if blue else "calls_glow"]: draw_texture_rect_region(sheet(n), Rect2(-66, -46, 132, 92), Rect2(i * 132, s.row * 92, 132, 92), c)
 	draw_set_transform(Vector2.ZERO)
 

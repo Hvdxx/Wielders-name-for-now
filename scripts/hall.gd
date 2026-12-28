@@ -69,7 +69,7 @@ func strike() -> void:
 ## Two people, one room. When it is over there is a third set of footprints on the way out.
 func _duel(dt: float) -> void:
 	t += dt; game.world.extra = []; queue_redraw(); if won_t >= 0: won_t += dt
-	if rival == null and won_t < 0 and t > 0.5: rival = Rival.new(); rival.z_index = 1; game.stage.add_child(rival); rival.setup(game, data.who, "", X + 430, maxi(Kit.RIVALS[data.who].lv, mini(Save.run.level, Kit.RIVALS[data.who].lv + 5))); game.foes.append(rival); game.boss = rival; game.sfx.music("boss")
+	if rival == null and won_t < 0 and t > 0.5: rival = Rival.new(); rival.z_index = 2; game.stage.add_child(rival); rival.setup(game, data.who, "", X + 430, maxi(Kit.RIVALS[data.who].lv, mini(Save.run.level, Kit.RIVALS[data.who].lv + 5))); game.foes.append(rival); game.boss = rival; game.sfx.music("boss")
 	if rival and rival.state == "dead" and won_t < 0:
 		won_t = 0.0; game.boss = null; Save.run.allies.append(data.who); game.hero.join(data.who); game.refresh(); game._heal_all(); Save.write(); game.sfx.music("field"); game.sfx.hit("win", 2); game.flash(0.5, Elements.color(data.elem, 2)); game.shots = []; game.warns = []; game.rollers = []
 		game.hud.prize = {"b": {"gift": data.name, "elem": data.elem, "name": "", "gives": "\"%s\"" % Kit.RIVALS[data.who].won, "more": "%s walks with you. Q and E to trade places" % data.name.capitalize()}, "t": -1.0}
@@ -77,7 +77,7 @@ func _duel(dt: float) -> void:
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
 
 func _done() -> void:
-	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It is yours, whoever you walk as"}, "t": -0.6}
+	won_t = 0.0; Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": data.name, "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.BASE.find(data.elem)]].name.capitalize()}, "t": -0.6}
 	for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
 	game._heal_all()
 

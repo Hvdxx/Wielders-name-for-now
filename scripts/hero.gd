@@ -581,7 +581,7 @@ func _near(d: int) -> int:
 ## Trade places. The one who arrives lands a blow of their element, so a swap is a combo.
 func swap(i: int, forced := false) -> void:
 	if i == now or i >= team.size() or team[i].down or form > 0 or (swap_cd > 0 and not forced): return
-	game.glow.ghost(spr, elem); var f := spr.face; now = i; game.refresh(); spr.setup(id); spr.face = f; spr.squash = -0.2; state = "free"; swap_cd = 0.7; chain = 0; safe = maxf(safe, 0.25)
+	game.glow.ghost(spr, elem); var f := spr.face; now = i; game.refresh(); game.leave_behind(); spr.setup(id); spr.face = f; spr.squash = -0.2; state = "free"; swap_cd = 0.7; chain = 0; safe = maxf(safe, 0.25)
 	game.sfx.hit("swap", -2); game.glow.ring(mid, 44, elem, 0.35); game.glow.burst(mid, elem, 24, 170, 20, 3, 0.5); game.tip("swap")
 	if not forced and Save.run.stone: # the Braided Stone: whoever comes in comes in swinging
 		var q: Array = {"fire": ["wings", 1.15], "water": ["koi", 1.2], "grass": ["briars", 1.15]}[kin]; game.glow.sweep(q[0], mid, spr.face, elem, q[1], 0.42); game.strike(Rect2(position.x - 96, position.y - 80, 192, 90), 30.0 * (1 + game.mods.dmg) * game.might(), elem, 150, true, position.x)

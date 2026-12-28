@@ -26,8 +26,10 @@ var parts := []
 var size := 1.0
 const FOOT := ["jaw", "fist", "sapling", "shark", "tentacle", "breaker", "hedge"]  ## these stand on the ground
 
+## Whether it keeps someone company, rather than striking once.
+func stays() -> bool: return kind in ["bird", "blue", "manta", "sapling", "embers", "bubble", "hedge"]
 func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
-	game = g; kind = k; position = p; from = p; face = f; dmg = d; elem = e; row = ROWS.find(k); z_index = 3
+	game = g; kind = k; position = p; from = p; face = f; dmg = d; elem = e; row = ROWS.find(k); z_index = 3 if stays() else 1 # what strikes comes up behind them, so that you can see who is being struck
 	var bare := row < 0; var hot := e == "azure" and k in ["lion", "wyrm"]
 	for n in ["calls_blue", "calls_blue_glow"] if hot else ["calls", "calls_glow"]:
 		var s := Sprite2D.new(); s.texture = load("res://assets/sprites/%s.png" % n); s.region_enabled = true; s.centered = false; s.offset = Vector2(-W / 2.0, -88 if k in FOOT else -46); s.visible = not bare; add_child(s); parts.append(s)
@@ -35,6 +37,8 @@ func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	if e in ["azure", "abyss", "elder"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0)}[e]
 	else: parts[0].self_modulate = Color(0.98, 0.98, 1.0)
 	if bare: material = m
+	if k in ["bird", "blue"]: size = 0.72
+	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76)
 	_show(0); g.stage.add_child(self); g.calls.append(self); return self
 
 func _show(i: int) -> void:
@@ -105,7 +109,7 @@ func tick(dt: float) -> void:
 		"bird", "blue":
 			_show(int(t * 11) % 6); var h := game.hero
 			if dive <= 0:
-				var home := h.position + Vector2(cos(t * 2.1) * 54, -92 + sin(t * 4.2) * 9); var was := position; position = position.lerp(home, 1 - exp(-5 * dt)); if absf(position.x - was.x) > 0.3: face = 1 if position.x > was.x else -1
+				var home := h.position + Vector2(cos(t * 2.1) * 54, -112 + sin(t * 4.2) * 9); var was := position; position = position.lerp(home, 1 - exp(-5 * dt)); if absf(position.x - was.x) > 0.3: face = 1 if position.x > was.x else -1
 				rotation = 0; target = _foe(250) if beat <= 0 else null; if target: dive = 0.42; from = position; bit = false; game.sfx.hit("dash", -7, 1.4)
 			else:
 				dive -= dt; if not is_instance_valid(target) or target.state == "dead": dive = 0; beat = 0.3; return
@@ -142,7 +146,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO)
 			for i in 9: var u := i / 9.0; var R := (12 + 34 * u) * fade; var a := t * 12 + i; draw_arc(Vector2(0, -u * 110), R, a, a + 2.2, 10, Color(C[3], 0.35 * fade), 1)
 		"embers":
-			for i in 5: var a := t * 3.6 + TAU * i / 5; var p := _orbit(i) - position; draw_set_transform(p.round(), Vector2(-sin(a) * 46, cos(a) * 17).angle(), Vector2.ONE * (0.8 + 0.2 * sin(a)) * fade); draw_texture_rect_region(S, Rect2(-34, -14, 48, 28), Rect2((int(t * 14) + i) % 4 * 48, r_, 48, 28), Color(1, 1, 1, 1) if sin(a) > 0 else Color(0.7, 0.62, 0.7))
+			for i in 5: var a := t * 3.6 + TAU * i / 5; var p := _orbit(i) - position; draw_set_transform(p.round(), Vector2(-sin(a) * 46, cos(a) * 17).angle(), Vector2.ONE * (0.52 + 0.1 * sin(a)) * fade); draw_texture_rect_region(S, Rect2(-34, -14, 48, 28), Rect2((int(t * 14) + i) % 4 * 48, r_, 48, 28), Color(1, 1, 1, 1) if sin(a) > 0 else Color(0.7, 0.62, 0.7))
 			draw_set_transform(Vector2.ZERO)
 		"bubble":
 			var R: float = (game.hero.kit.tall * 0.62 + 2 * sin(t * 5)) * minf(1, t * 5); var k: float = clampf(game.hero.shield / 40.0, 0.25, 1); draw_circle(Vector2.ZERO, R, Color(C[1], 0.16)); for i in 40: var a := TAU * i / 40; var w := 1.0 + 1.6 * absf(sin(a * 2 + t * 3)); draw_rect(Rect2((Vector2(cos(a), sin(a)) * R).round() - Vector2(w, w) / 2, Vector2(w, w)), Color(C[3] if sin(a + 0.8) < -0.4 else C[2], 0.5 + 0.5 * k))
