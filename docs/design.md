@@ -1,6 +1,6 @@
 # Design
 
-**Fantasy.** You do not cast magic, you are the element. Three friends share one road; the one you
+**Fantasy.** You do not cast magic, you are the element. Four people share one road; the one you
 need is a button away; and each can take their own element further than anyone has.
 
 **Heroes now** (ten planned): Ashka, fire, fists. Maren, water, long whips. Linden, grass, seeds.
@@ -36,7 +36,7 @@ too early and it warns you, then drains your health. Campfires heal and are wher
 fall; nothing earned is lost. Pools, brambles and embers mark foes, so a lone hero can still make
 reactions.
 
-**One, then three.** (The other two have to be beaten: see *Rivals*.) You choose a hero and walk alone. At level 5 the shrine offers its trial: a
+**One, then four.** (The other three have to be beaten: see *Rivals*.) You choose a hero and walk alone. At level 5 the shrine offers its trial: a
 wave of each element. Winning gives the Braided Stone, which brings the other two heroes and lets
 you trade places at any time.
 
@@ -46,7 +46,7 @@ form has to be learned, at level 6.
 
 **The boss.** The Warden changes element at two thirds and one third health.
 
-**Next.** Lore items and the story of the three peoples; crafting; the other seven heroes; a boss
+**Next.** Lore items and the story of the four peoples; crafting; the other six heroes; a boss
 for each land; Steam, App Store, Play Store.
 
 ## Moving
@@ -99,7 +99,7 @@ Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four se
 
 **Every shrine has a door.** Inside is one still room with a riddle (`scripts/puzzle.gd` holds the rules, the answers and the eight halls; `scripts/hall.gd` the room; `tools/build_halls.py` the pictures). Five kinds: *order* (fires to repeat), *flip* (a blow turns a brazier and its neighbours), *pipes* (turn the pieces until the water runs), *tide* (each wheel lifts its own column and the next), *climb* (seeds grow leaves that wither, or pull others down). Nothing in there can hurt you; nobody flies, and there is one jump, so every step is at most 56 up and 58 across. `Puzzle.solve()` finds an answer: the tests use it on every hall, and the bot plays them (`hall=0..7 bot`).
 
-Each teaches something no tree has, for all three heroes: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
+Each teaches something no tree has, one to its own element: Still Water (dash through a blow, time slows), Second Spring (survive a killing blow), Cinder Step (the dash burns), Riptide (heavy blows drag foes in), Afterglow (kills warm you), Gleaning (long strings heal), Echo (skills and arts strike twice), Seed Wings (fly twice as long).
 
 ## The skill tree
 Fifteen things to learn, and every one is a move (`Trees.SHAPE`). Six great ones cost two points. Plain numbers (damage, reach, cooldowns, longer form) are not choices, so they come with levels for nothing (`Trees.GROWS`).
@@ -140,7 +140,19 @@ A string's last blow, and a dive that lands, stop the game for three drawings: i
 No colour in the game is a bright green, Linden's form included: his leaves are olive and his effects are blossom. Landmarks stand only where the ground is level for their whole width (`DECOR` in `tools/build_props.py`): five kinds for each land, some of them lit. Steps have masonry sides, old stones lie in the earth, and two banks of mist drift between the trees.
 
 ## Lettering
-One alphabet of plain strokes is grown as roots, flames, water, vines or cut stone (`tools/build_type.py`): the title, the headings, the names of moves, and a sign for every land that grows out of the ground whenever you walk in. The small font is cut from MedievalSharp (`tools/build_font.py`), its lower case drawn by hand.
+One alphabet of plain strokes is grown as roots, flames, water, vines or cut stone (`tools/build_type.py`): the title, the headings, the names of moves, and a sign for every land that grows out of the ground whenever you walk in. Everything small is set in Jersey (`tools/build_font.py`), a real pixel font under the Open Font License, scaled so that one of its squares is exactly one of our pixels.
 
 ## The ground
 Painted as one piece for the whole world (`tools/heights.gd`, then `tools/build_ground.py`), so a stone is never cut where the land steps. A test fails if the land changes and the painting does not.
+
+## Telling what is happening
+
+A boss says what it is about to do. `Tells.ALL` gives every one of its moves a name and one line on how to live through it; the line sits under its bar, the place it will strike is hatched in red on the ground, and its outline pulses red while it winds up. While a great one is near, the land falls into shadow, screen shake and flashes shrink to a fifth, and you are outlined in your element. A new move needs a row in `Tells.ALL` (a test checks it, and that the line fits).
+
+## Wind
+
+Kestrel fights with two fans and is won over in the High Aerie. Wind takes no side in the triangle: nothing is weak to it, nothing resists it. What it does is carry: on a burning, soaked or rooted foe it sets off a firestorm, a squall or a seedstorm, which spreads to everyone near. In flight only climbing costs Kestrel anything. The evolved form is the Tempest.
+
+## Falling
+
+`Game.lose()` keeps what beat you, how much of it was left and which blow landed. The last screen shows them with the same advice the fight gave, and lets you face it again at once, rise at the fire, or leave. Nothing earned is ever lost.

@@ -8,7 +8,7 @@ var shapes := []  ## everything else: {kind, t, len, ...}
 static var small: Font = _crisp(16)
 static var tall: Font = _crisp(24)
 static func _crisp(n: int) -> Font: # hard pixels, no smoothing (cut by tools/build_font.py)
-	var f: FontFile = load("res://assets/fonts/Runecut%d.ttf" % n); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
+	var f: FontFile = load("res://assets/fonts/Letters%d.ttf" % n); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
 ## The cut of the font for a size, and the nearest size at which it lands exactly on the pixels.
 static func cut(s: int) -> Font: return small if s <= 17 or s > 26 and s <= 36 else tall
 var game: Game

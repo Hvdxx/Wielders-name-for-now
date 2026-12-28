@@ -28,6 +28,7 @@ func _init() -> void:
 	for e in Elements.EVOLVED.values(): ok(Elements.COLORS.has(e), "has colours: " + e)
 	_more()
 	print("%d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+func fr_() -> Dictionary: return Save.FRESH
 func _more() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/sprites.json"))
 	for h in Kit.ORDER:
@@ -59,6 +60,9 @@ func _more() -> void:
 	ok(Rival.fair("water", "grass") < 1 and Rival.fair("grass", "water") == 1.0 and Rival.fair("fire", "water") < 1, "a rival with the better element holds back")
 	for h in Kit.ORDER: ok(Kit.ARTS[h].has("great") and info[h].moves.has(Kit.ARTS[h].great.move) and Trees.WORDS[Kit.HEROES[h].elem].has("great"), "has a great art: " + h)
 	ok(Image.load_from_file("res://assets/sprites/greats.png").get_size() == Vector2i(1056, Fx.GREATS.size() * 176), "the great arts are all drawn")
+	for e in Elements.ALL: ok(fr_().learned.has(e), "a new game has a tree for " + e)
+	ok(Fx.small.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x == roundf(Fx.small.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x) and Fx.tall.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x == roundf(Fx.tall.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x), "letters sit on the pixels")
+	for k in Tells.ALL: ok(Fx.small.get_string_size("Next time: " + Tells.ALL[k].do, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < 310 and Fx.small.get_string_size(Tells.ALL[k].say + ":  " + Tells.ALL[k].do, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < 330, "fits on the screen: " + k)
 	var fr := Save.FRESH; ok(fr.allies.is_empty() and not fr.stone, "you begin with one hero")
 	for d in Puzzle.HALLS: # every shrine has a hall, every hall an answer, and nothing is solved before you touch it
 		ok(World.ALTARS.any(func(q): return q[0] == d.at and q[1] == d.elem) and Puzzle.BOONS.has(d.boon), "stands behind a shrine: " + d.name)

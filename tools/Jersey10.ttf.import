@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://b3tqctakbvk6v"
-path="res://.godot/imported/MedievalSharp.ttf-50e956095da86e43c3dc1ba69cdca10c.fontdata"
+uid="uid://dy52ye85mungc"
+path="res://.godot/imported/Jersey10.ttf-d492d05dc18484bc4c25f6e6fb5c9a4d.fontdata"
 
 [deps]
 
-source_file="res://tools/MedievalSharp.ttf"
-dest_files=["res://.godot/imported/MedievalSharp.ttf-50e956095da86e43c3dc1ba69cdca10c.fontdata"]
+source_file="res://tools/Jersey10.ttf"
+dest_files=["res://.godot/imported/Jersey10.ttf-d492d05dc18484bc4c25f6e6fb5c9a4d.fontdata"]
 
 [params]
 

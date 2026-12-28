@@ -254,16 +254,22 @@ func _process(real: float) -> void:
 	_pace(real)
 	real = minf(real, 1 / 20.0); clock += real; _read(); if bot: _bot(real)
 	stand_t += real; if mode == "title" and stand_t > 13.0 and veil >= 0.99: stand = (stand + 1) % STANDS.size(); stand_t = 0; _camera(0, true)
-	veil = move_toward(veil, 1.0 if mode == "title" and stand_t > 13.0 or mode == "load" and load_t > 1.0 or mode == "dead" and clock > hud.end_at + 2.4 else 0.0, real * 2.4); white = maxf(0, white - real * 2.2); hud.tick(real)
+	veil = move_toward(veil, 1.0 if mode == "title" and stand_t > 13.0 or mode == "load" and load_t > 1.0 else 0.0, real * 2.4); white = maxf(0, white - real * 2.2); hud.tick(real)
 	if opts.has("shots") and clock >= float(opts.get("from", "0")) and fmod(clock, float(opts.get("every", "1"))) < real: _shot()
 	if mode == "load": load_t += real; hero.spr.tick(real); _camera(real); if (load_t > hud.LOADING or opts.has("shots") and load_t > 0.2) and (veil >= 0.99 or opts.has("shots")): _arrive()
+	if mode == "dead" and clock > hud.end_at + 1.0: hud.menu_input(input)
 	if mode != "play" and mode not in ["dead", "won"]: hud.menu_input(input); if mode not in ["paused", "tree", "map"]: hero.spr.tick(real); lit.tick(real); grove.tick(real); glow.tick(real); _camera(real); _drift(real); _lights(real)
 	if mode not in ["play", "dead", "won"]: _done(); return
 	if mode == "play":
 		if input.get("pause", false): mode = "paused"; hud.enter("paused"); _done(); return
 		if input.get("tree", false): mode = "tree"; hud.enter("tree"); _done(); return
 		if input.get("map", false): mode = "map"; hud.enter("map"); _done(); return
-	elif mode == "dead" and veil >= 0.99: _wake()
+		if opts.has("die") and boss != null and clock > float(opts.die): opts.erase("die"); hero.team[hero.now].hp = 0; hero.state = "down"; hero.spr.play("fall", 0.6); lose()
+	elif mode == "dead":
+		slow = minf(slow, 0.25); if bot and clock > hud.end_at + 1.5 and not opts.has("shots"):
+			if opts.has("again"): again(); print("AGAIN ", fall.by, " hall=", hall != null, " x=", int(hero.position.x), " hp=", int(hero.team[hero.now].hp), " mode=", mode)
+			else: _wake()
+		if mode == "play": _done(); return
 	elif mode == "won" and clock > hud.end_at + 2.0 and (input.get("ok", false) or bot): mode = "play"
 	freeze -= real; var dt := real * slow * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); hush -= real; if hush > 0: slow = 0.22 # Still Water: everything but you
 	day = fmod(day + dt / 480.0, 1.0); Save.run.time += dt
@@ -475,10 +481,26 @@ func _trial_step() -> void:
 	var e: String = Elements.BASE[trial]; trial += 1; hud.shout({"fire": "FIRE", "water": "WATER", "grass": "GRASS"}[e], e)
 	for q in [["imp", -210], ["spitter", 230], ["imp", 190], ["brute", -250]].slice(0, 2 + trial): spawn(q[0], e, World.SHRINE + q[1], 5)
 
-func lose() -> void: mode = "dead"; hud.enter("dead"); hud.end_at = clock; slow = 0.3; sfx.hit("lose"); stats.falls += 1
-## You wake where you last rested. Nothing you earned is lost.
-func _wake() -> void:
-	_clear(); hero.team.map(func(m): m.down = false); _heal_all(); hero.state = "free"; hero.vel = Vector2.ZERO; hero.form = 0; hero.surge = 0; hero.spr.setup(hero.id); hero.position = Vector2(Save.run.camp + 26, world.ground(Save.run.camp + 26)); hero.safe = 2; _open(); mode = "play"; hud.enter("play"); _camera(0, true); sfx.music("field")
+## What happened to you: {by, elem, left (of it), say, do, again}. The last screen tells you, so that next time it does not.
+var fall := {}
+func lose() -> void:
+	fall = {"by": "", "elem": hero.kit.elem, "left": -1.0, "say": "", "do": "", "again": ""}; var near_: Array = foes.filter(func(f): return f.state != "dead"); near_.sort_custom(func(a, b): return absf(a.position.x - hero.position.x) < absf(b.position.x - hero.position.x))
+	if boss != null and is_instance_valid(boss) and boss.state != "dead":
+		fall.by = boss.cfg.get("name", "THE WARDEN"); fall.elem = boss.elem; fall.left = boss.hp / boss.top; if boss.tell.size() and boss.told < 4.0: fall.say = boss.tell.say; fall.do = boss.tell.do
+		fall.again = "duel" if boss is Rival else "lair" if boss is Beast else "throne"; fall.who = boss.kind
+	elif danger > 3.0: fall.by = "THE AIR HERE"; fall.say = "TOO SOON"; fall.do = "come back at level %d" % world.region(hero.position.x).lv
+	elif near_.size(): fall.by = {"imp": "AN IMP", "spitter": "A SPITTER", "brute": "A BRUTE", "moth": "A MOTH", "drifter": "A DRIFTER", "toad": "A TOAD", "shell": "A TORTOISE"}.get(near_[0].kind, "THE ROAD"); fall.elem = near_[0].elem
+	mode = "dead"; hud.enter("dead"); hud.end_at = clock; slow = 0.3; sfx.hit("lose"); stats.falls += 1
+## You wake where you last rested, or wherever you are told to. Nothing you earned is lost.
+func _wake(at := INF) -> void:
+	_clear(); hero.team.map(func(m): m.down = false); _heal_all(); hero.state = "free"; hero.vel = Vector2.ZERO; hero.form = 0; hero.surge = 0; hero.spr.setup(hero.id); var x: float = Save.run.camp + 26.0 if at == INF else at; hero.position = Vector2(x, world.ground(x)); hero.safe = 2; _open(); mode = "play"; hud.enter("play"); _camera(0, true); sfx.music("field")
+## Straight back to whatever beat you.
+func again() -> void:
+	match fall.again:
+		"duel": var who: String = fall.who; _wake(Kit.RIVALS[who].at + 40.0); challenge(who)
+		"lair": _wake(World.LAIRS[fall.who][0] - 210.0)
+		"throne": _wake(World.THRONE - 460.0)
+		_: _wake()
 func _won() -> void: boss = null; Save.run.won = true; _open(); Save.write(); mode = "won"; hud.enter("won"); hud.end_at = clock; sfx.hit("win", 2); sfx.music("field")
 
 # ------------------------------------------------------------------ blows

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c1roleuq85iaw"
-path="res://.godot/imported/Runecut24.ttf-fb3e968f450fa13c29d012363d02f62a.fontdata"
+uid="uid://cdxghg7w1b5jw"
+path="res://.godot/imported/Letters16.ttf-fc7cf19aeb855e979c517c797078db63.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Runecut24.ttf"
-dest_files=["res://.godot/imported/Runecut24.ttf-fb3e968f450fa13c29d012363d02f62a.fontdata"]
+source_file="res://assets/fonts/Letters16.ttf"
+dest_files=["res://.godot/imported/Letters16.ttf-fc7cf19aeb855e979c517c797078db63.fontdata"]
 
 [params]
 

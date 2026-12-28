@@ -1,5 +1,5 @@
 """
-Paints the two loading pictures: assets/scenery/load_0.png (three friends at a night fire) and
+Paints the two loading pictures: assets/scenery/load_0.png (four friends at a night fire) and
 load_1.png (one small traveller, and what waits for them). Each is four frames, two by two.
 """
 import math, os, sys
@@ -29,8 +29,8 @@ def shade(im, light, amb, col):
 def friends(f):
     im = Image.new('RGBA', (640, 360))
     for n, x in (('gloam_sky', 0), ('gloam_far', 300), ('gloam_mid', 120), ('gloam_near', 520)): im.alpha_composite(scene(n, x))
-    im.alpha_composite(scene('gloam_ground', 200).crop((0, 0, 640, 86)), (0, 274)); b = math.sin(f * math.pi / 2); w = lambda p: dict(ph=p + f * .8, cloth=8, hair=3 * b, front=30, staff=10)
-    im.alpha_composite(person('ashka', {**SIT, 'armR': (-78, 0, -6), 'foreR': (-20 + b * 4, 0, 0), 'head': (-12, 0, 0)}, w(0)), (186, 158)); im.alpha_composite(person('maren', {**SIT, 'torso': (20 + b, 0, 0)}, w(1), True), (318, 158)); im.alpha_composite(person('linden', {**SIT, 'torso': (4, 0, 0), 'armR': (-30, 0, -10), 'foreR': (-64, 0, 0)}, w(2), True), (384, 158))
+    [im.alpha_composite(Image.open(f'{O}/../ground/{n}.png').convert('RGBA').crop((0, 0, 512, 88)), (x, 272)) for n, x in ((14, 0), (15, 512))]; b = math.sin(f * math.pi / 2); w = lambda p: dict(ph=p + f * .8, cloth=8, hair=3 * b, front=30, staff=10)
+    im.alpha_composite(person('ashka', {**SIT, 'armR': (-78, 0, -6), 'foreR': (-20 + b * 4, 0, 0), 'head': (-12, 0, 0)}, w(0)), (186, 158)); im.alpha_composite(person('maren', {**SIT, 'torso': (20 + b, 0, 0)}, w(1), True), (318, 158)); im.alpha_composite(person('linden', {**SIT, 'torso': (4, 0, 0), 'armR': (-30, 0, -10), 'foreR': (-64, 0, 0)}, w(2), True), (384, 158)); im.alpha_composite(person('kestrel', {**SIT, 'torso': (6, 0, 0), 'head': (4 + b * 2, 0, 0), 'armR': (-34, 0, -8), 'foreR': (-58, 0, 0)}, w(3)), (120, 158))
     im = shade(im, [(318, 288, 250 + 10 * b)], (.2, .24, .36), (1.25, .92, .62)); c = Canvas(640, 360)
     for x, rad in ((302, 5), (312, 4), (326, 5), (336, 4)): c.ball((x, 298), rad, rad * .7, auto('#5a4a48'))
     c.limb((304, 297), (334, 292), 2, 2, auto('#6a4630')); c.limb((306, 292), (332, 298), 2, 2, auto('#5a3a2a')); flame(c, 319, 298, f, 4, .92); r = np.random.default_rng(2)
@@ -52,4 +52,5 @@ def waiting(f):
 
 if __name__ == '__main__':
     for n, fn in enumerate((friends, waiting)):
+        if len(sys.argv) > 1 and str(n) not in sys.argv[1:]: continue
         S = Image.new('RGB', (1280, 720)); [S.paste(fn(f).convert('RGB'), ((f % 2) * 640, (f // 2) * 360)) for f in range(4)]; S.quantize(256, kmeans=4, dither=0).save(f'{O}/load_{n}.png', optimize=True); print(n, os.path.getsize(f'{O}/load_{n}.png') // 1024, 'KB')
