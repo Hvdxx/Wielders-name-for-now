@@ -16,12 +16,14 @@ var game: Game
 ## Whatever is large is drawn behind the fighters. Only sparks and the blow itself pass in front.
 func _back() -> Fx: return game.grove if game != null and self == game.glow else self
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
+	if elem is String and hot(elem): n = ceili(n * 0.5)
 	for i in n:
 		var a := randf() * TAU; var v := speed * randf_range(0.25, 1.0); var L := life * randf_range(0.5, 1.2)
 		(self if i % 3 == 0 else _back()).bits.append([p.x + randf_range(-3, 3), p.y + randf_range(-3, 3), cos(a) * v, sin(a) * v - up, L, L, randf_range(1, size), elem, grav, 1.6])
 	if bits.size() > 900: bits = bits.slice(bits.size() - 900)
 
 func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, grav := 60.0) -> void:
+	if elem is String and hot(elem): n = ceili(n * 0.5)
 	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); (self if i % 3 == 0 else _back()).bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
 
 func slash(p: Vector2, r: float, a0: float, a1: float, elem: String, wide := 13.0, secs := 0.24) -> void: shapes.append({"kind": "slash", "p": p, "r": r, "a0": a0, "a1": a1, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randf() * 99})
@@ -52,11 +54,11 @@ const STROKE_AT := [0.1, 0.34, 0.52, 0.69, 0.85] ## when each picture gives way 
 func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.32, rot := 0.0, go := Vector2.ZERO) -> void:
 	var s := {"kind": "stroke", "row": STROKES.find(kind), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "rot": rot, "go": go, "part": 0}
 	if game == null: shapes.append(s); return
-	game.glow.shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
+	(game.grove if hot(elem) else game.glow).shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
 func _stroke(s: Dictionary) -> void:
 	var i := 0; for q in STROKE_AT: if s.t >= q: i += 1
 	if s.part == 1: # what it throws on the air behind, and the far side of a turn
-		if i < 4: var h: float = 150.0 * s.z; draw_texture_rect(Game.haze, Rect2(s.p + Vector2(s.face * 34 * s.z - h, -h * 0.8), Vector2(h * 2, h * 1.6)), false, Color(Elements.color(s.elem, 1), [0.5, 0.42, 0.26, 0.12][i]))
+		if i < 4: var h: float = 150.0 * s.z; draw_texture_rect(Game.haze, Rect2(s.p + Vector2(s.face * 34 * s.z - h, -h * 0.8), Vector2(h * 2, h * 1.6)), false, Color(Elements.color(s.elem, 1), [0.5, 0.42, 0.26, 0.12][i] * (0.45 if hot(s.elem) else 1.0)))
 		if s.row != 3: return
 	var cut := Rect2(0, 0, 240, 176)
 	if s.row == 3: cut = Rect2(0, 0, 240, 95) if s.part == 1 else Rect2(0, 95, 240, 81)
@@ -192,7 +194,7 @@ func _draw() -> void:
 					for w in [[5.0, Color(Elements.color(s.elem, 1), 0.5)], [3.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
 			"tree": _tree(s)
 			"spike" when SHEET.has(s.elem): # the ground breaks open: lava, a splash, briars
-				var i := 0 if s.t < 0.07 else 1 if s.t < 0.16 else 5 if s.t > 0.9 else 4 if s.t > 0.78 else 2 + int(s.t * s.len * 9) % 2; var z: float = clampf(s.h / 44.0, 0.5, 1.3); _planted(sheet("bursts"), Rect2(i * 72, SHEET.find(s.elem) * 64, 72, 64), s.p, Vector2(z, z), s.s < 0, _calm(s.elem, 1))
+				var i := 0 if s.t < 0.07 else 1 if s.t < 0.16 else 5 if s.t > 0.9 else 4 if s.t > 0.78 else 2 + int(s.t * s.len * 9) % 2; var z: float = clampf(s.h / 44.0, 0.5, 1.3) * (FIRE_Z if hot(s.elem) else 1.0); _planted(sheet("bursts"), Rect2(i * 72, SHEET.find(s.elem) * 64, 72, 64), s.p, Vector2(z, z), s.s < 0, _calm(s.elem, 0.62 if hot(s.elem) else 1.0))
 			"spike":
 				var k: float = minf(1, s.t * 9) * (1.0 if s.t < 0.75 else (1 - s.t) * 4); var h: float = s.h * k; var tip: Vector2 = s.p + Vector2(s.s * h, -h); var w: float = s.w
 				if h > 1: _tri(s.p + Vector2(-w, 3), tip, s.p + Vector2(0, 3), Elements.color(s.elem, 2)); _tri(s.p + Vector2(0, 3), tip, s.p + Vector2(w, 3), Elements.color(s.elem, 1)); draw_line(s.p + Vector2(-w * 0.4, 2), tip, Elements.color(s.elem, 3), 1)
@@ -209,7 +211,7 @@ func _draw() -> void:
 			"vine": _vine(s)
 			"beam": _stream(s)
 			"pillar" when SHEET.has(s.elem): # it has a shape of its own: a flame, a geyser, a knot of roots
-				var i := 0 if s.t < 0.08 else 5 if s.t > 0.88 else 4 if s.t > 0.72 else 1 + int(s.t * s.len * 15 + s.s) % 3; var z: float = clampf(s.w / 15.0, 0.5, 1.5) * minf(1, 0.4 + s.t * 9); _planted(sheet("rises"), Rect2(i * 72, SHEET.find(s.elem) * 128, 72, 128), s.p, Vector2(z, z), s.s % 2 == 0, _calm(s.elem, minf(1, (1 - s.t) * 6)))
+				var i := 0 if s.t < 0.08 else 5 if s.t > 0.88 else 4 if s.t > 0.72 else 1 + int(s.t * s.len * 15 + s.s) % 3; var z: float = clampf(s.w / 15.0, 0.5, 1.5) * minf(1, 0.4 + s.t * 9) * (FIRE_Z if hot(s.elem) else 1.0); _planted(sheet("rises"), Rect2(i * 72, SHEET.find(s.elem) * 128, 72, 128), s.p, Vector2(z, z), s.s % 2 == 0, _calm(s.elem, (FIRE_A if hot(s.elem) else 1.0) * minf(1, (1 - s.t) * 6)))
 			"pillar":
 				var w: float = s.w * (1.0 - pow(s.t, 2)) * minf(1, s.t * 8)
 				for l in [[1.0, 1, 0.45], [0.62, 2, 0.7], [0.28, 3, 1.0]]:
@@ -239,6 +241,10 @@ func _foot(x: float, y: float) -> float:
 	var k := Vector2i(int(x), int(y)); if not feet_.has(k): feet_[k] = game.floor_at(x, y)
 	return feet_[k]
 ## Fire behind the fighters burns a little lower, so that they stand out against it.
+## Fire is bright and there is a great deal of it: it is kept low, thin and behind, so that you can see who you are fighting.
+const FIRE_Z := 0.58
+const FIRE_A := 0.5
+static func hot(e: String) -> bool: return Elements.FAMILY.get(e, "") == "fire"
 func _calm(e: String, a: float) -> Color: return Color(0.8, 0.68, 0.66, a) if Elements.FAMILY.get(e, "") == "fire" else Color(0.9, 0.9, 0.9, a)
 func _planted(tex: Texture2D, src: Rect2, p: Vector2, z: Vector2, flip: bool, c: Color, rigid := false) -> void:
 	if rigid and game.hall == null: for i in 9: var y := _foot(p.x + (i - 4) * src.size.x * z.x * 0.07, p.y - 6); if y < p.y + 40: p.y = maxf(p.y, y) # a solid thing stands on the lowest ground under it, and the rest hides its foot

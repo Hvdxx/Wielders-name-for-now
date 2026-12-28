@@ -14,6 +14,7 @@ var end_at := 0.0
 var big := {}
 var cry := {}
 var words := {}
+var asks := {}             ## what is sealed in front of you
 var rested := 0            ## what was made safe just now
 var gained := 0.0          ## something has just been picked up
 var by_fire := false       ## the tree and the map go back to where they were opened from
@@ -361,7 +362,7 @@ func _help() -> void:
 	panel(Rect2(24, 20, 592, 322)); runes(Vector2(320, 54), "HOW TO PLAY", "root", 1)
 	var rows := [["A D", "walk either way"], ["SPACE", "jump, hold to rise"], ["J", "attack (or click)"], ["K", "skill (or right click)"], ["S + K", "second skill (others: K in the air, K running)"], ["I", "great art"], ["U", "companion; S + U for a ward"], ["SHIFT", "dash; hold it to sprint, then jump to fly"], ["R", "let it all out, when the ring is full"], ["T  M", "skill tree, map"], ["1 2 3 4", "trade places"], ["F", "use"]] if not game.touch.on else [["LEFT THUMB", "walk"], ["HIT  SKILL", "attack"], ["DASH  JUMP", "sprint, then fly"], ["TREE  MAP", "learn, travel"], ["FORM", "let it all out"], ["CALL  ART", "companion, great art"], ["SWAP", "trade places"]]
 	for i in rows.size(): var w := Fx.small.get_string_size(rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 8; keycap(Vector2(108 - w, 82 + i * 19), rows[i][0], ""); para(Vector2(118, 82 + i * 19), rows[i][1], 280, 12, Color("e4d8c4"))
-	var y := 82.0; for q in [["fire", "Every hero finds treasure of their own. Carried, it makes you stronger. Rest at a fire to keep it."], ["wind", "Go without rest and you find more, but worse finds you. Fall, and you drop it."], ["grass", "Fire beats grass, grass beats water, water beats fire. Wind spreads them all."], ["water", "Red is where a boss will strike. Read the line under its name."], ["abyss", "Enter a land too early and it kills you."]]:
+	var y := 82.0; for q in [["fire", "Every hero has treasure of their own, sealed by a trial. Carried, it makes you stronger. Rest at a fire to keep it."], ["wind", "Go without rest and you find more, but worse finds you. Fall, and you drop it."], ["grass", "Fire beats grass, grass beats water, water beats fire. Wind spreads them all."], ["water", "Red is where a boss will strike. Read the line under its name."], ["abyss", "Enter a land too early and it kills you."]]:
 		sign_(Vector2(414, y - 9), q[0], Elements.color(q[0], 2), 1.0); para(Vector2(430, y), q[1], 176, 12, Color("c8bcac")); y += Fx.small.get_multiline_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, 176, 16).y + 4
 	_button("back", Rect2(270, 314, 100, 24), "Back", 14)
 
@@ -369,12 +370,12 @@ func _help() -> void:
 func _world_hud() -> void:
 	var h := game.hero; var lore_: bool = words.size() > 0 and words.t < 3.4
 	if game.touch.on: for b in Touch.BUTTONS: if game.touch.shows(b): var q: Array = Touch.BUTTONS[b]; taken.append(Rect2(q[0] - Vector2(q[1], q[1]), Vector2(q[1], q[1]) * 2))
-	_party(lore_); _great_one(game.boss)
+	_party(lore_); _great_one(game.boss); if game.ordeal != null: _ordeal(game.ordeal)
 	if game.run_n > 2: var a := minf(1, game.run_t * 2); var pop := 1.0 - clampf((game.run_t - 2.0) * 5, 0, 1); text(Vector2(628, 98 - 3 * (1 - pop)), str(game.run_n), 28 if pop > 0.5 else 36, Color(Elements.color(h.elem, 2 if game.run_n < 20 else 3), a), 2, 5); text(Vector2(628, 116), "HITS", 12, Color(Color("d8ccb4"), a), 2)
 	# one thing at a time has the middle of the screen
 	if near in ["rival", "beast"] and big.get("t", 9.0) < 4.0: big.t = 9.0
 	if big.has("land") and big.t < 3.5 and (game.run_n > 0 or game.boss != null): big.t = 3.5 # a fight comes first
-	var low_ := 34.0 if game.boss != null else 0.0; var free_ := true
+	var low_ := 34.0 if game.boss != null or game.ordeal != null else 0.0; var free_ := true
 	if warn.size() and game.danger > 0.06:
 		var k := clampf(game.danger, 0, 1); var pulse := 0.5 + 0.5 * sin(game.clock * 6); for i in 6: draw_rect(Rect2(i * 7, i * 7, 640 - i * 14, 360 - i * 14), Color(0.62, 0.08, 0.08, (0.2 - i * 0.03) * k * (0.6 + 0.4 * pulse)), false, 7)
 		runes(Vector2(320, 172), "TURN BACK", "fire", 1, k); text(Vector2(320, 190), warn.why, 13, Color(Color("f0e6d2"), k), 1); text(Vector2(320, 206), "You are level %d. Come back at level %d." % [Save.run.level, warn.lv], 12, Color(Color("d8ccb4"), k), 1); free_ = false
@@ -407,9 +408,10 @@ func _world_hud() -> void:
 		"door": do = key + ": leave"
 		"work": do = key + " or attack"
 		"gate": do = key + ": ride the wind " + ("up" if h.position.x < World.X1 else "down")
+		"ordeal": do = key + ": " + Ordeal.SAY[asks.e][0].capitalize(); dc = Elements.color(asks.e, 2)
 		"camp": do = key + ": rest"; dc = Color("f5d27a")
 		"shrine": do = key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)"; dc = Color("8df0ff")
-	if do != "": put(hp, do, 12, dc, 1, -1, 120)
+	if do != "": put(hp, do, 12, dc, 1, -1, 120); if near == "ordeal": put(hp + Vector2(0, 13), Ordeal.SAY[asks.e][1], 12, Color("d8ccb4"), 1, 1, 40)
 	if h.kin in ["fire", "wind"] and (h.aloft or h.fuel < 0.99): var p: Vector2 = (h.position + game.stage.position + Vector2(-14, 8)).round(); draw_rect(Rect2(p, Vector2(28, 4)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(26 * h.fuel, 2)), Elements.color(h.elem, 2 if h.fuel > 0.25 or fmod(game.clock, 0.2) < 0.1 else 0))
 	for q in game.world.altars:
 		if absf(q.x - h.position.x) > 130 or q.braid and not Save.run.stone and game.trial < 0: continue
@@ -498,6 +500,10 @@ func _great_one(f: Foe) -> void:
 		var p := (h.position + o + Vector2(0, -h.kit.tall - 16 + 2 * sin(game.clock * 5))).round(); var ec := Elements.color(h.elem, 3); for q in 6: draw_rect(Rect2(p.x - 6 + q, p.y + q - 1, 13 - q * 2, 2), Color("0d0912")); # and where you are
 		for q in 5: draw_rect(Rect2(p.x - 4 + q, p.y + q, 9 - q * 2, 1), ec)
 
+## What is asked of you, how it is going, and how long there is.
+func _ordeal(o: Ordeal) -> void:
+	var c := Elements.color(o.elem, 2); var k := o.how(); draw_texture_rect(Game.haze, Rect2(120, -40, 400, 116), false, Color(0.02, 0.02, 0.04, 0.85)); text(Vector2(320, 16), o.say()[0], 13, c, 1); draw_rect(Rect2(199, 21, 242, 10), Color("0d0912")); draw_rect(Rect2(200, 22, 240 * k, 8), c if k > 0.28 or fmod(game.clock, 0.3) < 0.15 else Tells.RED); draw_rect(Rect2(200, 22, 240 * k, 2), Elements.color(o.elem, 3))
+	text(Vector2(320, 45), o.say()[1], 12, Color("f0e6d2"), 1); var n := o.count(); if n != "": text(Vector2(450, 31), n, 13, Color("fff6e4"))
 func _stone(p: Vector2, z: float) -> void: # three strands wound into one
 	for i in 3: var c := Elements.color(Elements.BASE[i], 2); for k in 26: var a := k * 0.24 + i * TAU / 3; draw_rect(Rect2((p + Vector2(sin(a) * 9 * sin(k * 0.12), k * 0.9 - 12) * z).round(), Vector2(3, 3) * z), c if k % 5 else Elements.color(Elements.BASE[i], 3))
 
@@ -554,7 +560,7 @@ func _fire() -> void:
 	for i in T.size():
 		var q: Dictionary = Spoils.TEMPERS[T[i]]; var R := Rect2(240 + i * 130, 196, 122, 116); _card(R, "temper%d" % i, c, false); para(R.position + Vector2(6, 18), q.name, 110, 12, c if can else Color("8a8088"), HORIZONTAL_ALIGNMENT_CENTER); para(R.position + Vector2(6, 44), q.gives, 110, 12, Color("e4d8c4") if can else Color("7a7078"), HORIZONTAL_ALIGNMENT_CENTER)
 		if not can: text(R.position + Vector2(61, 106), "%d more" % (cost - r.bank[e]), 12, Color("a87a6a"), 1)
-	text(Vector2(240, 334), "%s lie %s. Carried, they make you" % [Spoils.KINDS[e].many, Spoils.KINDS[e].where], 12, Color("8a8088")); text(Vector2(240, 349), "stronger. Bring them to a fire before you fall.", 12, Color("8a8088"))
+	text(Vector2(240, 334), "%s are sealed %s. Earn them, and they" % [Spoils.KINDS[e].many, Spoils.KINDS[e].where], 12, Color("8a8088")); text(Vector2(240, 349), "make you stronger. Get to a fire before you fall.", 12, Color("8a8088"))
 func _card(R: Rect2, id: String, c: Color, on: bool) -> void:
 	buttons.append({"id": id, "r": R}); var at := pick == id; for q in 8: draw_rect(Rect2(R.position + Vector2(0, q * R.size.y / 8), Vector2(R.size.x, R.size.y / 8)), Color(c.darkened(0.72), 0.95 - q * 0.05) if at or on else Color(0.09, 0.075, 0.12, 0.95))
 	draw_rect(R, c if at or on else Color("3a3442"), false, 2 if at else 1); if at or on: for g in [R.position, R.position + Vector2(R.size.x, 0), R.end, R.position + Vector2(0, R.size.y)]: _gem(g, c)

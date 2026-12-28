@@ -44,7 +44,7 @@ func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	else: parts[0].self_modulate = Color(0.98, 0.98, 1.0)
 	if bare: material = m
 	if k in ["bird", "blue", "falcon"]: size = 0.72
-	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76)
+	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76, 0.82); size *= 0.74
 	_show(0); g.stage.add_child(self); g.calls.append(self); return self
 
 func _show(i: int) -> void:

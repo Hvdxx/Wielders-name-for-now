@@ -16,9 +16,9 @@ const EACH := 0.01       ## how much stronger each one you carry makes you
 const MOST := 0.3        ## and no more than this
 const HEAT_KILL := 0.08  ## what each kill adds, up to HEAT_TOP
 const HEAT_TOP := 2.0
+const HEAT_HURT := 0.4    ## and what each blow you take costs you
 const BOLD := 1.0        ## from here on something worse may come
-const CACHE := 3         ## how many lie in one place
-const STEP := 640.0      ## about how far it is from one place to the next
+const STEP := 900.0      ## about how far it is from one place to the next
 
 static func called(e: String, n: int) -> String: return KINDS[e].one if n == 1 else KINDS[e].many
 static func boost(n: int) -> float: return minf(MOST, n * EACH)
@@ -113,6 +113,7 @@ var cracks := {}      ## "fire2" -> how many blows it has had
 var jolt := {}        ## and how it still shakes
 var held := {}        ## what is being held up just now: {e, t}
 var told := false
+var wait := 0.0       ## not again just yet
 static var stones: Texture2D = load("res://assets/sprites/hearts.png")
 static var pics: Texture2D = load("res://assets/sprites/spoils.png")
 static var holds: Texture2D = load("res://assets/sprites/holds.png")
@@ -138,6 +139,7 @@ func struck(box: Rect2, e: String) -> void:
 		jolt[id] = game.clock; var p := _core(k, i)
 		if k != fam: game.glow.number(p + Vector2(0, -44), "It is waiting for %s" % k, Elements.color(k, 2), 12); game.sfx.hit("gate", -8, 1.8); return
 		var hr := game.hero; hr.vel.x = 0; hr.position.x = game.slide(hr.position, clampf(p.x - signf(p.x - hr.position.x if absf(p.x - hr.position.x) > 4 else float(hr.spr.face)) * 30 - hr.position.x, -16, 16), 7) # it holds you there: a string does not carry you past it
+		if id not in Save.run.open: game.sfx.hit("gate", -8, 1.8); return
 		cracks[id] = cracks.get(id, 0) + 1; game.stop(0.06); game.shake(4 + cracks[id] * 2); game.sfx.hit("crack", 0, 0.8 + 0.14 * cracks[id]); game.glow.burst(p, k, 10 + cracks[id] * 6, 200, 40, 4, 0.5); game.blaze(p, k, 0.8 + 0.3 * cracks[id]); game.lens.wave(p, 90, 3, 0.3)
 		if cracks[id] >= BLOWS: _open(k, i, p)
 		return
@@ -145,16 +147,22 @@ func _open(e: String, i: int, p: Vector2) -> void:
 	for q in 26: var a := randf() * TAU; var v := randf_range(90, 330); game.glow.bits.append([p.x, p.y, cos(a) * v, sin(a) * v - 90, 1.1, 1.1, randf_range(4, 8), e, 520.0, 1.0])
 	Save.run.finds[e].append(i); held = {"e": e, "t": 0.0, "from": p}; game.found(e)
 
+## What is sealed and within reach of whoever you are: {e, p, big, key}, or nothing.
+func sealed(x: float) -> Dictionary:
+	var e: String = game.hero.kit.elem
+	for i in hearts.get(e, []).size(): if absf(hearts[e][i].x - x) < 44 and i not in Save.run.finds[e] and e + str(i) not in Save.run.open: return {"e": e, "p": Vector2(hearts[e][i].x, game.world.ground(hearts[e][i].x)), "big": true, "key": {"id": e + str(i)}}
+	for q in places.get(e, []): if q.full and q.get("rest", 0.0) <= game.clock and absf(q.p.x - x) < 38: return {"e": e, "p": Vector2(q.p.x, game.world.ground(q.p.x)), "big": false, "key": {"q": q}}
+	return {}
+func _bands(p: Vector2, c: Array, z := 1.0) -> void: # shut, and it says so
+	for a in [-0.5, 0.5]: draw_set_transform(p.round(), a, Vector2(z, z)); draw_rect(Rect2(-30, -4, 60, 9), Color("0d0912")); draw_rect(Rect2(-29, -3, 58, 7), c[0]); draw_rect(Rect2(-29, -3, 58, 2), c[1]); for k in 5: draw_rect(Rect2(-24 + k * 11, -1, 3, 3), c[2])
+	draw_set_transform(p.round(), PI / 4, Vector2(z, z)); draw_rect(Rect2(-7, -7, 14, 14), Color("0d0912")); draw_rect(Rect2(-5, -5, 10, 10), c[1]); draw_rect(Rect2(-3, -3, 6, 6), Color(c[3], 0.7 + 0.3 * sin(game.clock * 4))); draw_set_transform(Vector2.ZERO)
+
 func scatter(p: Vector2, e: String, n: int) -> void:
 	for i in mini(n, 14): loose.append({"p": p, "v": Vector2(randf_range(-90, 90), randf_range(-240, -120)), "t": -i * 0.03, "e": e, "n": n / mini(n, 14) + int(i < n % mini(n, 14))})
 
 func tick(dt: float) -> void:
 	var h := game.hero; var e: String = h.kit.elem; var to := h.mid
 	if h.state != "down" and game.hall == null:
-		for q in places.get(e, []):
-			if not q.full or absf(q.p.x - h.position.x) > 26: continue
-			if absf(q.p.y - (14 if e != "wind" else 0) - to.y) > (44 if e != "wind" else 38): continue
-			q.full = false; scatter(q.p + Vector2(0, -20), e, int(round(CACHE * times(Save.run.heat)))); game.sfx.hit({"fire": "fire", "water": "crystal", "grass": "bloom", "wind": "gust"}[e], -3, 1.3); game.glow.burst(q.p + Vector2(0, -20), e, 22, 170, 50, 4, 0.6); game.blaze(q.p, e, 0.9)
 		if Save.run.lost.size() and absf(Save.run.lost.x - h.position.x) < 24: # what you dropped when you fell
 			for k in Save.run.lost.purse: if Save.run.lost.purse[k] > 0: scatter(Vector2(Save.run.lost.x, game.world.ground(Save.run.lost.x) - 16), k, int(Save.run.lost.purse[k]))
 			Save.run.lost = {}; game.sfx.hit("win", -3, 1.2); game.hud.note("You have it back"); Save.write()
@@ -179,9 +187,9 @@ func _draw() -> void:
 		if q.full: draw_texture_rect(Game.haze, Rect2(q.p + Vector2(-38, -up - 38), Vector2(76, 76)), false, Color(Elements.color(e, 2), 0.34 + 0.08 * sin(t * 3)))
 		if e != "wind": draw_texture_rect_region(holds, Rect2((q.p + Vector2(-36, -57)).round(), Vector2(72, 60)), Rect2(0 if q.full else 72, row * 60, 72, 60), Color(0.62, 0.62, 0.7))
 		elif q.full: draw_texture_rect_region(holds, Rect2((q.p + Vector2(-36, -40 + bob)).round(), Vector2(72, 60)), Rect2(0, 180, 72, 60), Color(1, 1, 1, 0.5))
-		if q.full: _one(q.p + Vector2(0, -up + bob), row, f)
+		if q.full: _one(q.p + Vector2(0, -up + bob), row, f); if game.ordeal == null: _bands(q.p + Vector2(0, -up + bob), Elements.COLORS[e], 0.5)
 	for k in hearts: # the great ones: anyone may see them, but they wake for only one
-		var kr := 3 if k == "wind" else Elements.BASE.find(k); var mine: bool = k == e; var c := Elements.color(k, 2)
+		var kr := 3 if k == "wind" else Elements.BASE.find(k); var mine: bool = k == e; var c := Elements.color(k, 2); var C_: Array = Elements.COLORS[k]
 		for i in hearts[k].size():
 			var at: Vector2 = hearts[k][i]; if absf(at.x - mid) > 380: continue
 			var gone: bool = i in Save.run.finds[k]; if k != "wind": draw_texture_rect_region(stones, Rect2((at + Vector2(-32, -70)).round(), Vector2(64, 72)), Rect2(256, kr * 72, 64, 72), Color(0.8, 0.8, 0.86) if mine else Color(0.42, 0.42, 0.48))
@@ -191,7 +199,7 @@ func _draw() -> void:
 				for q in 7: var a := q * TAU / 7 + t * 0.25; var L := 46.0 + 14 * sin(t * 1.9 + q * 2.1); draw_primitive(PackedVector2Array([p + off, p + off + Vector2(cos(a - 0.09), sin(a - 0.09)) * L, p + off + Vector2(cos(a + 0.09), sin(a + 0.09)) * L]), PackedColorArray([Color(c, 0.42), Color(c, 0), Color(c, 0)]), PackedVector2Array())
 				draw_texture_rect(Game.haze, Rect2(p + off - Vector2(74, 74), Vector2(148, 148)), false, Color(c, 0.34 + 0.2 * beat))
 				for q in 6: var u := fmod(t * 0.4 + q / 6.0, 1.0); var a := q * 2.4 + t * 0.7; draw_rect(Rect2((p + off + Vector2(cos(a), sin(a) * 0.8) * (62 * (1 - u) + 14)).round(), Vector2(2, 2)), Color(Elements.color(k, 3), sin(u * PI)))
-			var n: int = cracks.get(id, 0); draw_texture_rect_region(stones, Rect2((p + off - Vector2(32, 31)).round(), Vector2(64, 72)), Rect2((0 if n == 0 and fmod(t + i, 1.7) > 0.22 else 3 if n == 0 else 1 if n < 2 else 2) * 64, kr * 72, 64, 72), Color.WHITE if mine else Color(0.42, 0.42, 0.5))
+			var n: int = cracks.get(id, 0); draw_texture_rect_region(stones, Rect2((p + off - Vector2(32, 31)).round(), Vector2(64, 72)), Rect2((0 if n == 0 and fmod(t + i, 1.7) > 0.22 else 3 if n == 0 else 1 if n < 2 else 2) * 64, kr * 72, 64, 72), (Color.WHITE if id in Save.run.open else Color(0.72, 0.72, 0.78)) if mine else Color(0.42, 0.42, 0.5)); if id not in Save.run.open: _bands(p + off, C_)
 	if held.size(): # held up for everyone to see
 		var kr := 3 if held.e == "wind" else Elements.BASE.find(held.e); var c := Elements.color(held.e, 2); var u := clampf(held.t * 3.2, 0, 1); u = 1 - pow(1 - u, 3); var a_ := minf(1, (2.6 - held.t) * 2.5); var p: Vector2 = held.from.lerp(game.hero.position + Vector2(0, -game.hero.kit.tall - 40 - 3 * sin(t * 4)), u); var z := 1.0 if held.t < 2.2 else maxf(0.05, 1 - (held.t - 2.2) * 2.5)
 		draw_texture_rect(Game.haze, Rect2(p - Vector2(120, 120), Vector2(240, 240)), false, Color(c, 0.7 * a_))

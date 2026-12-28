@@ -47,13 +47,14 @@ func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
 
 ## Worse than the others, worth three of them, and edged in gold so that you know. k: how much more it can take.
 var bold := false
+var lure := INF          ## somewhere it would rather be than with you
 var name_ := ""          ## what it is called, if you have come for it
 func embolden(k := 2.2) -> void: bold = true; top *= k; hp = top; cfg = cfg.duplicate(); cfg.dmg *= 1.2
 
 func tick(dt: float) -> void:
 	nap = absf(position.x - game.hero.position.x) > 620 and state == "move" and not cfg.has("boss"); visible = not nap
 	if nap: return
-	t += dt; rest -= dt; calm -= dt; goal_t -= dt; bar -= dt; var h := game.hero; var d := h.position.x - position.x
+	t += dt; rest -= dt; calm -= dt; goal_t -= dt; bar -= dt; var h := game.hero; var d := h.position.x - position.x; if lure != INF and absf(d) > 46 and state == "move": d = lure - position.x + signf(position.x - lure) * 20
 	if mark != "":
 		mark_t -= dt
 		if mark == "burning":

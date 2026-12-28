@@ -130,6 +130,7 @@ func to_title() -> void:
 	Save.write(); _clear(); mode = "title"; hud.enter("title"); hero.position = Vector2(-9999, 0); hero.visible = false; sfx.music("field"); cam = Vector2(300, 0); _open(0)
 
 func _clear() -> void:
+	if ordeal != null: ordeal.queue_free(); ordeal = null
 	if hall: hall.queue_free(); hall = null
 	for f in foes + calls: f.queue_free()
 	foes.clear(); calls = []; pools = []; shots = []; patches = []; warns = []; rollers = []; todo = []; trial = -1; boss = null; danger = 0; slow = 1.0; world.extra = []; _open(0); here = {}
@@ -335,7 +336,7 @@ func _lights(dt: float) -> void:
 	for c in World.CAMPS: if absf(c - cam.x - 320) < 380 and randf() < dt * 7: glow.bits.append([c + randf_range(-8, 8), world.ground(c) - 34.0, randf_range(-14, 14), randf_range(-60, -30), 1.6, 1.6, 2.0, "fire", -14.0, 0.5])
 
 ## A blow lights the place in its own colour, and is gone.
-func blaze(p: Vector2, e: String, a: float) -> void: blaze_.position = p; blaze_.color = Elements.color(e, 1).lerp(Elements.color(e, 2), 0.4); blaze_.texture_scale = 5.5; blaze_.energy = maxf(blaze_.energy, a * (0.4 if world.region(p.x).land == "sky" and hall == null else 1.0))
+func blaze(p: Vector2, e: String, a: float) -> void: blaze_.position = p; blaze_.color = Elements.color(e, 1).lerp(Elements.color(e, 2), 0.4); blaze_.texture_scale = 5.5; blaze_.energy = maxf(blaze_.energy, a * (0.5 if Fx.hot(e) else 1.0) * (0.4 if world.region(p.x).land == "sky" and hall == null else 1.0))
 
 ## What hangs in the air of each land: fireflies, bubbles, embers, ash.
 func _drift(dt: float) -> void:
@@ -388,6 +389,9 @@ func _roam(dt: float) -> void:
 		if boss.kind == "warden": _won()
 		else: _tamed()
 		return
+	if ordeal != null: hud.near = ""; _asked(get_process_delta_time()); return
+	var shut_ := spoils.sealed(x) if boss == null and trial < 0 and clock > spoils.wait else {}
+	if shut_.size() and hud.near == "": hud.near = "ordeal"; hud.asks = shut_; if input.get("use", false): ask(shut_); return
 	_hunting(x)
 	if boss == null and _lair(x, lv): return
 	if boss == null and trial < 0 and _waiting(x): return
@@ -429,6 +433,25 @@ func tempered(does: String) -> bool: return Spoils.has(does, hero.kit.elem, Save
 func buy(id: String) -> bool:
 	var e: String = Spoils.TEMPERS[id].elem; var cost := Spoils.price(e, Save.run.tempers); if id in Save.run.tempers or Save.run.bank[e] < cost: sfx.hit("select", 0, 0.6); return false
 	Save.run.bank[e] -= cost; Save.run.tempers.append(id); sfx.hit("transform", -4, 1.3); Save.write(); return true
+
+## What is being asked of you just now (rules in Ordeal).
+var ordeal: Ordeal = null
+func ask(q: Dictionary) -> void:
+	for f in foes: f.queue_free()
+	foes = []; shots = []; patches = []; quarry = null; ordeal = Ordeal.new().begin(self, q.e, q.p, q.big, q.key); left = maxf(left, q.p.x - Ordeal.WIDE); right = minf(right, q.p.x + Ordeal.WIDE); hud.shout(ordeal.say()[0], q.e); sfx.hit("roar", -3, 1.4); shake(6); lens.wave(q.p + Vector2(0, -30), 200, 6, 0.6); blaze(q.p, q.e, 1.4)
+func _asked(dt: float) -> void:
+	ordeal.tick(dt); if ordeal.stage_ in ["run", "keeper"]: return
+	var o := ordeal; ordeal = null; _open(); spawn_t = 2.5; o.queue_free()
+	for f in foes: if f.state != "dead": f.lure = INF
+	stats[o.stage_] = stats.get(o.stage_, 0) + 1; if opts.has("log"): print("ORDEAL ", o.elem, " big" if o.big else "", " ", o.stage_, " level ", Save.run.level)
+	if o.stage_ == "won":
+		sfx.hit("win", 0, 1.1); shake(8); lens.shock(2); glow.burst(o.at + Vector2(0, -34), o.elem, 50, 300, 70, 5, 0.9); blaze(o.at, o.elem, 2.0); Save.run.heat = minf(Spoils.HEAT_TOP, Save.run.heat + 0.25)
+		if o.big: Save.run.open.append(o.key.id); hud.shout("THE SEAL BREAKS", o.elem); hud.note("Now break it open"); Save.write()
+		else: o.key.q.full = false; spoils.scatter(o.at + Vector2(0, -40), o.elem, int(round(Ordeal.PAY * Spoils.times(Save.run.heat)))); hud.shout("WELL EARNED", o.elem)
+	elif hero.state != "down":
+		sfx.hit("lose", -4, 1.2); hud.note("It has closed again"); for f in foes: if f.state != "dead": f.die(1)
+		if not o.big: o.key.q.full = false # one try, until you have rested
+		else: spoils.wait = clock + 4.0
 
 var quarry: Foe = null
 var brood := 0
@@ -550,8 +573,8 @@ func lose() -> void:
 	elif danger > 3.0: fall.by = "THE AIR HERE"; fall.say = "TOO SOON"; fall.do = "come back at level %d" % world.region(hero.position.x).lv
 	elif near_.size(): fall.by = {"imp": "AN IMP", "spitter": "A SPITTER", "brute": "A BRUTE", "moth": "A MOTH", "drifter": "A DRIFTER", "toad": "A TOAD", "shell": "A TORTOISE"}.get(near_[0].kind, "THE ROAD"); fall.elem = near_[0].elem
 	fall.dropped = {}; if Spoils.all(Save.run.carry) > 0: fall.dropped = Save.run.carry.duplicate(); Save.run.lost = {"x": clampf(hero.position.x if hall == null else hall.back_to, World.X0 + 40, World.SKY1 - 40), "purse": Save.run.carry.duplicate()}; for e in Save.run.carry: Save.run.carry[e] = 0
-	Save.run.heat = 0.0; quarry = null; Save.write()
-	mode = "dead"; hud.enter("dead"); hud.end_at = clock; slow = 0.3; sfx.hit("lose"); stats.falls += 1
+	Save.run.heat = 0.0; quarry = null; if ordeal != null: ordeal.queue_free(); ordeal = null
+	Save.write(); mode = "dead"; hud.enter("dead"); hud.end_at = clock; slow = 0.3; sfx.hit("lose"); stats.falls += 1
 ## You wake where you last rested, or wherever you are told to. Nothing you earned is lost.
 func _wake(at := INF) -> void:
 	_clear(); hero.team.map(func(m): m.down = false); _heal_all(); hero.state = "free"; hero.vel = Vector2.ZERO; hero.form = 0; hero.surge = 0; hero.spr.setup(hero.id); var x: float = Save.run.camp + 26.0 if at == INF else at; hero.position = Vector2(x, world.ground(x)); hero.safe = 2; _open(); mode = "play"; hud.enter("play"); _camera(0, true); sfx.music("field")
@@ -577,7 +600,7 @@ func strike(box: Rect2, dmg: float, e: String, push: float, heavy: bool, from_x:
 		struck.append(f); glow.impact(f.mid, e, signf(f.position.x - from_x), heavy); hurt(f, dmg, e, push, heavy, from_x)
 		if extra == "hold" and f.state != "dead": f.hold(1.8)
 	for k in sleepers: if boss == null and absf(sleepers[k].position.x - hero.position.x) < 170 and box.grow(30).has_point(sleepers[k].position + Vector2(0, -30)): poked = true
-	if hall == null: spoils.struck(box, e)
+	if hall == null: spoils.struck(box, e); if ordeal != null: ordeal.struck(box); if n: ordeal.landed(n)
 	_strike_altars(box, e); if hall: hall.strike()
 	if n:
 		if has("gleaning") and (run_n + n) / 12 > run_n / 12: var me: Dictionary = hero.team[hero.now]; me.hp = minf(me.max, me.hp + me.max * 0.06); glow.burst(hero.mid, "grass", 12, 90, 50, 3, 0.7); tally.count(hero, hero.mid + Vector2(0, -34), me.max * 0.06, "heal")
@@ -700,7 +723,7 @@ func slain(f: Foe) -> void:
 	if opts.has("log") and f.cfg.has("boss"): print("FELL ", f.kind, " by ", hero.id, " level ", Save.run.level, " in ", int(clock - f.born), "s")
 	if has("afterglow"): warm = 5.0
 	Save.run.kills += 1; stop(0.08); shake(5); _fill(4); var xp := int(f.cfg.xp * (1 + (f.level - 1) * 0.3)); gain(xp); tally.count("xp", hero.mid + Vector2(0, -66), xp, "xp")
-	Save.run.heat = minf(Spoils.HEAT_TOP, Save.run.heat + Spoils.HEAT_KILL); var spoil: int = Spoils.worth(f.kind, Save.run.heat, f.bold); if spoil > 0 and hall == null and trial < 0: spoils.scatter(f.mid, hero.kit.elem, spoil)
+	Save.run.heat = minf(Spoils.HEAT_TOP, Save.run.heat + Spoils.HEAT_KILL); var spoil: int = Spoils.worth(f.kind, Save.run.heat, f.bold); if spoil > 0 and hall == null and trial < 0 and ordeal == null: spoils.scatter(f.mid, hero.kit.elem, spoil)
 	if tempered("leech"): var me_: Dictionary = hero.team[hero.now]; me_.hp = minf(me_.max, me_.hp + me_.max * 0.04); glow.burst(hero.mid, hero.kit.elem, 6, 60, 30, 3, 0.5)
 	if tempered("burst"): var at := f.mid; later(0.1, func(): sfx.hit("wildfire" if hero.kin == "fire" else "gust", -4, 1.3); glow.stroke("turn", at + Vector2(0, 8), 1, hero.elem, 0.72, 0.28); glow.burst(at, hero.elem, 20, 260, 30, 4, 0.5); for q in foes.duplicate(): if q != f and not q.nap and q.state not in ["dead", "in"] and q.mid.distance_to(at) < 84: hurt(q, 13 * might(), hero.elem, 120, false, at.x, true))
 	var H: Dictionary = Save.run.hunt; if H.size() and (H.kind == "marked" and f == quarry or H.kind == "nest" and f.name_ == "nest"): H.have += 1; if H.have >= H.n: _hunted()
@@ -887,7 +910,10 @@ func _bot(dt: float) -> void:
 	if opts.has("titan"): hero.surge = 100.0; if mode == "play" and hero.form <= 0 and hero.state == "free" and hero.ground: input.form = true
 	if opts.has("find"): # straight to one of the great ones, for looking at
 		var b: Vector2 = spoils.hearts[hero.kit.elem][int(opts.find)]; if mode == "play" and tour_t == 0: tour_t = 1; hero.position = Vector2(b.x - 34, world.ground(b.x - 34)); hero.spr.face = 1; _open()
-		input.attack = mode == "play" and clock > 3.0 and fmod(clock, 0.3) < 0.03; input.jump = hero.kit.elem == "wind" and hero.ground; input.hold_jump = true; return
+		if ordeal == null and mode == "play" and hero.kit.elem + str(int(opts.find)) not in Save.run.open: input = {"x": 0.0, "use": clock > 3.0}; if absf(hero.position.x - b.x) > 40: input.x = signf(b.x - hero.position.x)
+		if ordeal == null:
+			if "ordeal" != hud.near and mode == "play": input.x = signf(b.x - hero.position.x) if absf(hero.position.x - b.x) > 30 else 0.0; input.attack = clock > 3.0 and fmod(clock, 0.3) < 0.03; input.jump = hero.kit.elem == "wind" and hero.ground; input.hold_jump = true
+			return
 	if opts.has("string"): # only the plain blows, for looking at
 		input.hold_jump = false; input.hold_dash = false; input.attack = mode == "play" and fmod(clock, 0.12) < 0.04
 		if opts.has("hop"): input.hold_jump = true; input.jump = mode == "play" and hero.ground; input.attack = input.attack and not hero.ground # and the same off the ground
@@ -904,8 +930,13 @@ func _bot(dt: float) -> void:
 	if mode != "play" or hero.state in ["down", "change"]: return
 	var lv: int = Save.run.level; var e: String = hero.kit.elem
 	for id in Trees.SHAPE: if Trees.can(id, Save.run.learned[e], lv): learn(e, id)
-	if Save.run.won or Save.run.time > float(opts.get("limit", "3000")): print("BOT %s won=%s level=%d time=%.0f kills=%d reactions=%d falls=%d hurt=%.0f stone=%s x=%.0f beasts=%s allies=%s bank=%s tempers=%s hunts=%d finds=%s" % [Save.run.hero, Save.run.won, lv, Save.run.time, Save.run.kills, stats.reactions, stats.falls, stats.hurt, Save.run.stone, hero.position.x, Save.run.beasts, Save.run.allies, Save.run.bank, Save.run.tempers, Save.run.hunted, Save.run.finds]); get_tree().quit(); return
+	if Save.run.won or Save.run.time > float(opts.get("limit", "3000")): print("BOT %s won=%s level=%d time=%.0f kills=%d reactions=%d falls=%d hurt=%.0f stone=%s x=%.0f beasts=%s allies=%s bank=%s tempers=%s hunts=%d finds=%s ordeals=%s" % [Save.run.hero, Save.run.won, lv, Save.run.time, Save.run.kills, stats.reactions, stats.falls, stats.hurt, Save.run.stone, hero.position.x, Save.run.beasts, Save.run.allies, Save.run.bank, Save.run.tempers, Save.run.hunted, Save.run.finds, stats.get("won", 0)]); get_tree().quit(); return
 	if opts.has("log") and fmod(Save.run.time, 60.0) < dt: print("  t=%.0f level=%d x=%.0f falls=%d stone=%s" % [Save.run.time, lv, hero.position.x, stats.falls, Save.run.stone])
+	if ordeal != null and ordeal.stage_ == "run" and ordeal.elem in ["water", "wind"]:
+		var to_: Vector2 = Vector2(ordeal.shards.reduce(func(a, b): return a if absf(a.x - hero.position.x) < absf(b.x - hero.position.x) else b).x, hero.position.y) if ordeal.shards.size() else ordeal.marks[0] if ordeal.marks.size() else hero.mid
+		input.x = signf(to_.x - hero.position.x) if absf(to_.x - hero.position.x) > (30 if ordeal.elem == "water" else 8) else 0.0; if ordeal.elem == "water": input.attack = absf(to_.x - hero.position.x) < 60 and randf() < 0.4; if signf(to_.x - hero.position.x) != hero.spr.face: input.x = signf(to_.x - hero.position.x)
+		else: input.hold_dash = mods.soar > 0; input.jump = hero.mid.y > to_.y + 16 and (hero.ground or randf() < 0.1); input.hold_jump = hero.mid.y > to_.y; input.down = hero.mid.y < to_.y - 26
+		return
 	var live := foes.filter(func(f): return f.state not in ["dead", "in"] and absf(f.position.x - hero.position.x) < 330)
 	if live.is_empty():
 		var me: Dictionary = hero.team[hero.now]; var goal := 1500.0 if fmod(Save.run.time, 100.0) < 50 else 300.0
@@ -925,7 +956,11 @@ func _bot(dt: float) -> void:
 		elif lv >= 7: goal = 4600.0 if fmod(Save.run.time, 120.0) < 60 else 2500.0
 		elif lv >= 4: goal = -3600.0 if fmod(Save.run.time, 120.0) < 60 else -1700.0
 		elif Save.run.hunt.size() and Save.run.hunt.kind != "seek": goal = Save.run.hunt.at; if (goal > World.X1) != (hero.position.x > World.X1): goal = World.GATE if hero.position.x < World.X1 else World.PERCH; input.use = hud.near == "gate"
-		for q in spoils.hearts[e].size(): var hp_: Vector2 = spoils._core(e, q); if q not in Save.run.finds[e] and absf(hp_.x - hero.position.x) < 420 and fmod(Save.run.time, 60.0) < 40: goal = hp_.x - 30; if absf(hp_.x - hero.position.x) < 60: input.x = signf(hp_.x - hero.position.x) if absf(hp_.x - hero.position.x) > 26 or signf(hp_.x - hero.position.x) != hero.spr.face else 0.0; input.attack = randf() < 0.4; input.jump = e == "wind" and randf() < 0.2; input.hold_jump = true; return
+		for q in spoils.hearts[e].size():
+			var hp_: Vector2 = spoils._core(e, q); var far_ := absf(hp_.x - hero.position.x); if q in Save.run.finds[e] or far_ > 420 or fmod(Save.run.time, 90.0) > 60: continue
+			goal = hp_.x; if e + str(q) not in Save.run.open: input.use = hud.near == "ordeal" and me.hp > me.max * 0.6 and Save.run.level >= world.region(hp_.x).lv
+			elif far_ < 60: input.x = signf(hp_.x - hero.position.x) if far_ > 26 or signf(hp_.x - hero.position.x) != hero.spr.face else 0.0; input.attack = randf() < 0.4; input.jump = e == "wind" and randf() < 0.2; input.hold_jump = true; return
+		if hud.near == "ordeal" and me.hp > me.max * 0.6: input.use = true
 		if me.hp < me.max * 0.45 or Spoils.all(Save.run.carry) > 45: # home to a fire, by whichever is nearest
 			var best := 1e9; for q in World.CAMPS: if (q > World.X1) == (hero.position.x > World.X1) and absf(q - hero.position.x) < best and world.region(q).lv <= lv: best = absf(q - hero.position.x); goal = q; input.use = hud.near == "camp"
 		input.x = signf(goal - hero.position.x) if absf(goal - hero.position.x) > 20 else 0.0; input.use = input.use or absf(hero.position.x - World.SHRINE) < 50 and not Save.run.stone
