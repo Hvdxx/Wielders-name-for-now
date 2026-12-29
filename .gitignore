@@ -2,3 +2,4 @@
 build/
 shots/
 __pycache__/
+tools/.sprites.lock

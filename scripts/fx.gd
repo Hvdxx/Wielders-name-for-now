@@ -17,6 +17,7 @@ var game: Game
 func _back() -> Fx: return game.grove if game != null and self == game.glow else self
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
 	if elem is String and hot(elem): n = ceili(n * 0.5)
+	if game != null and game.busy > 0: n = ceili(n * (1.0 - 0.65 * game.busy))
 	for i in n:
 		var a := randf() * TAU; var v := speed * randf_range(0.25, 1.0); var L := life * randf_range(0.5, 1.2)
 		(self if i % 3 == 0 else _back()).bits.append([p.x + randf_range(-3, 3), p.y + randf_range(-3, 3), cos(a) * v, sin(a) * v - up, L, L, randf_range(1, size), elem, grav, 1.6])
@@ -24,6 +25,7 @@ func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, l
 
 func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, grav := 60.0) -> void:
 	if elem is String and hot(elem): n = ceili(n * 0.5)
+	if game != null and game.busy > 0: n = ceili(n * (1.0 - 0.65 * game.busy))
 	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); (self if i % 3 == 0 else _back()).bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
 
 func slash(p: Vector2, r: float, a0: float, a1: float, elem: String, wide := 13.0, secs := 0.24) -> void: shapes.append({"kind": "slash", "p": p, "r": r, "a0": a0, "a1": a1, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randf() * 99})
@@ -55,7 +57,7 @@ func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs :=
 	z = minf(z, 0.92 if hot(elem) else 1.2) # however long the weapon, there has to be room to see who it is hitting
 	var s := {"kind": "stroke", "row": STROKES.find(kind), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "rot": rot, "go": go, "part": 0}
 	if game == null: shapes.append(s); return
-	(game.grove if hot(elem) else game.glow).shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
+	game.grove.shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
 func _stroke(s: Dictionary) -> void:
 	var i := 0; for q in STROKE_AT: if s.t >= q: i += 1
 	if s.part == 1: # what it throws on the air behind, and the far side of a turn

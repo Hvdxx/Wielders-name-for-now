@@ -55,7 +55,7 @@ def serpent(c, i): # a long neck of water with a head on it, jaws working
 
 
 sin, cos, pi = math.sin, math.cos, math.pi
-FIRE = more(ramp('#6a0e12', '#b8261a', '#ec5a1e', '#ff9628', '#ffc84a', '#ffec98', '#fffdf0')); CHARR = more(ramp('#2a0608', '#5c100e', '#981e14')); WAVE_ = more(ramp('#0a1c3c', '#123c6c', '#1f689c', '#3c9cc0', '#7cd0dc', '#c8f4f0')); FOAM_ = more(ramp('#6cb4c8', '#b0e0e8', '#e8fcfc', '#ffffff')); GUM_ = more(ramp('#30081a', '#6a1c34', '#a83c50', '#e07c84')); THORN = more(ramp('#1c1410', '#3c2a20', '#684a34', '#9c7450', '#d0a878')); GREEN = more(ramp('#1c2618', '#34461f', '#566a2a', '#84903c', '#b8b860', '#e4e0a0')); TOOTH = more(ramp('#8c8468', '#d4cca4', '#fffbe8'))
+FIRE = more(ramp('#6a0e12', '#b8261a', '#ec5a1e', '#ff9628', '#ffc84a', '#ffec98', '#fffdf0')); CHARR = more(ramp('#2a0608', '#5c100e', '#981e14')); WAVE_ = more(ramp('#081638', '#0f3478', '#1c62b8', '#389ce0', '#80dcf0', '#d4fafa')); FOAM_ = more(ramp('#6cb4c8', '#b0e0e8', '#e8fcfc', '#ffffff')); GUM_ = more(ramp('#30081a', '#6a1c34', '#a83c50', '#e07c84')); THORN = more(ramp('#1c1410', '#3c2a20', '#684a34', '#9c7450', '#d0a878')); GREEN = more(ramp('#1c2618', '#34461f', '#566a2a', '#84903c', '#b8b860', '#e4e0a0')); TOOTH = more(ramp('#8c8468', '#d4cca4', '#fffbe8'))
 def E_(h): return np.array([rgb(h)] * 2)
 def lick(c, p, a, l, w, ph, ram=FIRE, bendy=.5): # one tongue of fire: a is the way it goes
     p = np.array(p, float); d = np.array([cos(a), sin(a)]); n = np.array([-d[1], d[0]]); c.tex = 'flame'; c.tube(bend([p, p + d * l * .45 + n * sin(ph) * l * .16 * bendy, p + d * l * .8 - n * sin(ph + .8) * l * .2 * bendy, p + d * l + n * sin(ph + 1.6) * l * .16 * bendy], 5), np.interp(np.linspace(0, 1, 16), [0, .3, .7, 1], [w * .8, w, w * .5, .3]), ram, True)

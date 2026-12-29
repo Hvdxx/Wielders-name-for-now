@@ -91,7 +91,25 @@ func _more() -> void:
 			var sh := Arms.sheet(id, n_); ok(info.has(sh), "drawn: " + sh); var C_ := Arms.string(id, n_) + Arms.air(id, n_); ok(Arms.string(id, n_).size() == 6 and C_.all(func(b): return info[sh].moves.has(b.move)), "every blow of it: " + sh)
 			ok(["idle", "run", "sprint", "air", "roll", "dash", "hurt", "fall", "victory", "transform", "dive", "turn", Kit.HEROES[id].skill.move].all(func(q): return info[sh].moves.has(q)) and Kit.ARTS[id].values().all(func(q): return info[sh].moves.has(q.move)), "and everything else they do: " + sh)
 			var pace_: float = Arms.string(id, n_).reduce(func(a, b): return a + b.dmg * b.get("multi", 1), 0.0) / Arms.string(id, n_).reduce(func(a, b): return a + b.len, 0.0); ok(pace_ > 32 and pace_ < 62, "none far better than another: %s %.0f a second" % [sh, pace_])
-	var held_ := Save.FRESH.duplicate(true); held_.arms = {"maren": 2}; ok(Arms.held("maren", held_) == 0, "you cannot hold what you have not earned"); held_.finds.water = [0, 1, 4]; ok(Arms.held("maren", held_) == 2 and Arms.held("ashka", held_) == 0, "and you can once you have")
+	for sheet_ in info: # every frame is cut exactly to what is painted in it: if one is not, sheet and index are from different builds
+		var im: Image = load("res://assets/sprites/%s.png" % sheet_).get_image(); var off := 0
+		for f in info[sheet_].lit: if f[2] > 2 and f[3] > 2: var r_ := Rect2i(f[0], f[1], f[2], f[3]); if not Rect2i(Vector2i.ZERO, im.get_size()).encloses(r_) or absi(im.get_region(r_).get_used_rect().size.y - r_.size.y) > 1: off += 1
+		ok(off == 0, "sheet and index agree: %s (%d)" % [sheet_, off])
+	for id_ in Arms.ALL: for A_ in Arms.ALL[id_]: ok(Fx.cut(12).get_multiline_string_size(A_.say, HORIZONTAL_ALIGNMENT_CENTER, 168, Fx.fit(12)).y <= Fx.cut(12).get_height(Fx.fit(12)) * 2.5, "fits its card: " + A_.name)
+	var held_ := Save.FRESH.duplicate(true); held_.arms = {"maren": 2}; ok(Arms.held("maren", held_) == 0 and not Arms.due("maren", 2, held_), "you cannot hold what you have not earned"); held_.finds.water = [0, 1, 4]; ok(Arms.held("maren", held_) == 0 and Arms.due("maren", 2, held_), "crystals only give you the right to try"); held_.earned = ["maren2"]; ok(not Arms.due("maren", 2, held_) and Arms.held("maren", held_) == 2 and Arms.held("ashka", held_) == 0, "and you can once you have")
+	for id_ in 1: for b_ in Kit.HEROES.maren.combo + Kit.HEROES.maren.air: # her stream goes where the blow goes, and no further
+		if b_.like not in ["whip", "spear", "twirl"]: continue
+		var far_ := 0.0; for i in 21: far_ = maxf(far_, Stream.lead(b_.like, b_.move, i / 20.0, b_.reach).x)
+		ok(far_ > b_.reach * 0.7 and far_ < b_.reach * 1.25, "the stream reaches as far as the blow: %s %.0f of %.0f" % [b_.move, far_, b_.reach])
+	ok(Stream.lead("crash", "crash", 0.5, 100) == Vector2.INF, "and is led by nothing else")
+	ok(Ride.size(160) > Ride.size(60) * 1.5 and Ride.rise(200, Ride.size(160)) > 0 and Ride.rise(200, Ride.size(40)) == 0, "a taller wave has a wider foot")
+	ok(Strip.gap(300, 290) == 10 and Strip.gap(280, 290) == -10 and Strip.gap(500, 290) == INF, "what stands on the ground reaches down to it, or tears")
+	var G_ := Kit.BLOCK; ok(G_.perfect > 0.15 and G_.perfect < 0.35 and G_.chip < 0.25 and G_.back[1] > G_.back[0] * 2 and G_.cost * 3 < 1.0, "a block holds for a few blows, and one in time is worth far more")
+	for e_ in Elements.BASE + ["wind"]:
+		ok(info.has("reaver_" + e_) and ["idle", "run", "swipeR", "smash", "spit", "hurt", "stunned", "fall"].all(func(q): return info["reaver_" + e_].moves.has(q)), "the reaver is drawn: " + e_)
+	for id in Kit.ORDER: for sh_ in [id, id + "_x", id + "_2", id + "_3"]: ok(info[sh_].moves.has("guard"), "can hold their ground: " + sh_)
+	ok(Hero.WALLS.size() == 8 and Kit.HEROES.values().all(func(h_): return h_.elem in Hero.WALLS and Elements.EVOLVED[h_.elem] in Hero.WALLS), "a wall of their own for every element")
+	ok(Horde.REAVERS[0].is_empty() and Horde.REAVERS[2].size() >= Horde.REAVERS[1].size() and Kit.FOES.reaver.hp > Kit.FOES.imp.hp * 4, "the hard ones come later, and are hard")
 	ok(Elements.feeds("burning", "wind") and Elements.feeds("burning", "gale") and Elements.feeds("swept", "fire") and Elements.feeds("swept", "azure") and not Elements.feeds("wet", "fire") and not Elements.feeds("burning", "fire"), "fire and wind feed each other, both ways")
 	ok(Elements.reaction("burning", "wind") == "firestorm" and Elements.reaction("swept", "fire") == "flashover", "a tornado one way, a chain of explosions the other")
 	ok(Spoils.life("fire", {"fire": [0, 3]}) == 20.0 and Spoils.whole({"fire": [1.0]}) == {"fire": [1], "water": [], "grass": [], "wind": []}, "what they give adds up, and old saves have none")

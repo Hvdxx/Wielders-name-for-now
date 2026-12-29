@@ -45,7 +45,7 @@ const REACTION := {
 ## dark, main, light, hot
 const COLORS := {
 	"fire": [Color("6e1f1c"), Color("d1481f"), Color("f59a36"), Color("ffe9a0")],
-	"water": [Color("1b3f6e"), Color("3489b4"), Color("7fd6de"), Color("e2fdff")],
+	"water": [Color("123478"), Color("2a7cd0"), Color("78d8f0"), Color("e6fdff")],
 	"grass": [Color("2c3a20"), Color("66743a"), Color("a9ae5c"), Color("eef5b4")],
 	"azure": [Color("2430a8"), Color("3f6cff"), Color("a4d0ff"), Color("ffffff")],
 	"abyss": [Color("0c2444"), Color("1f7a98"), Color("54e0e4"), Color("e8ffff")],

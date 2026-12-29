@@ -12,12 +12,12 @@ const HEROES := {
 		"combo": [{"move": "punch1", "like": "jab", "len": 0.27, "at": 0.34, "reach": 66, "dmg": 9.0, "push": 50, "step": 70}, {"move": "punch2", "like": "jab", "len": 0.27, "at": 0.34, "reach": 66, "dmg": 9.0, "push": 50, "step": 70}, {"move": "knee", "like": "flare", "len": 0.29, "at": 0.36, "reach": 56, "dmg": 11.0, "push": 50, "step": 90}, {"move": "backfist", "like": "ringfire", "len": 0.36, "at": 0.4, "reach": 74, "dmg": 13.0, "push": 70, "step": 40, "both": true}, {"move": "upper", "like": "rise", "len": 0.34, "at": 0.36, "reach": 58, "dmg": 15.0, "push": 40, "step": 60, "heavy": true, "lift": 310}, {"move": "kick", "like": "lion", "len": 0.5, "at": 0.3, "reach": 120, "dmg": 25.0, "push": 230, "step": 70, "heavy": true, "call": true}],
 		"skill": {"move": "blast", "len": 0.55, "at": 0.38, "cd": 6.5, "name": "Flame Road", "dmg": 14.0},
 		"line": "Hits hard, hits close, never backs up.", "say": "FIRE", "form": "AZURE FLAME", "lore": ["Red is only where a fire begins.", "He has stopped holding the rest of it back."], "power": "WHITE HEAT"},
-	"maren": {"name": "MAREN", "elem": "water", "hp": 95.0, "tall": 62.0, "speed": 158.0, "rush": 304.0, "rush_hit": {"move": "whip2", "len": 0.42, "at": 0.34, "reach": 112, "dmg": 17.0, "push": 300, "step": 110, "heavy": true, "rush": true},
+	"maren": {"name": "MAREN", "elem": "water", "hp": 95.0, "tall": 58.0, "speed": 158.0, "rush": 304.0, "rush_hit": {"move": "whip2", "len": 0.42, "at": 0.34, "reach": 112, "dmg": 17.0, "push": 300, "step": 110, "heavy": true, "rush": true},
 		"air": [{"move": "air1", "like": "whip", "len": 0.31, "at": 0.4, "reach": 104, "dmg": 9.0, "push": 30, "step": 30}, {"move": "air2", "like": "whip", "len": 0.31, "at": 0.4, "reach": 104, "dmg": 9.0, "push": 30, "step": 30}, {"move": "air3", "like": "twirl", "len": 0.42, "at": 0.38, "reach": 82, "dmg": 6.0, "push": 40, "step": 20, "both": true, "multi": 2}, {"move": "air4", "like": "crash", "len": 0.46, "at": 0.42, "reach": 100, "dmg": 20.0, "push": 200, "step": 40, "heavy": true}],
 		"combo": [{"move": "whip1", "like": "whip", "len": 0.33, "at": 0.4, "reach": 104, "dmg": 9.0, "push": 40, "step": 40}, {"move": "whip2", "like": "whip", "len": 0.33, "at": 0.4, "reach": 104, "dmg": 9.0, "push": 40, "step": 40}, {"move": "lance", "like": "spear", "len": 0.34, "at": 0.38, "reach": 138, "dmg": 11.0, "push": 90, "step": 40}, {"move": "twirl", "like": "twirl", "len": 0.44, "at": 0.38, "reach": 84, "dmg": 6.0, "push": 40, "step": 20, "both": true, "multi": 2}, {"move": "crash", "like": "tentacle", "len": 0.46, "at": 0.38, "reach": 118, "dmg": 17.0, "push": 50, "step": 0, "heavy": true, "lift": 290, "call": true}, {"move": "spin", "like": "shark", "len": 0.52, "at": 0.32, "reach": 140, "dmg": 25.0, "push": 160, "step": 0, "heavy": true, "call": true}],
 		"skill": {"move": "raise", "len": 0.6, "at": 0.42, "cd": 7.5, "name": "Tidewall", "dmg": 12.0},
 		"line": "Strikes from afar, in long sweeps.", "say": "WATER", "form": "ABYSS", "lore": ["The sea keeps its oldest strength at the bottom.", "She went down for it, and it came back up with her."], "power": "THE LEVIATHANS"},
-	"linden": {"name": "LINDEN", "elem": "grass", "hp": 100.0, "tall": 46.0, "speed": 152.0, "rush": 296.0, "rush_hit": {"move": "cast1", "len": 0.42, "at": 0.34, "reach": 126, "dmg": 17.0, "push": 160, "step": 60, "heavy": true, "rush": true},
+	"linden": {"name": "LINDEN", "elem": "grass", "hp": 100.0, "tall": 60.0, "speed": 152.0, "rush": 296.0, "rush_hit": {"move": "cast1", "len": 0.42, "at": 0.34, "reach": 126, "dmg": 17.0, "push": 160, "step": 60, "heavy": true, "rush": true},
 		"air": [{"move": "air1", "like": "lash", "len": 0.3, "at": 0.42, "reach": 120, "dmg": 9.0, "push": 30, "step": 0}, {"move": "air2", "like": "petals", "len": 0.32, "at": 0.42, "reach": 92, "dmg": 9.0, "push": 30, "step": 0}, {"move": "air3", "like": "waltz", "len": 0.42, "at": 0.36, "reach": 76, "dmg": 5.0, "push": 40, "step": 0, "both": true, "multi": 3}, {"move": "air4", "like": "slam", "len": 0.46, "at": 0.42, "seeds": 3, "reach": 70, "dmg": 10.0, "push": 90, "step": 0, "heavy": true}],
 		"combo": [{"move": "lash", "like": "lash", "len": 0.3, "at": 0.4, "reach": 128, "dmg": 9.0, "push": 30, "step": 20}, {"move": "sweep", "like": "petals", "len": 0.33, "at": 0.42, "reach": 94, "dmg": 9.0, "push": 40, "step": 20}, {"move": "thorns", "like": "thorns", "len": 0.38, "at": 0.4, "reach": 146, "dmg": 11.0, "push": 30, "step": 0}, {"move": "whirl", "like": "waltz", "len": 0.44, "at": 0.36, "reach": 78, "dmg": 5.0, "push": 30, "step": 30, "both": true, "multi": 3}, {"move": "slam", "like": "fist", "len": 0.46, "at": 0.4, "reach": 110, "dmg": 17.0, "push": 40, "step": 0, "heavy": true, "lift": 290, "call": true}, {"move": "lash", "like": "jaw", "len": 0.5, "at": 0.26, "reach": 150, "dmg": 24.0, "push": 60, "step": -30, "heavy": true, "call": true}],
 		"skill": {"move": "plant", "len": 0.62, "at": 0.44, "cd": 7.5, "name": "Old Roots", "dmg": 14.0},
@@ -34,6 +34,9 @@ const DIVE := {"move": "dive", "len": 0.5, "at": 0.9, "reach": 66, "dmg": 22.0, 
 ## remembers it. `multi` lands that many times; `scar` marks the land that wide; `call` leaves the
 ## blow to whatever was called up.
 const FORM_TIME := 13.0
+## Holding your ground. perfect: how soon before the blow you have to raise it. chip: what still gets through. back: what is thrown
+## back at them, before your own strength, in time and not in time. cost: what a blow takes off it. mend: a second. broken: how long after.
+const BLOCK := {"perfect": 0.24, "chip": 0.12, "back": [13.0, 34.0], "cost": 0.2, "mend": 0.42, "wait": 0.5, "broken": 0.9, "far": 46.0}
 const GUARD := 0.7    ## how much of a blow still reaches them then
 const FORM := {
 	"ashka": {"speed": 1.42, "rush": 1.36, "tempo": 1.0,
@@ -64,8 +67,8 @@ const ARTS := {
 ## The great ones: one to a land. near: how close it likes to be. secs: how long each attack takes.
 ## The other heroes, when you challenge them. at: the fire they wait by, and which side of it. lv: what they think you ought to be.
 const RIVALS := {
-	"linden": {"name": "LINDEN", "at": 2140, "lv": 4, "line": "Sit down, or stand up properly. I have time for either.", "won": "Ha! I will walk with you. Slowly.", "hp": 930.0, "speed": 120.0, "dmg": 13.0, "near": 120.0, "rest": [0.7, 1.3], "h": 46, "xp": 150, "heavy": true, "boss": true},
-	"maren": {"name": "MAREN", "at": -3100, "lv": 6, "line": "You are very sure of yourself, for someone who can drown.", "won": "Good. I was getting bored down here.", "hp": 1040.0, "speed": 135.0, "dmg": 14.0, "near": 130.0, "rest": [0.6, 1.1], "h": 62, "xp": 190, "heavy": true, "boss": true},
+	"linden": {"name": "LINDEN", "at": 2140, "lv": 4, "line": "Sit down, or stand up properly. I have time for either.", "won": "Ha! I will walk with you. Slowly.", "hp": 930.0, "speed": 120.0, "dmg": 13.0, "near": 120.0, "rest": [0.7, 1.3], "h": 60, "xp": 150, "heavy": true, "boss": true},
+	"maren": {"name": "MAREN", "at": -3100, "lv": 6, "line": "You are very sure of yourself, for someone who can drown.", "won": "Good. I was getting bored down here.", "hp": 1040.0, "speed": 135.0, "dmg": 14.0, "near": 130.0, "rest": [0.6, 1.1], "h": 58, "xp": 190, "heavy": true, "boss": true},
 	"ashka": {"name": "ASHKA", "at": 3700, "lv": 8, "line": "Finally. Hit me as hard as you can!", "won": "Again tomorrow? Fine, I'm coming with you.", "hp": 1160.0, "speed": 160.0, "dmg": 15.0, "near": 74.0, "rest": [0.5, 0.9], "h": 52, "xp": 230, "heavy": true, "boss": true},
 	"kestrel": {"name": "KESTREL", "at": 9200, "lv": 10, "line": "You climbed all this way? Then you may as well fall properly.", "won": "All right. Someone has to show you the short way down.", "hp": 1240.0, "speed": 175.0, "dmg": 15.0, "near": 96.0, "rest": [0.5, 0.9], "h": 60, "xp": 270, "heavy": true, "boss": true},
 }
@@ -75,7 +78,11 @@ const BEASTS := {
 	"kiln": {"name": "THE KILN", "line": "All brick, until it opens its door", "rage": "THE DOOR IS OPEN", "elem": "fire", "hp": 2240.0, "speed": 46.0, "dmg": 19.0, "near": 100.0, "rest": [0.8, 1.4], "h": 150, "xp": 240, "heavy": true, "boss": true, "secs": {"a": 1.4, "b": 1.6, "c": 1.9}, "gift": "Ember Core", "gives": "+12% damage", "k": {"dmg": 0.12}},
 	"roc": {"name": "THE ROC", "line": "The weather belongs to it", "rage": "THE SKY TURNS OVER", "elem": "wind", "hp": 2160.0, "speed": 110.0, "dmg": 18.0, "near": 120.0, "rest": [0.7, 1.2], "h": 96, "xp": 260, "heavy": true, "boss": true, "fly": 84.0, "secs": {"a": 1.6, "b": 1.7, "c": 1.2}, "gift": "Sky Feather", "gives": "One more jump, and longer flight", "k": {"leap": 1.0}},
 }
+const TOUGH := 1.3      ## how much more every foe that is not a great one can take
+const GROW := 0.24      ## and how much more again with each level: you grow quickly, and they have to keep up
+const GREAT := 1.25     ## the great ones, the keepers and the other heroes
 const FOES := {
+	"reaver": {"hp": 250.0, "speed": 78.0, "dmg": 17.0, "reach": 250, "wind": 0.0, "rest": [0.9, 1.6], "h": 74, "xp": 62, "heavy": true},
 	"imp": {"hp": 46.0, "speed": 82.0, "dmg": 13.2, "reach": 34, "wind": 0.5, "rest": [0.7, 1.4], "h": 34, "xp": 11},
 	"spitter": {"hp": 37.0, "speed": 52.0, "dmg": 13.2, "reach": 210, "wind": 0.0, "rest": [1.6, 2.6], "h": 34, "xp": 12},
 	"brute": {"hp": 184.0, "speed": 40.0, "dmg": 24.2, "reach": 58, "wind": 0.0, "rest": [1.2, 2.0], "h": 62, "xp": 36, "heavy": true},
@@ -83,6 +90,6 @@ const FOES := {
 	"drifter": {"hp": 53.0, "speed": 54.0, "dmg": 13.2, "reach": 58, "wind": 0.0, "rest": [1.6, 2.6], "h": 40, "xp": 17, "fly": 122.0},
 	"toad": {"hp": 83.0, "speed": 70.0, "dmg": 17.6, "reach": 180, "wind": 0.0, "rest": [1.3, 2.2], "h": 26, "xp": 20},
 	"shell": {"hp": 115.0, "speed": 42.0, "dmg": 17.6, "reach": 96, "wind": 0.0, "rest": [1.2, 2.0], "h": 32, "xp": 27, "guard": true},
-	"keeper": {"name": "THE WALKING SHRINE", "hp": 600.0, "speed": 50.0, "dmg": 14.0, "reach": 130, "wind": 0.0, "rest": [0.7, 1.3], "h": 100, "xp": 90, "heavy": true, "boss": true},
+	"keeper": {"name": "THE WALKING SHRINE", "hp": 400.0, "speed": 50.0, "dmg": 11.5, "reach": 130, "wind": 0.0, "rest": [0.7, 1.3], "h": 100, "xp": 90, "heavy": true, "boss": true},
 	"warden": {"hp": 3020.0, "speed": 60.0, "dmg": 23.1, "reach": 96, "wind": 0.0, "rest": [0.7, 1.2], "h": 110, "xp": 600, "heavy": true, "boss": true},
 }

@@ -3,7 +3,7 @@
 **Fantasy.** You do not cast magic, you are the element. Four people share one road; the one you
 need is a button away; and each can take their own element further than anyone has.
 
-**Heroes now** (ten planned): Ashka, fire, fists. Maren, water, long whips. Linden, grass, seeds.
+**Heroes now** (ten planned): Ashka, fire, fists. Maren, water, currents she holds by the hand. Linden, grass, a staff and what grows from it. Kestrel, wind, one long blade.
 
 **Evolved elements.** An evolved form is always more of the same element, never another one: ice,
 lightning, crystal, metal and the rest are kept for the heroes still to come. Nobody turns into a
@@ -51,16 +51,16 @@ for each land; Steam, App Store, Play Store.
 
 ## Moving
 - **Run** 152 to 164 px/s, **sprint** 296 to 318. Hold the dash or tap a direction twice; on a phone, press DASH and keep the stick pushed. It costs nothing: it is how you cross the world.
-- **Each hero sprints on their element** (`scripts/ride.gd`). Ashka: fire from both palms throws her forward. Maren: surfs a wave that chases her. Linden: stands on a root that tears along under him. Giants have their own (ice spikes, bolts, crystal).
+- **Each hero sprints on their element** (`scripts/ride.gd`). Ashka: fire from both palms throws her forward. Maren: surfs a wave that chases her. Linden: stands on one enormous leaf that skims along under him. Giants have their own (ice spikes, bolts, crystal).
 - **It joins the rest of the game.** The ground it passes is marked for 1.8 s (burning, wet, rooted), so it sets up reactions. Attacking out of a sprint is a heavy opener of its own (`rush_hit` in `scripts/kit.gd`).
 - **Nothing stops the flow.** Steps up to 52 px are hopped by themselves. Dash cancels any attack, jump cancels one that has landed. 0.1 s of grace after an edge, a little float at the top of a jump, a skid on hard turns.
 - **Smooth picture.** The game is drawn at the screen's own resolution so motion can be finer than one art pixel. A device that stays under about 42 frames a second falls back to the small picture (Options, Motion).
 
 ## How things are drawn
 - **Real pixels, readable shapes.** Art is worked out five times finer, then each pixel takes the single part that fills most of it: hard edges, three or four flat tones, no speckle. A dark seam is drawn wherever one part passes in front of another (`Canvas.finish` in `tools/pixels.py`).
-- **A hero must be known by shadow alone.** Ashka: compact, huge iron gauntlets, a mane of flame. Maren: tall, long gown and wide sleeves, a coral crown. Linden: small and round, a leaf hat wider than he is, a sapling on his back.
+- **A hero must be known by shadow alone.** Ashka: compact, huge iron gauntlets, a mane of flame. Maren: a manta's skin for a mantle, its wings spread behind her, its tail trailing, its horns over her hood. Linden: tall, branches like antlers out of a deep hood with nothing in it, a mantle of leaves turning at the hem, plates of bark. Kestrel: a hat wider than his shoulders, a blank mask, a torn scarf twice his length.
 - **No eyes** on people or small enemies. The Warden keeps one glowing slit.
-- **A form is its hero let loose.** Ashka's mane stands up and burns blue, Maren's hair floats and glows over a gown as dark as the deep, Linden's hat opens into flower.
+- **A form is its hero let loose.** Ashka's mane stands up and burns blue, Maren turns to lit water with a sea beast's skin on it, Linden's antlers break into blossom.
 - **Enemies** have one shape per kind, and each element grows its own things on it.
 
 Everything big is painted with `tools/fine.py`: few colours pushed far apart, a grain for each material, a dark line wherever one part passes another. Straight beams of light are kept for a light element that does not exist yet: fire comes up as flame, water as a geyser, grass as thorns (`tools/build_rises.py`).
@@ -78,7 +78,7 @@ Our own versions of effects film editors use (the kind OpenFX plugins provide), 
 Keep sprinting off the ground and the element carries you, and you can fight the whole time. Each hero's limits come from what holds them up (`_fly` in `scripts/hero.gd`).
 - **Ashka** thrusts in any direction and can hover. It burns heat: about five seconds, slower while striking, refilled by landing and by every hit.
 - **Maren** surfs a wave that stands on the ground. It lifts her while she keeps moving, up to 156 px, and breaks when she stops.
-- **Linden** is held by a root that grows from the earth. He can stay up there as long as he likes, but it is slower; let go and he drifts down under his hat (hold jump).
+- **Linden** stands on one enormous leaf (`tools/build_leaf.py`, `Hero._board`), on the ground and off it. He can stay up as long as he likes. Hold jump while falling and it is over his head instead, and he drifts down under it.
 - Turning in the air is a move of its own for each: a rolling tuck, a cutback with a fan of spray, a swing round the staff.
 - Down and attack in the air is a dive for everyone.
 
@@ -179,18 +179,18 @@ Kestrel is a swordsman in a straw hat and a blank mask, with a torn scarf that n
 
 **The fun is in the crowd, so everything leads to a bigger fight.** Horde > shrine > crystal > weapon > a harder horde. Rules: `scripts/horde.gd`, `scripts/hall.gd`, `scripts/arms.gd`, `scripts/spoils.gd`.
 
-1. **Hordes.** All eight shrines are shut, and each is the middle of an arena. Press F at the door: the ways out close and three waves come in, 14 to 60 at a time, up to 24 of them on you at once. The last wave has a chief. One of many has about half the health and half the bite of one met alone.
+1. **Hordes.** All eight shrines are shut, and each is the middle of an arena. Press F at the door: the ways out close and three waves come in, 13 to 52 at a time, up to 24 of them on you at once. The last wave has a chief. One of many has about half the health and half the bite of one met alone.
 2. **Kills feed you.** Every kill takes 1.1 seconds off your great art and a little off the rest. Kills within 3 seconds of each other are a streak, and streaks heal.
 3. **The shrine.** Open now: an ambush, then its riddle (F works it; more of them drop in while you think, except on the climbs), then the **Walking Shrine**, which is what was guarding it. Then the crystal comes down and you break it open.
 4. **Crystals.** One in every shrine for each element, eight each: +10 health and +2% strength for good. There is no other way to get one. The shrine shuts again, and its next horde is larger.
-5. **Weapons.** Three to each hero. The first crystal of their element brings the second weapon, the third brings the third. Chosen at any fire.
+5. **Weapons.** Three to each hero, and none of it steel: each is a piece of their element that has learned to hold a shape. Crystals only give the right to try. At a fire you ask for it, and there is a **proving**: a crowd, then the last one who held it, with the thing itself in your hands and no form to hide in. Win and it is yours.
 
 | Hero | Their own | At 1 crystal | At 3 crystals |
 |---|---|---|---|
-| Ashka | Iron Fists | Slag: greatsword, burns the ground | Twin Cinders: chain blades, drag them in |
-| Maren | Tide Song | The Drowned Fork: trident, goes through a line | Moon Rings: thrown, and come back |
-| Linden | Rootstaff | The Stump: maul, knocks everyone down | Harvest: scythe, heals with each cut |
-| Kestrel | The Long Wind | War Fans: every stroke sends a blade ahead | Kite Spear: glaive, lifts what it touches |
+| Ashka | Iron Fists | Twin Cinders: embers on burning chains, drag them in | Phoenix Wings: wings of fire on his arms, burn the ground |
+| Maren | Tide Song | Tidebreaker: a current shaped into a spear, goes through a line | Twin Maelstroms: whirlpools, thrown, and they come back |
+| Linden | Rootstaff | The Stump: half a tree, knocks everyone down | Rose Thorn: one great thorn, heals with each cut |
+| Kestrel | The Long Wind | War Fans: every stroke sends a blade ahead | Needle of the Storm: a tornado brought to a point, lifts what it touches |
 
 A test holds every string to about the same damage a second, so a weapon is a way of fighting and never simply better.
 
@@ -199,6 +199,20 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 **Great arts put the hero in the middle of it.** White Heat was the best thing in the game because he *is* the attack. So: Maren becomes the wave (Riptide), Linden goes from one to the next on a vine and ties them together (Wild Hunt), Kestrel vanishes and every cut lands at once (Thousand Cuts). Learned at level 3. In a form each ends with what it used to be: the leviathans, the hands, the falcon.
 
 **Fire and wind feed each other.** Each lands half as hard again on what the other has marked. Wind on fire: a **fire tornado** that walks about and pulls them in. Fire on wind: **flashover**, a chain of explosions.
+
+**Holding your ground.** O (or C, the left shoulder, BLOCK): the hero's own element stands up in front of them (`Kit.BLOCK`, `Hero._blocked`, `Hero.turn_back`, pictures by `tools/build_guards.py`). It stops blows and throws back whatever is thrown, as your element. Raised within a quarter of a second of the blow it is *perfect*: nothing gets through, nothing is spent, and it goes back nearly three times as hard. Each gives it back in its own way: fire explodes where it lands, water comes back as three and shoves, grass holds them and heals you, wind goes through everyone. Held too long under blows, it breaks.
+
+**Reavers** are the hard ones: empty plate with a cleaver in one hand and its element in the other. Near, it swings twice; further off it throws, or leaps. One in the second wave of a horde, two in the third, and now and then on the road. They are there to be blocked.
+
+**The stream** (`scripts/stream.gd`). Maren's plain blows are not marks in the air: one stream of water never leaves her and never stops. It circles her, trails when she runs, and when she moves a hand it goes where the hand says and comes back. Drawn a few pixels at a time, dark at the edge, with foam torn off the outside of every bend.
+
+**The meadow** (`scripts/meadow.gd`) grows from the ground itself wherever Linden stands and withers behind him. Nothing green ever hangs in the air under him.
+
+**Nothing ends in a straight line.** What stands on the ground meets it wherever it is: pictures are drawn in strips that stretch down or draw in (`scripts/strip.gd`, `Fx._planted`), and tear where there is no ground. Maren's wave is as wide at the foot as it is high (`Ride.size`), and its crest goes over in front of her. Burnt and flooded ground lies in the world (`scripts/soil.gd`), never over the writing.
+
+**Turning.** A blow not yet landed comes round with you; one that has landed is cut short. With no direction pressed and nobody ahead, it goes to whoever is behind.
+
+**A crowd is quieter than a duel** (`Game.busy`): fewer sparks, only critical figures, no full-screen drawings but for great arts, a line round you, and red round whoever is about to strike. Strokes are always behind the fighters.
 
 **Fire is kept low**: smaller, thinner and behind the fighters (`Fx.FIRE_Z`, `FIRE_A`), and no stroke is ever larger than you can see past.
 

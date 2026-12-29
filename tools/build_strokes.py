@@ -11,7 +11,7 @@ from PIL import Image
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites'); W, H, OX, OY, F = 240, 176, 104, 104, 3
 KINDS = ['over', 'under', 'thrust', 'turn', 'rise', 'fall']
 PAL = { # the dark twin, deep, middle, light, the core
-    'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#163a78', '#2470b8', '#48b4dc', '#a8ecf4', '#ffffff'),
+    'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#0a1c48', '#1448a0', '#2a86dc', '#8ce4f0', '#ffffff'),
     'grass': ('#28341e', '#56662e', '#8f9a44', '#d4d47c', '#fbf6cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
     'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
     'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#34205e', '#7650c0', '#a88cec', '#dccaff', '#ffffff')}
@@ -52,8 +52,10 @@ def body(fam, p, t, k):
     u, v = p.u, p.v; o = np.zeros(XX.shape, np.uint8); n = soft(u * 13 + k * 7, v * 2.6 + 20 + k); live = (.62 * u + .38 * n > t * 1.02) if t > 0 else np.ones(XX.shape, bool)
     if fam == 'fire': # long tongues on the side it came from, hot where it is going
         saw = (u * 7.5 + v * .9 + .7 * soft(u * 5, v * 0 + k)) % 1; tooth = -.30 - 1.15 * np.power(saw, 1.3); m = (v < 1) & (v > tooth); q = v + (n - .5) * .5; o[m] = 2; o[m & (q > -.42)] = 3; o[m & (q > .1)] = 4; o[m & (q > .5) & (u > .3)] = 5
-    elif fam == 'water': # it rolls: foam along the edge that leads, lines of current inside
-        lip = 1 + .16 * np.abs(np.sin(u * 34 + k)) * (u > .25); m = (v < lip) & (v > -1); cur = np.sin(v * 9 + soft(u * 6 + k, v * 1.5) * 7); o[m] = 2; o[m & (v > -.45)] = 3; o[m & (cur > .82)] = 4; o[m & (v > .42 + .16 * np.sin(u * 17 + k))] = 4; o[m & (v > .74)] = 5
+    elif fam == 'water': # three currents wound side by side with the dark showing between them, and claws of foam reaching off the edge that leads
+        m = np.zeros(XX.shape, bool); wob = .16 * np.sin(u * 15 + k) * np.clip(u * 2, 0, 1)
+        for c, h, a, z in ((-.70, .24, .10, 2), (-.16, .27, .03, 3), (.46, .36, .0, 3)): q = np.abs(v - c - wob * (1 if z == 2 else .6)); s_ = (q < h * np.clip((u - a) * 7, 0, 1) * np.clip((1 - u) * 9, .3, 1)); o[s_] = z; o[s_ & (q < h * .34) & (np.sin(u * 40 + v * 6 + k) > -.35)] = z + 1; m |= s_
+        saw = (u * 8.5 - (v - .8) * .62 + .3 * soft(u * 6 + k, v * 0)) % 1; claw = .80 + .95 * np.power(saw, 1.7) * np.clip((u - .22) * 3.4, 0, 1) * np.clip((1.02 - u) * 7, 0, 1); f_ = (v > .60) & (v < claw); o[f_] = 5; o[f_ & (v < .72)] = 4; edge = (v >= claw) & (v < claw + .16) & (u > .2) & (u < .97); o[edge & (o == 0)] = 1; gap = (np.abs(v) < .74) & (o == 0) & (u > .12) & (u < .94); o[gap] = 1
     elif fam == 'wind': # threads of it, side by side, none as long as the next
         m = np.zeros(XX.shape, bool)
         for c, h, a, b, z in ((-.95, .11, .30, .80, 2), (-.52, .15, .12, .93, 3), (-.02, .13, .36, .97, 4), (.40, .12, .02, .90, 3), (.82, .25, .10, 1., 5)):
@@ -79,7 +81,7 @@ def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
         u = .3 + .7 * r.random(); (x, y), (dx, dy) = p.at(u); w = float(p.thick(np.array(u))); s = (r.random() * 2 - 1) * w; j = r.random(4); d = 6 + 26 * go * (.4 + j[0]); x += dy * s + dx * d; y += -dx * s + dy * d; z = (1.2 - go) * (2.2 + 4.6 * j[1] ** 2)
         if z < .5: continue
         if fam == 'fire': y -= go * 22 * j[2]; leaf(o, x, y, math.atan2(dy - .6 * go, dx), z * 4.2, z * .62, 2 + (j[3] > .5))
-        elif fam == 'water': y += go * go * 34 * j[2]; q = np.hypot(XX - x, (YY - y) * .86); o[q < z] = 3; o[(q < z * .62)] = 4; o[np.hypot(XX - x + z * .3, YY - y + z * .35) < z * .3] = 5
+        elif fam == 'water': y += go * go * 34 * j[2]; leaf(o, x, y, math.atan2(dy + .7 * go, dx), z * 3.4, z * .55, 3 + (j[3] > .45)) # spray, not bubbles
         elif fam == 'wind': leaf(o, x + dx * 8, y, math.atan2(dy, dx), z * 6.5, z * .26, 3)
 
 

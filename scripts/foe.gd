@@ -42,7 +42,7 @@ func _mid() -> Vector2: return position + Vector2(0, -cfg.h * 0.5)
 
 func setup(g: Game, k: String, e: String, x: float, lv := 1) -> void:
 	born = g.clock
-	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * 0.17); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
+	game = g; kind = k; elem = e; level = lv; cfg = Kit.FOES[k]; top = cfg.hp * (1 + (lv - 1) * (Kit.GROW if not cfg.has("boss") else 0.17)) * (Kit.TOUGH if not cfg.has("boss") else Kit.GREAT); hp = top; position = Vector2(x, game.world.ground(x) - cfg.get("fly", 0.0)); add_child(spr); spr.setup("%s_%s" % [k, e]); spr.face = 1 if game.hero.position.x > x else -1; t = 0
 	spr.modulate.a = 0; game.glow.burst(mid, e, 22, 120, 30, 3, 0.6); game.glow.ring(mid, 30, e, 0.4)
 
 ## Worse than the others, worth three of them, and edged in gold so that you know. k: how much more it can take.
@@ -67,7 +67,7 @@ func tick(dt: float) -> void:
 		elif mark == "rooted" and randf() < dt * 9: game.glow.burst(mid + Vector2(randf_range(-10, 10), 8), "grass", 1, 22, 10, 2, 0.5, 20)
 		elif mark == "swept" and randf() < dt * 14: var sa := t * 9; game.glow.bits.append([mid.x + cos(sa) * 16, mid.y + sin(sa) * 8, -sin(sa) * 130, cos(sa) * 40, 0.3, 0.3, 3.0, "wind", 0.0, 0.0])
 		if mark_t <= 0: mark = ""
-	told += dt; var due := coming()
+	told += dt; var due := coming(); if due < 0 and state != "dead" and held <= 0 and not cfg.has("boss") and (state == "wind" or state == "strike" and (ev.size() > 0 if act == "script" else not hit)): due = 0.5 # small ones say so too
 	if state == "dead": spr.rim(Color(0, 0, 0, 0))
 	elif due >= 0: spr.rim(Tells.RED.lerp(Color("ffd0a0"), 0.5 + 0.5 * sin(game.clock * 26))) # it has made up its mind
 	elif bold: spr.rim(Color("ffd24a") if fmod(t, 1.0) < 0.5 else Color("ffeeb0"))
@@ -163,13 +163,13 @@ func _move_new(dt: float, d: float, may: bool) -> void:
 			if may and a < cfg.reach: _attack(a)
 
 func _move(dt: float, d: float) -> void:
-	var a := absf(d); var h := game.hero; spr.face = 1 if d > 0 else -1; var near: float = cfg.reach * 0.8
+	var a := absf(d); var h := game.hero; spr.face = 1 if d > 0 else -1; var near: float = cfg.reach * 0.8 if kind != "reaver" else 96.0
 	var may: bool = rest <= 0 and game.may_attack(self) and h.state != "down"
 	if kind in ["moth", "drifter", "toad", "shell"]:
 		if kind == "shell" and goal_t > 0 and signf(d) != spr.face: spr.face = -spr.face # slow to turn: that is your chance
 		elif kind == "shell": goal_t = 0.75
 		_move_new(dt, d, may); return
-	if may and a < cfg.reach and ground and (absf(h.position.y - position.y) < 60 or kind == "spitter" or cfg.has("boss")): return _attack(a)
+	if may and a < cfg.reach and ground and (absf(h.position.y - position.y) < 60 or kind in ["spitter", "reaver"] or cfg.has("boss")): return _attack(a)
 	# somewhere new to be: closer when it may attack, circling just out of reach when it may not
 	if goal_t <= 0: goal_t = randf_range(0.5, 1.1); goal = (near if may and kind != "spitter" else randf_range(130, 200) if kind == "spitter" else randf_range(near + 24, near + 90)) * (-signf(d) if randf() < 0.88 or cfg.has("heavy") else signf(d))
 	var to := h.position.x + (goal if not may or kind == "spitter" else -signf(d) * near * 0.8) - position.x; var v: float = cfg.speed * (1.0 if may else 0.75) * (1.0 + phase * 0.14)
@@ -178,9 +178,16 @@ func _move(dt: float, d: float) -> void:
 	if kind == "imp" and ground and h.position.y < position.y - 34 and a < 110 and randf() < dt * 2.4: vel.y = -390
 	spr.play("run", 0.6 * cfg.speed / maxf(24, absf(vel.x)) if absf(vel.x) > 8 else 0.9, true, false) if absf(vel.x) > 8 else spr.play("idle", 0.9, true, false)
 
+func d_() -> float: return game.hero.position.x - position.x
 func _attack(a: float) -> void:
 	hit = false; if not cfg.has("boss"): game.sfx.hit("warn", -6 if not mob else -14); if not cfg.has("boss") and not mob: game.glow.number(position + Vector2(0, -cfg.h - 8), "!", Elements.color(elem, 2), 16)
 	match kind:
+		"reaver": # near: it swings, twice. further off: it throws what it has in its other hand, or comes at you
+			var f := spr.face; var dm: float = cfg.dmg * (1 + (level - 1) * 0.085); var cut := func(reach: float, k: float): game.sfx.hit("whoosh", 1, 0.7); game.glow.stroke("over" if k > 1 else "under", position + Vector2(spr.face * 10, -34), spr.face, elem, 0.8, 0.3); _bite(Rect2(position.x + (-6.0 if spr.face > 0 else -reach), position.y - 76, reach + 6, 80), dm * k)
+			var throw_ := func(): var to := (game.hero.mid - mid).normalized(); spr.face = 1 if to.x > 0 else -1; game.sfx.hit("fire" if elem == "fire" else "splash" if elem == "water" else "leaf" if elem == "grass" else "gust", -2, 0.8); game.shoot({"p": mid + Vector2(spr.face * 22, -6), "v": to * 265, "elem": elem, "dmg": dm * 0.8, "mine": false, "r": 9, "life": 2.4})
+			if a < 88: perform("swipeR", 1.05, [[0.42, func(): vel.x = f * 130; cut.call(84.0, 1.0)], [0.98, func(): perform("smash", 0.85, [[0.58, func(): vel.x = f * 150; game.shake(5); cut.call(92.0, 1.25)]])]])
+			elif a < 150 and randf() < 0.45: perform("smash", 1.05, [[0.34, func(): vel = Vector2(clampf(d_() * 1.7, -330, 330), -210); ground = false], [0.62, func(): game.shake(6); game.sfx.hit("slam", -3); cut.call(92.0, 1.2)]])
+			else: perform("spit", 1.35, [[0.46, throw_], [0.62, throw_], [0.78, throw_]] if level > 3 else [[0.5, throw_], [0.72, throw_]])
 		"imp": _go("wind"); spr.play("windup", cfg.wind)
 		"spitter": act = "spit"; _go("strike"); spr.play("spit", 0.95)
 		"moth": act = "dive"; _go("strike"); spr.play("dive", 1.0); vel = Vector2(-spr.face * 60, -70)
@@ -209,6 +216,7 @@ func _strike(_dt: float) -> void:
 	if kind in ["moth", "drifter", "toad", "shell"]: _strike_new(k, dmg); return
 	if act == "script": _perform(); return
 	if kind == "imp": vel.x = move_toward(vel.x, 0, 8)
+	elif kind == "reaver": vel.x = move_toward(vel.x, 0, 9)
 	elif act != "leap" or ground and k > 0.5: vel.x = move_toward(vel.x, 0, 14)
 	var at: float = {"spit": 0.7, "smash": 0.6, "swipeR": 0.42, "orbs": 0.42, "rain": 0.42, "leap": 0.6}.get(act, 0.25) if kind != "imp" else 0.25
 	if not hit and k >= at:

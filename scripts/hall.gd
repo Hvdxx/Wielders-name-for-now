@@ -38,7 +38,8 @@ static var slabs: Texture2D = load("res://assets/scenery/hall_slabs.png")
 func begin(g: Game, d: Dictionary) -> Hall:
 	back = load("res://assets/scenery/hall_%s.png" % d.elem); game = g; data = d; back_to = float(d.at); puz = Puzzle.new().setup(d); position = Vector2(X, 0); z_index = 0; flare = range(puz.count()).map(func(_i): return 0.0); turn = flare.duplicate(); level = puz.state.map(func(v): return float(v)) if puz.kind == "tide" else []; plan = puz.solve()
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
-	duel = d.kind == "duel"; if not duel: index = Puzzle.HALLS.find(d); due = 5 + mini(7, lv() / 2)
+	duel = d.kind in ["duel", "proving"]; if d.kind == "proving": due = 12
+	if not duel: index = Puzzle.HALLS.find(d); due = 5 + mini(7, lv() / 2)
 	if not duel and data.boon in Save.run.boons: won_t = 99.0; puz.solved = true; if puz.kind == "tide": puz.state = data.goal.duplicate(); level = data.goal.map(func(v): return float(v))
 	return self
 
@@ -87,6 +88,21 @@ func _duel(dt: float) -> void:
 	var p := game.hero.position - position; game.hud.near = "door" if won_t > 0.5 and p.x < DOOR + 34 and p.y > 110 else "" # even up on stilts, or on the wing
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
 
+## A proving: a crowd, to learn the weight of it, and then whoever had it last.
+func _prove(dt: float) -> void:
+	t += dt; rest_ -= dt; game.world.extra = []; queue_redraw(); if won_t >= 0: won_t += dt
+	var live := game.foes.filter(func(q): return q.state != "dead").size(); var e: String = data.elem; var n: int = data.arm; var foe_: String = {"fire": "water", "water": "grass", "grass": "fire", "wind": ["fire", "water", "grass"][n % 3]}[e]
+	if game.opts.has("reveal") and t > 1.0 and won_t < 0: won_t = 0.0; due = 0
+	if won_t < 0 and rest_ <= 0:
+		if due > 0 and live < 7: due -= 1; rest_ = 0.16; game.spawn(Horde.who(lv_(), randf()), Elements.BASE.pick_random(), position.x + clampf((game.hero.position.x - position.x) + (1 if randf() < 0.5 else -1) * randf_range(120, 330), 60, 590), lv_()).thin(Horde.MOB)
+		elif due == 0 and live == 0 and keeper == null: rest_ = 1.0; keeper = game.spawn("reaver", foe_, position.x + (470 if game.hero.position.x - position.x < 320 else 170), lv_()); keeper.embolden(1.25 + 0.25 * n); keeper.cfg.dmg *= 0.72; game.heal(0.5); keeper.cfg.name = "THE LAST TO HOLD IT"; keeper.cfg.rest = [0.8, 1.5]; game.boss = keeper; game.sfx.music("boss"); game.sfx.hit("roar", 3, 0.8); game.shake(12); game.lens.shock(3); game.hud.banner("THE LAST TO HOLD IT", "Show it that it was wrong to let go", foe_)
+		elif keeper != null and (not is_instance_valid(keeper) or keeper.state == "dead"): won_t = 0.0; game.boss = null; game.shots = []; for q in game.foes: if q.state != "dead": q.die(1)
+	if won_t > 0.9 and won_t - dt <= 0.9: game.won_arm(n)
+	if won_t < 0 and randf() < dt * 20: game.glow.bits.append([position.x + randf_range(0, 640), 300.0, randf_range(-10, 10), randf_range(-70, -20), 2.6, 2.6, 2.0, e, -6.0, 0.2])
+	var p := game.hero.position - position; game.hud.near = "door" if won_t > 3.0 and p.x < DOOR + 34 and p.y > 110 else ""
+	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
+func lv_() -> int: return maxi(1, Save.run.level)
+
 func _done() -> void:
 	won_t = 0.0; stage_ = "keeper"; rest_ = 3.4; due = 0; for q in game.foes: if q.state != "dead": q.die(1)
 	Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": "", "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.ALL.find(data.elem)]].name.capitalize()}, "t": -0.6}
@@ -110,11 +126,12 @@ func _stages(dt: float) -> void:
 			stage_ = "stone"
 		"stone": if game.spoils.stone.is_empty(): _over()
 func _wake() -> void:
-	keeper = game.spawn("keeper", data.elem, position.x + (500 if game.hero.position.x - position.x < 330 else 150), lv()); keeper.top *= 1.0 + 0.09 * (lv() - 1); keeper.hp = keeper.top; game.boss = keeper; game.heal(0.3); game.sfx.music("boss"); game.sfx.hit("roar", 3, 0.7); game.shake(14); game.lens.shock(3); game.blaze(keeper.mid, data.elem, 2.0); game.hud.banner("THE WALKING SHRINE", "You solved it. Now it would like a word", data.elem)
+	keeper = game.spawn("keeper", data.elem, position.x + (500 if game.hero.position.x - position.x < 330 else 150), lv()); keeper.top *= 1.0 + 0.15 * (lv() - 1); keeper.cfg = keeper.cfg.duplicate(); keeper.cfg.dmg *= 1.0 + 0.03 * (lv() - 1); keeper.hp = keeper.top; game.boss = keeper; game.heal(0.3); game.sfx.music("boss"); game.sfx.hit("roar", 3, 0.7); game.shake(14); game.lens.shock(3); game.blaze(keeper.mid, data.elem, 2.0); game.hud.banner("THE WALKING SHRINE", "You solved it. Now it would like a word", data.elem)
 func _over() -> void:
 	stage_ = "over"; won_t = maxf(won_t, 6.0); Save.run.depth[str(data.at)] = int(Save.run.depth.get(str(data.at), 0)) + 1; Save.run.open.erase(data.at); game.spoils.scatter(position + Vector2(338, 240), game.hero.kit.elem, int(round(Horde.pay(lv(), int(Save.run.depth[str(data.at)])) * Spoils.times(Save.run.heat)))); Save.write()
 
 func tick(dt: float) -> void:
+	if data.kind == "proving": _prove(dt); return
 	if duel: _duel(dt); return
 	t += dt; lock -= dt; puz.tick(dt); _stages(dt); near_ = pick() if not puz.solved and stage_ == "puzzle" else -1; if won_t >= 0: won_t += dt
 	for i in flare.size(): flare[i] = move_toward(flare[i], 0.0, dt * 2.2); turn[i] = move_toward(turn[i], 0.0, dt * 6)

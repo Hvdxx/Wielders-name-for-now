@@ -11,7 +11,7 @@ const KINDS := {
 	"grass": {"one": "Heartseed", "many": "Heartseeds"},
 	"wind": {"one": "Forbidden Feather", "many": "Forbidden Feathers"},
 }
-const DROPS := {"imp": 1, "moth": 1, "spitter": 1, "drifter": 1, "toad": 2, "shell": 2, "brute": 4}
+const DROPS := {"imp": 1, "moth": 1, "spitter": 1, "drifter": 1, "toad": 2, "shell": 2, "brute": 4, "reaver": 6}
 const EACH := 0.01       ## how much stronger each one you carry makes you
 const MOST := 0.3        ## and no more than this
 const HEAT_KILL := 0.08  ## what each kill adds, up to HEAT_TOP

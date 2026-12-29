@@ -37,7 +37,10 @@ func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	game = g; kind = k; position = p; from = p; face = f; dmg = d; elem = e; row = ROWS.find(k); z_index = 3 if stays() else 1 # what strikes comes up behind them, so that you can see who is being struck
 	var bare := row < 0; var hot := e == "azure" and k in ["lion", "wyrm"]
 	for n in ["calls_blue", "calls_blue_glow"] if hot else ["calls", "calls_glow"]:
-		var s := Sprite2D.new(); s.texture = load("res://assets/sprites/%s.png" % n); s.region_enabled = true; s.centered = false; s.offset = Vector2(-W / 2.0, -88 if k in FOOT else -46); s.visible = not bare; add_child(s); parts.append(s)
+		var s: Node2D = Strip.new() if k in FOOT else Sprite2D.new(); s.texture = load("res://assets/sprites/%s.png" % n)
+		if s is Strip: s.game = g
+		else: s.region_enabled = true; s.centered = false
+		s.offset = Vector2(-W / 2.0, -88 if k in FOOT else -46); s.visible = not bare; add_child(s); parts.append(s)
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; parts[1].material = m
 	if not bare and not stays():
 		for i in 2: var am := ShaderMaterial.new(); am.shader = aparts[i]; parts[i].material = am; apart.append(am)

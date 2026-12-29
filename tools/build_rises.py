@@ -16,10 +16,20 @@ def fire(c, i, F=FIRE, D=CHARR): # a flame, wide at the foot, coming apart into 
     c.tex = None
     for z in range(9 if i > 0 else 3): u = (z * .618 + i * .23) % 1; x = X + 15 * sin(z * 2.4 + i); y = Y - (30 + 92 * u) * k; c.poly([(x - 2, y), (x, y - 5 + 2 * u), (x + 1.8, y), (x, y + 2)], F[2 + z % 3:5 + z % 3], True)
 
-def water(c, i, D=WAVE_, F=FOAM_): # straight up, with a white head, falling over itself
-    X, Y = 36, 123; k = GROW[i]; h = 96 * k; t = i * 1.05; c.tex = 'water'; [c.tube(bend([(X + a, Y), (X + a * .6 + 2 * sin(t + a), Y - h * .5), (X + a * .8, Y - h * (1 - abs(a) * .016))], 7), np.linspace(6.4, 4, 15), D[q:q + 4], base=.46 + .1 * (q - 1)) for a, q in ((-9, 0), (9, 0), (-3, 1), (5, 1), (0, 2))]
-    for z in range(6): s = 1 if z % 2 else -1; e = 11 + z * 2.6; c.tube(bend([(X + s * 3, Y - h * .92), (X + s * e * .8, Y - h * (1.12 + .03 * (z % 3))), (X + s * e, Y - h * (.72 - .07 * z) + 5 * sin(t + z))], 6), np.linspace(3.6, .5, 13), F if z % 3 else D[2:], base=.6)
-    c.tex = 'moss'; c.cloud([(X + 12 * sin(z * 2.1 + t), Y - h - 3 + 6 * cos(z * 1.7), 4.6 + 2 * sin(z + t)) for z in range(8)], F, .66); c.cloud([(X - 24 + z * 6.8, Y - 1, 4.4 + 1.6 * sin(z * 2 + t)) for z in range(8)], F, .56); c.tex = None; [c.ball((X + 30 * sin(z * 2.4 + i * .3), Y - h * (.3 + (z * .37 + i * .1) % .85)), .9 + z % 3 * .5, 1 + z % 3 * .6, F, base=.7) for z in range(13)]
+def water(c, i, D=WAVE_, F=FOAM_): # three currents wound round one another, up, and the head of it breaks into claws
+    X, Y = 36, 123; k = GROW[i]; h = 100 * k; t = i * 1.15; at = lambda u, z: (X + 9.5 * (1 - .3 * u) * sin(u * 5.4 + z * 2.09 + t), Y - h * u); front = lambda u, z: cos(u * 5.4 + z * 2.09 + t)
+    c.tex = 'water'; c.tube([(X, Y), (X, Y - h * .94)], [10, 5], D[:3], base=.36); U = np.linspace(0, 1, 41)
+    for near in (False, True): # what goes round behind first, then what comes round in front, each of them in one piece
+        for z in range(3):
+            run = []
+            for u in [*U, None]:
+                if u is not None and (front(u, z) > -.12) == near: run.append(u); continue
+                if len(run) > 3: c.tube([at(q, z) for q in run], np.interp(np.linspace(0, 1, len(run)), [0, .5, 1], [3.4, 7.4 - 3 * run[len(run) // 2], 3.2]), (D[2:] if z == 0 else D[1:5]) if near else D[:3], base=.54 if near else .4)
+                run = []
+    c.tex = None
+    for z in range(7): a = (z - 3) * .34 + .08 * sin(t + z); L = (15 + 5 * sin(z * 2.3 + t)) * (.7 + .3 * k); x, y = X + (z - 3) * 1.7, Y - h * .93; c.tube(bend([(x, y + 7), (x + sin(a) * L * .7, y - cos(a) * L * .8), (x + sin(a) * L * 1.35, y - cos(a) * L * .72 + abs(z - 3) * 3.4)], 6), np.linspace(3.4, .4, 13), F if z % 2 else D[3:], base=.62)
+    for z in range(7): s = 1 if z % 2 else -1; u = .84 - z * .115; x, y = X + s * (8 - z * .2), Y - h * u; c.tube([(x - s * 2, y + 3), (x + s * 3.4, y - 1.6), (x + s * 7.4, y - 5.4)], [2.2, 1.5, .3], F, base=.66)
+    [c.tube([(X - 26 + z * 7.4, Y + 1), (X - 27 + z * 7.6 + 3 * sin(t + z), Y - (7 + 6 * abs(sin(z * 1.7 + t))) * k)], [3.6, .5], F if z % 2 else D[3:], base=.6) for z in range(8)]; [c.poly([(x - 1, y + 2), (x + .4, y - 3.4), (x + 1.4, y + 1.4)], F, base=.7) for x, y in ((X + 29 * sin(z * 2.4 + i * .3), Y - h * (.25 + (z * .37 + i * .12) % .9)) for z in range(11))]
 
 def grass(c, i, G=GREEN, P=None): # roots, thorns first, wound round one another
     X, Y = 36, 124; k = GROW[i]; h = 104 * k
