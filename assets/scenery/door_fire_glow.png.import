@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b4exul6fpvijo"
-path="res://.godot/imported/gifts.png-516ce0c08720e40c5e386e1539eef1ef.ctex"
+uid="uid://kjffgskky72t"
+path="res://.godot/imported/door_fire_glow.png-56369ac842f31bb08a758066da28259d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/type/gifts.png"
-dest_files=["res://.godot/imported/gifts.png-516ce0c08720e40c5e386e1539eef1ef.ctex"]
+source_file="res://assets/scenery/door_fire_glow.png"
+dest_files=["res://.godot/imported/door_fire_glow.png-56369ac842f31bb08a758066da28259d.ctex"]
 
 [params]
 

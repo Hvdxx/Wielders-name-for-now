@@ -172,6 +172,8 @@ func _more() -> void:
 	for q in Call.ROWS: ok(Call.LIFE.has(q) or q == "blow", "a called thing leaves again: " + q)
 	for n in range(1, Trees.TOP): ok(Trees.need(n + 1) > Trees.need(n), "levels cost more each time")
 	# the world: joined up, walkable, and gentle round the fires
+	for k in Weather.KINDS: ok(Weather.KINDS[k].loves.keys().all(func(q): return Weather.KINDS[k].say.has(q)) and Weather.LAND.values().any(func(L): return k in L), "says what it does, and comes over somewhere: " + k)
+	ok(Weather.lift("rain", "volt") > Weather.lift("rain", "water"), "nobody likes rain more than lightning")
 	var w := World.new(); w.build(); ok(World.REGIONS[0].from == World.X0 and World.REGIONS[-1].to == World.END, "regions cover the world")
 	for i in World.REGIONS.size() - 1: ok(World.REGIONS[i].to == World.REGIONS[i + 1].from, "regions meet")
 	ok(w.region(0).lv == 1 and w.foe_level(100) == 1 and w.foe_level(1900) > 2 and w.foe_level(-1400) > 2, "home is safe, and further is harder both ways")
@@ -197,14 +199,16 @@ func _trips() -> void:
 	for a in Elements.ALL:
 		var L := Elements.ALL.filter(func(b): return Elements.answers(a, b) != ""); ok(L.size() >= 3 and a not in L, "answers at least three others, and never its own: " + a)
 		for b in L: ok(Elements.answers(b, a) != "" and Elements.REACTION.has(Elements.answers(a, b)), "%s and %s answer each other" % [a, b])
-		var G: Dictionary = Gifts.ALL[a]; ok(G.size() == 11 and Gifts.ALL.size() == Elements.ALL.size(), "eleven gifts: " + a); var names := G.values().map(func(g): return g.name); ok(names.all(func(q): return names.count(q) == 1), "each with a name of its own: " + a)
+		var G: Dictionary = Gifts.ALL[a]; ok(G.size() in [14, 15] and G.values().any(func(g): return g.get("cost", false)) and Gifts.ALL.size() == Elements.ALL.size(), "enough gifts, and one of them a bargain: " + a); var names := G.values().map(func(g): return g.name); ok(names.all(func(q): return names.count(q) == 1), "each with a name of its own: " + a)
 		for id in G:
-			ok(Screens.AT.has(G[id].does) and G[id].v.size() == Gifts.RANKS and G[id].v[2] > G[id].v[1] and G[id].v[1] > G[id].v[0], "drawn, and better each time: " + id); if G[id].has("k"): ok(Trees.NONE.has(G[id].k), "adds to something: " + id)
-			for r_ in [1, 2, 3]: ok("#" not in Gifts.say(a, id, r_) and Fx.cut(12).get_multiline_string_size(Gifts.say(a, id, r_), HORIZONTAL_ALIGNMENT_CENTER, 158, Fx.fit(12)).y < 62, "fits its card: %s %d" % [id, r_])
-		for id in Trees.WORDS[a]: ok(Fx.cut(12).get_multiline_string_size(Trees.WORDS[a][id][1], HORIZONTAL_ALIGNMENT_CENTER, 158, Fx.fit(12)).y < 76, "fits its card: %s %s" % [a, id])
+			ok(Screens.AT.has(G[id].does) and G[id].v.size() == Gifts.RANKS and (G[id].v[2] > G[id].v[1] and G[id].v[1] > G[id].v[0] or id == "overdraw" and G[id].v[2] < G[id].v[0]), "drawn, and better each time: " + id); if G[id].has("k"): ok(Trees.NONE.has(G[id].k), "adds to something: " + id)
+			for r_ in [1, 2, 3]: ok("#" not in Gifts.say(a, id, r_) and Fx.cut(12).get_multiline_string_size(Gifts.say(a, id, r_), HORIZONTAL_ALIGNMENT_CENTER, 152, Fx.fit(12)).y < 66, "fits its card: %s %d" % [id, r_])
+		for id in Trees.WORDS[a]: ok(Fx.cut(12).get_multiline_string_size(Trees.WORDS[a][id][1], HORIZONTAL_ALIGNMENT_CENTER, 152, Fx.fit(12)).y < 82, "fits its card: %s %s" % [a, id])
 		var r := RandomNumberGenerator.new(); r.seed = 5; for i in 30: var o := Gifts.offer(a, {G.keys()[0]: 3, G.keys()[1]: 1}, r); ok(o.size() == 3 and G.keys()[0] not in o and o.all(func(q): return o.count(q) == 1), "three to choose from, none finished: " + a)
-		ok(Gifts.raise(a, {G.keys()[0]: 3, G.keys()[1]: 1}, r) == [G.keys()[1]] and Gifts.offer(a, {}, r, 99).size() == 11, "only what can be better is made better: " + a)
-		ok(Gifts.arts(["root"], r, 0, 99).all(func(id): return Trees.SHAPE[id].from == "root") and Gifts.arts(Trees.SHAPE.keys(), r, 30).is_empty(), "moves come in order: " + a)
+		ok(Gifts.raise(a, {G.keys()[0]: 3, G.keys()[1]: 1}, r) == [G.keys()[1]] and Gifts.offer(a, {}, r, 99, 0.0, ["leap"]).size() == G.size() - 1 and Gifts.offer(a, {}, r, 99, 0.0, ["soar"]).size() == G.size() - 2 and Gifts.offer(a, {}, r, 99).size() == G.size() - 3, "only what can be better is made better: " + a)
+		ok(Gifts.arts(["root"], r, 0, 99).all(func(id): return Gifts.AFTER.get(id, Trees.SHAPE[id].from) == "root") and Gifts.arts(Trees.SHAPE.keys(), r, 30).is_empty(), "moves come in order: " + a)
+		for i in 20: var o := Gifts.arts(["root", "great", "form"], r, 20); ok(o.size() <= 3 and o.all(func(id): return Gifts.other(id) == "" or Gifts.other(id) in o), "two ways are laid down together: %s" % [o])
+		ok(not Gifts.arts(["root", "leap"], r, 20, 99).has("soar") and not Gifts.arts(["root", "soar"], r, 20, 99).has("leap"), "and taking one closes the other: " + a); ok(Zip.STEP.has(a) and Zip.STEP[a].len < 0.3, "a dash of its own: " + a); ok(Weather.of(a) != "" and Weather.lift(Weather.of(a), a) > 1 and Weather.lift("", a) == 1.0, "a sky of its own: " + a)
 	ok(Gifts.much("fire", "echo", {"twice": 2}) == 60 and Gifts.has("fire", "patch", {"heel": 1}) and not Gifts.has("fire", "patch", {}), "a gift does what its rank says")
 	var T := Trip.fresh("fire", 9, Save.META); var seen := {}
 	for n_ in Trip.total() + 1:

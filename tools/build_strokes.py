@@ -16,7 +16,7 @@ PAL = { # the dark twin, deep, middle, light, the core
     'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
     'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'),
     'volt': ('#4a2c08', '#c87c0c', '#ffc81e', '#fff07a', '#ffffff'), 'arc': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'),
-    'dark': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'void': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4')}
+    'reap': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'dark': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'void': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4')}
 R = np.random.default_rng(5); T = R.random((97, 97)); YY, XX = np.mgrid[0:H * F, 0:W * F].astype(np.float32); XX = (XX + .5) / F - OX; YY = (YY + .5) / F - OY
 def soft(a, b):
     i, j = np.floor(a).astype(int), np.floor(b).astype(int); u, v = a - i, b - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); t = lambda p, q: T[q % 97, p % 97]
@@ -97,7 +97,47 @@ def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
         elif fam == 'wind': leaf(o, x + dx * 8, y, math.atan2(dy, dx), z * 6.5, z * .26, 3)
 
 
+BOLTS = { # from, to, and how far it wanders; the first is the thickest
+    'over': [((-30, -66), (74, 18), 15), ((-6, -74), (92, -8), 11)], 'under': [((-26, 58), (76, -40), 15), ((2, 62), (92, -10), 11)], 'thrust': [((-20, 2), (122, -4), 13), ((-4, 12), (96, 22), 8), ((-4, -10), (96, -30), 8)],
+    'turn': [((0, -8), (96 * math.cos(a), -8 + 34 * math.sin(a)), 8) for a in np.arange(7) * 2 * math.pi / 7 + .2], 'rise': [((14, 60), (30, -96), 15), ((-6, 58), (4, -40), 9), ((34, 58), (54, -50), 9)], 'fall': [((-14, -98), (52, 58), 17), ((52, 58), (112, 46), 7), ((52, 58), (-6, 50), 7)]}
+def jag(a, b, amp, r, n): # a line that breaks: long pieces, hard corners
+    a, b = np.array(a, float), np.array(b, float); d = b - a; m = np.array([-d[1], d[0]]) / (np.hypot(*d) or 1); u = np.sort(np.r_[0, (np.arange(1, n) + r.uniform(-.3, .3, n - 1)) / n, 1]); return [a + d * t + m * (0 if i in (0, n) else amp * (1 if i % 2 else -1) * r.uniform(.4, 1)) for i, t in enumerate(u)]
+def seg(o, P, w0, w1, tone): # a broken line, thick to thin, lit from inside
+    L = len(P) - 1
+    for i in range(L):
+        a, b = P[i], P[i + 1]; d = b - a; q = max(1e-6, d @ d); t = np.clip(((XX - a[0]) * d[0] + (YY - a[1]) * d[1]) / q, 0, 1); w = w0 + (w1 - w0) * (i + t) / L; k = np.hypot(XX - a[0] - d[0] * t, YY - a[1] - d[1] * t)
+        for lim, z in ((w + 1.5, 1), (w + .5, 2), (w * .74, 3), (w * .5, 4), (w * .28, 5)): m = (k < lim) & (o < min(z, tone)); o[m] = min(z, tone)
+def struck(kind, f):
+    o = np.zeros(XX.shape, np.uint8); r = np.random.default_rng(KINDS.index(kind) * 31 + f * 7 + 3); go = (0, .12, .3, .5, .72, .9)[f]
+    for k, (a, b, amp) in enumerate(BOLTS[kind]):
+        w = (5.0 if k == 0 or kind == 'turn' else 3.0) * (1.25 - go); P = jag(a, b, amp, r, 6 if kind != 'turn' else 4)
+        if f >= 4: # it has gone; pieces of it have not noticed
+            for i in range(len(P) - 1):
+                if (i + k + f) % 2: seg(o, [P[i] + (P[i + 1] - P[i]) * .25, P[i] + (P[i + 1] - P[i]) * .7], w, .4, 5)
+            continue
+        seg(o, P, w, w * .35, 5)
+        for i in range(1, len(P) - 1): # twigs
+            if r.random() < (.8 if k == 0 else .4): d = P[i] - P[i - 1]; g = math.atan2(d[1], d[0]) + r.choice([-1, 1]) * r.uniform(.4, .9); L = r.uniform(12, 28) * (1.2 - go); seg(o, jag(P[i], P[i] + np.array([math.cos(g), math.sin(g)]) * L, 4, r, 3), w * .42, .3, 5)
+        if f < 3: e = P[-1]; [seg(o, [e, e + np.array([math.cos(g), math.sin(g)]) * (9 if f else 14)], w * .6, .3, 5) for g in np.arange(6) * 1.047 + r.uniform(0, 1)] # where it lands
+    if f == 0: o = np.where(o > 1, 5, o)
+    return o
+RAKES = {'over': (line((-14, -58), (96, 34), -16), 25), 'under': (line((-12, 46), (94, -44), 14), -25), 'thrust': (line((-8, 0), (112, -2), -5), 19), 'turn': (arc(186, -14, 90, 30, 0, -2, -.10), -8), 'rise': (line((22, 52), (44, -78), 0), 23), 'fall': (line((8, -80), (78, 52), -10), 27)}
+RP = {}
+def raked(kind, f): # four fingers, one after another, and what they leave open
+    o = np.zeros(XX.shape, np.uint8); fn, gap = RAKES[kind]; r = np.random.default_rng(KINDS.index(kind) + 5); t0 = (0, 0, .22, .46, .70, .9)[f]
+    for k in range(4):
+        off = (k - 1.5) / 1.5 * gap; lag = .10 * abs(k - 1); key = (kind, k)
+        if key not in RP:
+            def way(u, off=off, lag=lag): x, y = fn(u); x2, y2 = fn(min(1, u + .01)); x1, y1 = fn(max(0, u - .01)); d = math.hypot(x2 - x1, y2 - y1) or 1; return x - (y2 - y1) / d * off, y + (x2 - x1) / d * off
+            RP[key] = Path(way, 7.4 - 1.3 * abs(k - 1.5), .75, 1, .8, 70)
+        p = RP[key]; u, v = p.u, np.abs(p.v); live = (u > t0 + lag * .5) & (u < 1 - lag); n = soft(u * 22 + k * 9, v * 0 + k)
+        for lim, z in ((1.5, 1), (1.0, 2), (.72, 3), (.40, 4), (.18, 5)): m = live & (v < lim * (1 - .25 * n)) & (o < z); o[m] = z
+        if f >= 2: q = np.zeros_like(o); pieces(q, 'dark', p, t0, k + 3, 5); o = np.where(q > 0, q, o)
+    if f == 0: o = np.where(o > 1, 4, 0)
+    return o
 def picture(fam, kind, f):
+    if fam in ('volt', 'dark'): o = struck(kind, f) if fam == 'volt' else raked(kind, f); c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
+    if fam == 'reap': fam = 'dark'
     o = np.zeros(XX.shape, np.uint8); P = PATHS[kind]; t = (0, 0, .26, .50, .73, 2)[f]; go = (0, 0, .10, .32, .58, .86)[f]
     if f in (1, 2, 3) and fam != 'wind': # the twin: a little behind, a little further out
         for k, p in enumerate(P):
@@ -120,4 +160,4 @@ def make(elems):
     return elems, os.path.getsize(f'{OUT}/strokes_{elems[0]}.png') // 1024, 'KB', 'touches an edge:', [(KINDS[r], f) for r in range(6) for f in range(6) if (lambda q: q[0].any() or q[-1].any() or q[:, 0].any() or q[:, -1].any())(A[r * H:r * H + H, f * W:f * W + W])]
 if __name__ == '__main__':
     with Pool(4) as pool:
-        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void')) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)
+        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void'), ('reap',)) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)

@@ -4,7 +4,7 @@ extends Node2D
 ## Maren, and Linden stands on one enormous leaf. Drawn in pixel columns along the way they came,
 ## so it follows every rise, step and leap.
 
-const LIFT := {"fire": 0.0, "water": 11.0, "grass": 9.0, "wind": 6.0, "volt": 2.0, "dark": 5.0}  ## how far it holds their feet off the ground
+const LIFT := {"fire": 0.0, "water": 11.0, "grass": 9.0, "wind": 6.0, "volt": 0.0, "dark": 5.0}  ## how far it holds their feet off the ground
 var game: Game
 var power := 0.0       ## 0..1: rises as they set off, sinks away when they stop
 var way := []          ## where the feet have been, newest first: Vector2
@@ -61,15 +61,18 @@ func _draw() -> void:
 		"volt": _spark(src)
 		"dark": _shade(src)
 
-## She leaves it behind her in the air, and it has not finished: one long broken line at each height, a new one every blink.
+## Nothing carries her: she runs, and it is only that the ground cannot keep hold of her. Three of her, where she just was; one clean line off
+## each heel, that breaks once or twice and is gone; and where a foot comes down it goes to earth.
 func _spark(s: Ride) -> void:
-	var P: Vector2 = s.way[0]; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(60); var n := floorf(game.clock * 22)
-	for l in 4:
-		if (l % 2 == 0) != (under != null): continue
-		var y0 := -10.0 - l * 13.0; var last := P + Vector2(-f * 6, y0); var i := 0
-		while i < way_.size() - 1:
-			i = mini(way_.size() - 1, i + 4 + int(Aura.h(i * 3.1 + l + n) * 6)); var u := i / 60.0; var q := Vector2(P.x - f * i * 2, way_[i] + y0 * (1 - u * 0.3) + (Aura.h(i + n * 1.7 + l * 9) - 0.5) * 26 * (0.3 + u)); var w := maxf(1, (4.0 - 3.4 * u) * s.power); draw_line(last.round(), q.round(), Color(C[1], 0.8 * (1 - u)), w + 2); draw_line(last.round(), q.round(), C[3] if l % 2 else C[2], w); last = q
-	if not under: for k in 3: var a := P + Vector2((k - 1) * 11, -1); draw_line(a, a + Vector2((Aura.h(n + k) - 0.5) * 18, 5 * float(k % 2) - 2), C[3], 1)
+	if under or s.tower > 0.5 and under: return
+	var P: Vector2 = s.way[0]; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(74); var n := floorf(game.clock * 13); if way_.size() < 6: return
+	for l in 2: # the lines off her heels: long, nearly straight, thinning to nothing
+		var y0 := -7.0 - l * 25.0; var L := mini(way_.size() - 1, 72 - l * 20); var last := P + Vector2(-f * 10, y0); var cuts := 5
+		for i in range(1, cuts + 1):
+			var u := i / float(cuts); var j := int(u * L); var q := Vector2(P.x - f * (10 + j * 2), way_[j] + y0 * (1 - u * 0.25) + ((i % 2) * 2 - 1) * (3 + 6 * Aura.h(i * 2.3 + l * 7 + n)) * (1 if i < cuts else 0)); var w := maxf(1, (4.0 - 3.0 * u - l) * s.power)
+			draw_line(last.round(), q.round(), Color(C[1], 0.9 * (1 - u * 0.6)), w + 2); draw_line(last.round(), q.round(), C[3] if u < 0.65 else C[2], w); last = q
+	var beat := fmod(game.hero.spr.t if "t" in game.hero.spr else game.clock * 3.2, 1.0) # and where a foot has just come down
+	if game.hero.ground: for k in 2: var i := 4 + k * 26 + int(n) % 6; if i < way_.size(): var a := Vector2(P.x - f * i * 2, way_[i]); for d in [-1, 1]: var b := a + Vector2(d * (8 + 8 * Aura.h(n + k)), -3 - 5 * Aura.h(n + d)); draw_line(a, b, C[2], 2); draw_line(b, b + Vector2(d * 9, 4), C[1], 1); if beat < 0: pass
 ## He is standing on it. It pours along under his coat and closes behind him.
 func _shade(s: Ride) -> void:
 	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(76)

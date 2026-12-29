@@ -72,6 +72,9 @@ var falls := 0           ## kills, for those that count them
 var flowers := []        ## {p, t}
 var orbs_: Texture2D
 var saved := false
+var sky := []            ## what is coming over, and in how long
+var keen := 0.0          ## while every blow is critical
+var cold := 0.0          ## since the last blow landed
 
 func T() -> Dictionary: return Save.run.trip
 func e() -> String: return game.hero.kit.elem
@@ -86,7 +89,7 @@ func begin(g: Game) -> Trip:
 
 ## Into the room the run stands at.
 func enter() -> void:
-	var q := T(); var h := game.hero; var land := land_of(q.n); var r := dice(q); orb = {}; gates = []; going = -1; flowers = []; blows = 0; falls = 0; t = 0
+	var q := T(); var h := game.hero; var land := land_of(q.n); var r := dice(q); orb = {}; gates = []; going = -1; keen = 0; cold = 0; game.weather.kind = ""; game.weather.k = 0; game.weather.left = 0; flowers = []; blows = 0; falls = 0; t = 0
 	Save.run.level = level(q.n); game.refresh(); h.team[0].hp = maxf(1, h.team[0].max * float(q.hp)); q.phase = "fight"; q.offers = []; q.doors = []
 	var at := place(game.world, land, r, float(q.at)); if q.kind == "fire": at = nearest(land, at)
 	if q.kind == "boss" and land != "spire": at = float(World.LAIRS[BOSS[land]][0])
@@ -105,6 +108,8 @@ func enter() -> void:
 		"duel": var who: Array = Kit.RIVALS.keys().filter(func(k): return k != h.id and k not in q.met); q.phase = "hall"; q.duels += 1; q.met.append(who[r.randi_range(0, who.size() - 1)]); game.challenge(q.met[-1])
 		"boss": q.phase = "boss"; _boss(land)
 		_: _crowd(land, q.kind == "hard")
+	if q.phase in ["fight", "boss"] and (r.randf() < 0.62 and q.n > 0 or game.opts.has("weather")): var w: String = game.opts.get("weather", Weather.pick(land, e(), r)); sky = [w, 3.4 if q.phase == "fight" else 7.0]
+	else: sky = []
 	game._camera(0, true); Save.write()
 static func nearest(land: String, x: float) -> float:
 	var g: Dictionary = World.REGIONS.filter(func(q): return q.land == land)[0]; var best := x; var d := 1e9
@@ -126,10 +131,14 @@ func _boss(land: String) -> void:
 func tick(dt: float) -> void:
 	t += dt; queue_redraw(); var q := T(); var h := game.hero; var x: float = h.position.x; game.hud.near = ""
 	dashed = 0.0 if h.state == "dash" else dashed + dt; still = still + dt if absf(h.vel.x) < 30 else 0.0
-	_flowers(dt)
+	_flowers(dt); keen -= dt; cold += dt; if h.state == "attack" and h.act.get("art", "") == "great" and has("great"): keen = much("great")
+	if has("candle") and cold > 2.5 and game.hall == null and q.phase in ["fight", "boss"]: var me: Dictionary = h.team[0]; me.hp = maxf(me.max * 0.1, me.hp - me.max * 0.02 * dt); if randf() < dt * 20: game.glow.jet(h.mid, Vector2(0, -1), e(), 2, 90, 0.6, -40)
+	if has("speed") and h.sprint: for f in game.foes: if f.state not in ["dead", "in"] and f.mark == "" and f.calm <= 0 and absf(f.position.x - x) < 26 and absf(f.mid.y - h.mid.y) < 60: f.mark = Elements.MARK[e()]; f.mark_t = Elements.MARK_TIME[f.mark]; game.glow.burst(f.mid, e(), 8, 120, 30, 3, 0.4)
+	if has("wings") and h.aloft: h.fuel = 1.0
 	if not game.tips.has("answer") and q.phase == "fight" and h.kit.elem != "": for f in game.foes: if f.coming_at_you() and absf(f.position.x - x) < 120:
 		var r := Elements.answers(h.kit.elem, f.elem); if r == "" or game.tips.has("answer_"): continue
 		game.tip("answer_"); game.hud.note("%s and %s: hit them as they attack, and it turns on them" % [h.kit.say.capitalize(), {"fire": "fire", "water": "water", "grass": "grass", "wind": "wind", "volt": "electricity", "dark": "the dark"}[f.elem]])
+	if sky.size(): sky[1] -= dt; if sky[1] <= 0: game.weather.bring(sky[0], 9999); sky = []
 	if going >= 0:
 		going += dt; game.veil = clampf(going * 3.2, 0, 1); if going > 0.42: going = -1; _next()
 		return
@@ -149,10 +158,10 @@ func tick(dt: float) -> void:
 		"doors":
 			if gates.is_empty(): _gates()
 			for g in gates: g.t += dt
-			var k := gates.find_custom(func(g): return absf(g.x - x) < 26 and h.ground); game.hud.near = "way" if k >= 0 else ""; game.hud.way = gates[k].kind if k >= 0 else ""
+			var k := gates.find_custom(func(g): return absf(g.x - x) < 30 and h.ground); game.hud.near = "way" if k >= 0 else ""; game.hud.way = gates[k].kind if k >= 0 else ""
 			if k >= 0 and game.input.get("use", false): next_ = gates[k].kind; going = 0.0; game.sfx.hit("gate", 2, 1.1); game.sfx.hit("whoosh", -2, 0.8)
 func _clear() -> void:
-	T().phase = "prize"; orb = {}; game.shots = []; game.sfx.hit("win", 1); game.shake(9); game.lens.shock(2); game.flash(0.3, Elements.color(e(), 2)); game.heal(0.1); game.hud.shout("CLEAR", e()); _settle(); game.left = T().at - HALF; game.right = T().at + HALF + 30; Save.write()
+	T().phase = "prize"; orb = {}; sky = []; game.weather.left = 1.5; game.shots = []; game.sfx.hit("win", 1); game.shake(9); game.lens.shock(2); game.flash(0.3, Elements.color(e(), 2)); game.heal(0.1); game.hud.shout("CLEAR", e()); _settle(); game.left = T().at - HALF; game.right = T().at + HALF + 30; Save.write()
 	game.spoils.scatter(game.hero.mid + Vector2(0, -20), e(), 5 + int(T().n) + (8 if T().kind == "hard" else 0))
 func _settle() -> void: T().hp = game.hero.team[0].hp / game.hero.team[0].max
 func _felled() -> void:
@@ -167,7 +176,7 @@ func deal(again := false) -> void:
 	var q := T(); var r := dice(q, 3 + (int(q.rolls) + 1) * 5 if again else 3); var k: String = q.kind; var out := []
 	if k == "art": out = Gifts.arts(Save.run.learned[e()], r, int(q.n)).map(func(id): return {"art": id})
 	if k == "fire": out = Gifts.raise(e(), mine(), r).map(func(id): return {"gift": id})
-	if out.is_empty(): out = Gifts.offer(e(), mine(), r, 3, {"hard": 1.6, "boss": 4.0, "duel": 9.0}.get(k, 0.0)).map(func(id): return {"gift": id})
+	if out.is_empty(): out = Gifts.offer(e(), mine(), r, 3, {"hard": 1.6, "boss": 4.0, "duel": 9.0}.get(k, 0.0), Save.run.learned[e()]).map(func(id): return {"gift": id})
 	q.offers = out; if out.is_empty(): _doors(); return
 	game.mode = "draft"; game.hud.enter("draft"); Save.write()
 func roll() -> void:
@@ -181,10 +190,27 @@ func choose(i: int) -> void:
 func _doors() -> void:
 	var q := T(); q.offers = []; q.phase = "doors"; if q.doors.is_empty(): var c := q.duplicate(); c.n = int(q.n) + 1; q.doors = doors(c.n, c, dice(q, 9))
 	gates = []; _settle(); Save.write()
+## Where the doors stand: level ground with nothing on it or hanging over it, as near to you as there is, and never two of them close together.
+func spots(n: int) -> Array:
+	var w: World = game.world; var a := game.left + 76.0; var b := game.right - 76.0; var L := []; var x := a; var from: float = game.hero.position.x
+	while x <= b:
+		var bad := 0.0; for i in 9: bad += absf(w.ground(x - 48 + i * 12) - w.ground(x)) * 2.0
+		for d in w.decor: if absf(d.x - x) < World.WIDTH[World.LANDS.find(d.land)][d.n] + 58: bad += 400
+		for c in World.CAMPS: if absf(c - x) < 130: bad += 700
+		for l in w.ledges: if x > l[0] - 62 and x < l[0] + l[2] + 62 and l[1] > w.ground(x) - 170: bad += 500
+		for q in World.WINDS + [World.GATE, World.PERCH]: if absf(q - x) < 90: bad += 700
+		L.append([x, bad]); x += 8
+	var out := []
+	for i in n:
+		var want := from + (150 + i * 124.0) * (1 if from < (a + b) / 2 or n == 1 and from < b - 160 else -1); var best := []; var least := 1e9
+		for q in L: var s: float = q[1] + absf(q[0] - want) * 0.5 + (200 if absf(q[0] - from) < 60 else 0); if s < least and out.all(func(o): return absf(o - q[0]) >= 120): least = s; best = q
+		if best.is_empty(): best = [clampf(want, a, b), 0]
+		out.append(best[0]); if best[1] >= 400: w.clear(best[0], 110)
+	out.sort(); return out
 func _gates() -> void:
-	var L: Array = T().doors; var x0 := clampf(game.hero.position.x + 150, game.left + 120, game.right - 60 - (L.size() - 1) * 84.0)
-	for i in L.size(): gates.append({"x": x0 + i * 84.0, "kind": L[i], "t": -i * 0.14}); game.glow.pillar(Vector2(x0 + i * 84, game.world.ground(x0 + i * 84)), e(), 0.4, 18)
-	game.sfx.hit("gate", 0, 1.3)
+	var L: Array = T().doors; var X := spots(L.size()); game.glow.shapes = game.glow.shapes.filter(func(s): return s.kind != "spike")
+	for i in L.size(): gates.append({"x": X[i], "kind": L[i], "t": -i * 0.16}); game.glow.pillar(Vector2(X[i], game.world.ground(X[i])), e(), 0.4, 18)
+	game.sfx.hit("gate", 0, 1.3); game.weather.left = 0
 func _rest() -> void:
 	var c := Vector2(T().at, game.world.ground(T().at) - 20); game.heal(0.5); game.sfx.hit("ready", 0, 0.8); game.glow.burst(c, e(), 40, 200, 90, 4, 0.9); game.blaze(c, e(), 1.6); deal()
 ## Out of a shrine, a proving or somebody else's company.
@@ -203,7 +229,10 @@ func harder(f: Foe, _by: String, _heavy: bool, chained: bool) -> float:
 	if f.mark != "" and f.mark == Elements.MARK[e()]: k += much("marked") / 100
 	if has("pact"): k += much("pact") / 100
 	if has("fever"): k += much("fever") / 100 * clampf(1.15 - me.hp / me.max, 0, 1)
+	if has("candle"): k += much("candle") / 100
+	if has("tide"): k += much("tide") / 100 if me.hp > me.max * 0.5 else -0.1
 	if chained: return k
+	if has("wings") and h.aloft: k += much("wings") / 100
 	if has("current") and dashed > 0 and dashed < 0.9 and h.state == "attack": k += much("current") / 100
 	if has("pressure"): k += much("pressure") / 100 * mini(6, game.foes.filter(func(q): return q.state != "dead" and absf(q.position.x - h.position.x) < 130).size())
 	if has("standing") and still > 0.35: k += much("standing") / 100
@@ -213,6 +242,7 @@ func harder(f: Foe, _by: String, _heavy: bool, chained: bool) -> float:
 	return k
 ## A blow has landed on somebody still standing or not.
 func landed(f: Foe, d: float, mark: String, heavy: bool, chained: bool) -> void:
+	if not chained: cold = 0
 	if mine().is_empty(): return
 	if has("drain"): var me: Dictionary = game.hero.team[0]; me.hp = minf(me.max, me.hp + minf(d * much("drain") / 100, me.max * 0.02))
 	if f.state != "dead" and has("reap") and not f.cfg.has("boss") and f.hp < f.top * much("reap") / 100: game.glow.burst(f.mid, e(), 24, 200, 60, 4, 0.6); game.glow.stroke("over", f.mid, 1, e(), 0.6, 0.24); f.hp = 0; f.die(1)
@@ -233,6 +263,7 @@ func killed(f: Foe, mark: String) -> void:
 	T().kills = int(T().kills) + 1; falls += 1; var me: Dictionary = game.hero.team[0]; var on: bool = mark != "" and mark == Elements.MARK[e()]
 	if on and has("cauterize"): me.hp = minf(me.max, me.hp + me.max * much("cauterize") / 100)
 	if on and has("spread"): var L := game.foes.filter(func(q): return q != f and q.state not in ["dead", "in"] and q.mid.distance_to(f.mid) < 190); for q in L.slice(0, int(much("spread"))): q.mark = mark; q.mark_t = Elements.MARK_TIME[mark]; game.glow.jet(f.mid, (q.mid - f.mid).normalized(), e(), 8, q.mid.distance_to(f.mid) * 3, 0.1, -20)
+	if has("aerial") and not game.hero.ground: game.hero.jumps = 0; me.hp = minf(me.max, me.hp + me.max * much("aerial") / 100); game.glow.ring(game.hero.position, 22, e(), 0.25, 0.4)
 	if has("flowers") and falls % 6 == 0: flowers.append({"p": Vector2(f.position.x, game.floor_at(f.position.x, f.position.y - 20)), "t": 0.0})
 	if has("shades") and falls % 4 == 0:
 		var L := game.foes.filter(func(q): return q != f and not q.nap and q.state not in ["dead", "in"]); if L.is_empty(): return
@@ -240,11 +271,18 @@ func killed(f: Foe, mark: String) -> void:
 ## What reaches you, once your element has had its say.
 func softer(dmg: float, from_x: float) -> float:
 	if has("bark"): dmg *= 0.9
+	if has("heartwood"): dmg *= 1 - much("heartwood") / 100
+	if has("paper"): dmg *= 1.33
 	var who: Foe = null; for f in game.foes: if f.state != "dead" and (who == null or absf(f.position.x - from_x) < absf(who.position.x - from_x)): who = f
 	if who == null or absf(who.position.x - from_x) > 40: return dmg
 	if has("soaked") and who.mark == "wet": dmg *= 1 - much("soaked") / 100
 	if has("thorns"): var q := who; game.later(0.05, func(): if is_instance_valid(q) and q.state != "dead": game.glow.spikes(q.position, e(), 40, 0.8, 8); game.hurt(q, much("thorns") * (1 + int(T().n) * 0.05), e(), 40, true, game.hero.position.x, true); if q.state != "dead": q.hold(1.2))
 	return dmg
+## The jump in the air, when there is something in it.
+func again() -> void: if has("again"): var h := game.hero; game.glow.burst(h.position, e(), 36, 280, 10, 5, 0.5); game.sfx.hit("thunder" if e() == "volt" else "wildfire", -4, 1.4); game.shake(5); _round(h.mid, 84, much("again") * game.might())
+## Another skill, paid for.
+func drew() -> void: if has("overdraw"): var me: Dictionary = game.hero.team[0]; me.hp = maxf(1, me.hp - much("overdraw"))
+func reacted(turned: bool) -> void: if has("quick"): game._fill(much("quick") * (2 if turned else 1))
 func blocked() -> void: if has("ebb"): game.heal(much("ebb") / 100)
 func _flowers(dt: float) -> void:
 	for q in flowers.duplicate():
@@ -271,16 +309,17 @@ func _draw() -> void:
 	for q in flowers: var k := clampf(q.t * 2, 0, 1); var p: Vector2 = q.p; for i in 5: var a := i * TAU / 5 + c * 0.6; draw_rect(Rect2((p + Vector2(cos(a) * 6 * k - 2, -22 * k + sin(a) * 5 * k - 2)).round(), Vector2(5, 5)), Color("f4b4c4") if i % 2 else Color("ffe4e8")); draw_rect(Rect2((p + Vector2(-2, -24 * k)).round(), Vector2(4, 4)), Color("ffd86a")); draw_rect(Rect2((p + Vector2(-1, -20 * k)).round(), Vector2(2, 20 * k)), Color("5a6a34"))
 	if orb.size(): _orb(orb.p + Vector2(0, sin(c * 3) * 3), T().kind, minf(1, orb.t * 2))
 	for g in gates: if g.t > 0: _door(g, C)
-	if T().phase in ["fight"] and T().kind == "fire": pass
 func _orb(p: Vector2, kind: String, k: float) -> void:
 	var C: Array = Elements.COLORS[e()]; draw_texture_rect(Game.haze, Rect2(p - Vector2(46, 46) * k, Vector2(92, 92) * k), false, Color(C[2], 0.5)); var s := 13.0 * k
 	for l in [[s + 3, Color("0c0a14")], [s, C[1]], [s * 0.72, C[2]], [s * 0.36, C[3]]]: draw_primitive(PackedVector2Array([p + Vector2(0, -l[0] * 1.25), p + Vector2(l[0], 0), p + Vector2(0, l[0] * 1.25), p + Vector2(-l[0], 0)]), PackedColorArray([l[1], l[1], l[1], l[1]]), PackedVector2Array())
 	for i in 3: var a := game.clock * 2.2 + i * TAU / 3; draw_rect(Rect2((p + Vector2(cos(a) * 22, sin(a) * 8) * k - Vector2(1, 1)).round(), Vector2(3, 3)), C[3])
 	if kind == "": return
-func _door(g: Dictionary, C: Array) -> void: # two standing stones, and between them what is on the other side
-	var y := float(game.world.ground(g.x)); var k := clampf(g.t * 2.6, 0, 1); var p := Vector2(g.x, y).round(); var on: bool = absf(game.hero.position.x - g.x) < 26; var c := game.clock; var w := 21.0; var h := 74.0 * k
-	draw_texture_rect(Game.haze, Rect2(p + Vector2(-54, -h - 24), Vector2(108, h + 48)), false, Color(C[2], 0.5 if on else 0.28))
-	for i in int(h / 3): var u := i * 3.0 / 74; var ww := (w - 4) * (1 - pow(maxf(0, u - 0.55) / 0.45, 2.2) * 0.8); var v := sin(i * 0.9 + c * 5) + sin(i * 0.37 - c * 3); draw_rect(Rect2(p.x - ww, p.y - i * 3 - 3, ww * 2, 3), C[0].lerp(C[1], clampf(0.35 + v * 0.22 + (0.25 if on else 0.0), 0, 1))); if i % 3 == int(c * 6) % 3: draw_rect(Rect2(p.x - ww * 0.6 + fmod(i * 7.0 + c * 14, ww * 1.1), p.y - i * 3 - 2, 5, 1), C[2])
-	for s in [-1, 1]:
-		for i in int(h / 6): var u := i * 6.0 / 74; var q := Vector2(p.x + s * (w - pow(maxf(0, u - 0.5) / 0.5, 2) * 13), p.y - i * 6 - 6); draw_rect(Rect2((q - Vector2(5, 0)).round(), Vector2(10, 7)), Color("0f0d16")); draw_rect(Rect2((q - Vector2(4, 0)).round(), Vector2(8, 5)), Color("4a4656") if i % 2 else Color("5c5868")); draw_rect(Rect2((q - Vector2(4, 0)).round(), Vector2(8, 1)), Color("8a8698")); if (i + int(c * 3)) % 4 == 0: draw_rect(Rect2((q + Vector2(-1, 2)).round(), Vector2(2, 3)), C[2])
-	if k >= 1: Screens.door_sign(self, p + Vector2(0, -h - (34 if on else 14) + sin(c * 2.4 + g.x) * 2), g.kind, e(), on)
+static var art := {}
+func _door(g: Dictionary, C: Array) -> void: # painted by tools/build_doors.py. It comes up out of the ground, and then it opens
+	var q := e(); if not art.has(q): art[q] = ["door_%s", "door_%s_glow", "way_%s"].map(func(n): return load("res://assets/scenery/%s.png" % (n % q)))
+	var y := 1e9; for i in 5: y = minf(y, game.world.ground(g.x - 32 + i * 16))
+	var p := Vector2(g.x, y).round(); var u := clampf(g.t * 2.4, 0, 1); u = 1 - pow(1 - u, 3); var on: bool = absf(game.hero.position.x - g.x) < 30; var open := clampf(g.t * 2.4 - 0.8, 0, 1); var c := game.clock; var h := roundf(146 * u)
+	draw_texture_rect(Game.haze, Rect2(p + Vector2(-70, -120), Vector2(140, 140)), false, Color(C[2], (0.5 if on else 0.24) * open))
+	if open > 0: draw_texture_rect_region(art[q][2], Rect2(p + Vector2(-24, -92), Vector2(48, 84)), Rect2(int(c * (12 if on else 8)) % 8 * 48, 0, 48, 84), Color(1, 1, 1, open) if on else Color(0.66, 0.66, 0.72, open))
+	if open >= 1: draw_texture_rect(Game.haze, Rect2(p + Vector2(-26, -76), Vector2(52, 52)), false, Color(0.02, 0.01, 0.04, 0.85)); Screens.token(self, p + Vector2(0, -50 + sin(c * 2.4 + g.x) * 2), g.kind, q)
+	draw_texture_rect_region(art[q][0], Rect2(p + Vector2(-64, -h), Vector2(128, h)), Rect2(0, 0, 128, h), Color(1, 1, 1) if on else Color(0.82, 0.82, 0.88)); draw_texture_rect_region(art[q][1], Rect2(p + Vector2(-64, -h), Vector2(128, h)), Rect2(0, 0, 128, h), Color(1, 1, 1, 0.75 + 0.25 * sin(c * 5 + g.x)))

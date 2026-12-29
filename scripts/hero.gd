@@ -51,8 +51,9 @@ var mid: Vector2: get = _mid
 func _mid() -> Vector2: return position + Vector2(0, -kit.tall * 0.5)
 var way: Dictionary: get = _way
 func _way() -> Dictionary: return Kit.FORM[id]
-func _speed() -> float: return kit.speed * (way.speed if form > 0 else 1.0) * (1 + game.mods.speed)
-func _pace() -> float: return kit.rush * (way.rush if form > 0 else 1.0) * (1 + game.mods.speed)
+func _speed() -> float: return kit.speed * _blown() * (way.speed if form > 0 else 1.0) * (1 + game.mods.speed)
+func _blown() -> float: return 1.0 + 0.16 * game.weather.k if kin == "wind" and game.weather.kind == "gale" else 1.0 # a gale at his back
+func _pace() -> float: return kit.rush * _blown() * (way.rush if form > 0 else 1.0) * (1 + game.mods.speed)
 
 var aloft := false      ## carried through the air by the element
 var fuel := 1.0         ## Ashka only: how much heat she has left to fly on
@@ -71,6 +72,8 @@ func setup(g: Game, who: String) -> void:
 ## Someone joins: at first you are alone, and the Braided Stone brings the other two.
 func join(who: String) -> void: team.append({"id": who, "hp": 1.0, "max": 1.0, "cd": 0.0, "down": false, "arts": {"low": 0.0, "high": 0.0, "ally": 0.0, "rush": 0.0, "ward": 0.0, "great": 0.0}})
 
+var zip := Zip.new()      ## what they are while they dash
+var flung := false       ## the one dash you have in the air has been used
 func want(what: String) -> void: queued = what; queue_t = 0.22 # pressed a little early still counts
 
 ## Sprinting: keep the dash held, or tap a direction twice. It lasts as long as you keep going,
@@ -202,7 +205,7 @@ func tick(dt: float) -> void:
 				if move != 0: _look(move)
 			if queue_t > 0: _begin(queued)
 		"attack":
-			act_t += dt / act.len; if move != 0 and signf(move) != spr.face and not act.has("dive"): _turn_blow(move)
+			act_t += dt / act.len * (1 + game.trip.much("paper") / 100 if game.trip != null else 1.0); if move != 0 and signf(move) != spr.face and not act.has("dive"): _turn_blow(move)
 			if state != "attack": pass
 			elif act.has("dive"): _diving()
 			elif not aloft and sprint: vel.x = move_toward(vel.x, move * _pace() * 0.8, dt * 700)
@@ -216,11 +219,11 @@ func tick(dt: float) -> void:
 			elif act_t >= minf(0.96, act.at + 0.26) and queue_t > 0: state = "free"; _begin(queued)
 			elif act_t >= 1 and not act.has("dive"): state = "free"
 		"dash":
-			act_t += dt / 0.2; vel = Vector2(spr.face * (410 - (410 - (_pace() if sprint else speed)) * act_t), 0)
+			var Z: Dictionary = Zip.STEP[kin]; act_t += dt / float(Z.len); vel = Vector2(spr.face * lerpf(Z.v, _pace() if sprint else speed, clampf(act_t * act_t * act_t, 0, 1)), 0); zip.step()
 			if queue_t > 0 and queued == "attack" and act_t > 0.35: sprint = true; state = "free"; _begin(queued)
 			elif queue_t > 0 and queued == "jump" and act_t > 0.35: state = "free"; _begin(queued)
-			if int(act_t * 5) != int((act_t - dt / 0.2) * 5): game.glow.ghost(spr, elem)
 			if state == "dash" and act_t >= 1: state = "free"
+			if state != "dash": zip.stop()
 		"skid":
 			act_t += dt / 0.17; vel.x = move_toward(vel.x, 0, dt * 2100)
 			if randf() < dt * 60: game.lit.jet(position + Vector2(-spr.face * -10, -2), Vector2(-spr.face * -1, -0.7), Color("8a8878"), 1, 110)
@@ -263,7 +266,7 @@ func _show(dt: float, speed: float) -> void:
 		elif aloft: spr.play({"fire": "fly" if v > 110 else "hover", "water": "carve" if vel.y < -40 else "sprint", "grass": "sprint" if v > 70 else "perch", "wind": "soar", "volt": "fly" if v > 110 else "hover", "dark": "sprint" if v > 70 else "hover"}[kin], 0.6 if kin != "grass" or v > 70 else 1.4, true, false)
 		elif not ground and kin == "grass" and vel.y > 40 and game.input.get("hold_jump", false): spr.play("glide", 0.9, true, false)
 		elif not ground and tumble > 0: spr.play("roll", 0.4, false, false)
-		elif sprint and (ground or kin != "fire" or absf(vel.y) < 120): spr.play("sprint", 0.44 * _pace() / maxf(120, v) if kin == "fire" else 0.62, true, false)
+		elif sprint and (ground or kin != "fire" or absf(vel.y) < 120): spr.play("sprint", {"fire": 0.46, "volt": 0.60, "water": 0.62, "wind": 0.5, "dark": 0.8}.get(kin, 0.62) * (_pace() / maxf(160, v) if ground else 1.0), true, false)
 		elif not ground: spr.hold("air", inverse_lerp(-330.0, 260.0, vel.y))
 		elif v > 12: spr.play("run", 0.56 * speed / maxf(60, v), true, false)
 		elif spr.move != "land" or spr.done: spr.play("idle", 1.1, true, false)
@@ -271,7 +274,8 @@ func _show(dt: float, speed: float) -> void:
 	if sprint and state in ["free", "attack"]: _wake(dt)
 	wall.visible = guarding() or struck_t < 0.16 and state == "free"; if wall.visible: wall.region_rect = Rect2((4 if struck_t < 0.09 else 0 if guard_t < 0.05 else 1 + int(guard_t * 11) % 3) * 96, WALLS.find(elem) * 112, 96, 112); wall.scale.x = spr.face; wall.offset = Vector2(-26, -104); wall.modulate = Color(1.3, 1.3, 1.3, 1) if struck_t < 0.09 or guard_t < 0.08 else Color(1, 1, 1, 0.86 if kin != "fire" else 0.74)
 	spr.rim(Color(Elements.color(elem, 3), 0.95 * maxf(game.tense, game.busy))) # in a great fight you never lose sight of yourself
-	spr.visible = unseen <= 0 or locked <= 0; spr.tick(dt); spr.modulate.a = 0.55 if safe > 0 and locked <= 0 and state in ["free", "attack"] and fmod(safe, 0.12) < 0.06 else 1.0
+	if zip.on and state != "dash": zip.stop()
+	spr.visible = (unseen <= 0 or locked <= 0) and (state != "dash" or act_t < 0.04 or act_t > 0.96); spr.tick(dt); spr.modulate.a = 0.55 if safe > 0 and locked <= 0 and state in ["free", "attack"] and fmod(safe, 0.12) < 0.06 else 1.0
 
 ## Holding your ground with your own element. guard: what is left of it, 0..1. guard_t: how long it has been up. struck_t: since something hit it.
 var guard := 1.0
@@ -353,7 +357,7 @@ func _travel(dt: float) -> void:
 	var was := ground; ground = false; var f := game.floor_at(position.x, y0, drop > 0)
 	if vel.y >= 0 and (position.y >= f or was and f - y0 < (34 if sprint else 18) and drop <= 0): # runs down small steps too
 		if was: sink += y0 - f
-		position.y = f; ground = true; jumps = 0; hopping = false; coyote = 0.1; last_safe = position; tumble = 0
+		position.y = f; ground = true; jumps = 0; flung = false; hopping = false; coyote = 0.1; last_safe = position; tumble = 0
 		turning = 0
 		if not was and vel.y > 220:
 			spr.squash = 0.12; game.lit.burst(position, Color("8a8878"), 6, 50, 10, 2, 0.3)
@@ -379,7 +383,7 @@ func _wake(dt: float) -> void:
 		"water": if randf() < dt * 60: g.jet(position + Vector2(f * randf_range(-30, 18), -14), Vector2(-f * 0.7, -1), elem, 1, 130, 0.5, 420)
 		"grass": if randf() < dt * 26: g.burst(position + Vector2(-f * randf_range(0, 60), -14), elem, 1, 40, 30, 3, 0.9, 40)
 		"wind": if randf() < dt * 46: g.bits.append([position.x - f * randf_range(0, 40), position.y - randf_range(4, 56), -f * randf_range(160, 330), randf_range(-12, 12), 0.45, 0.45, 3.0, elem, 0.0, 0.6])
-		"volt": if randf() < dt * 16: var a_ := position + Vector2(-f * randf_range(4, 30), -randf_range(8, 56)); g.bolt(a_, a_ + Vector2(-f * randf_range(20, 46), randf_range(-14, 14)), elem, 0.12)
+		"volt": pass # a stroke at each footfall: see Ride
 		"dark": if randf() < dt * 40: g.bits.append([position.x - f * randf_range(0, 50), position.y - randf_range(0, 50), -f * randf_range(10, 60), randf_range(-46, -10), 0.7, 0.7, randf_range(3, 6), elem, -20.0, 1.4])
 	if rush_t > 0.09: rush_t = 0; g.ghost(spr, elem)
 	if stride > 96 and ground: stride = 0; game.trail(position + Vector2(-f * 24, 0), Elements.MARK[elem])
@@ -391,6 +395,17 @@ func _dust(n: int) -> void:
 
 func _skid(to: float) -> void: state = "skid"; act_t = 0; spr.face = 1 if to < 0 else -1; spr.play("skid", 0.17); sprint = false; game.sfx.hit("dash", -8, 0.7); game.glow.jet(position + Vector2(spr.face * 8, -4), Vector2(spr.face, -0.5), elem, 14, 190, 0.5)
 
+## The jump you have in the air. It is not for height: everything you had already used, you have again.
+func _again() -> void:
+	jumps += 1; tumble = 0.4; flung = false; dash_cd = 0; chain = 0; team[now].cd = 0.0; team[now].arts.high = 0.0; fuel = 1.0; spent = false; var g := game.glow; g.ring(mid, 34, elem, 0.3); game.sfx.hit("ready", -9, 1.5); if game.trip != null: game.trip.again()
+	match kin:
+		"fire": g.jet(position, Vector2(0, 1), elem, 24, 300, 0.5, -30); g.burst(position, elem, 12, 160, 0, 4, 0.4, -20)
+		"water": for s in [-1, 1]: g.jet(position, Vector2(s * 0.9, 0.3), elem, 12, 230, 0.4, 420)
+		"grass": g.burst(position, elem, 20, 150, 10, 4, 0.9, 120)
+		"wind": for i in 3: g.ring(position + Vector2(0, i * 7), 20 + i * 9, elem, 0.24 + i * 0.05, 0.3)
+		"volt": for s in [-1, 0, 1]: g.bolt(position, position + Vector2(s * 34, 46 - absi(s) * 14), elem, 0.2)
+		"dark": g.jet(position, Vector2(0, 1), elem, 14, 150, 0.9, -40); g.ghost(spr, elem)
+
 func _begin(what: String) -> void:
 	queue_t = 0
 	if game.calm() and what in ["skill", "ally", "form", "great"]: return # it is a place for thinking
@@ -398,7 +413,7 @@ func _begin(what: String) -> void:
 		"jump":
 			if game.input.get("down", false) and ground and position.y < game.world.ground(position.x) - 4: drop = 0.22; return
 			if ground or coyote > 0 or jumps < int(game.mods.leap) and not game.calm():
-				if not ground and coyote <= 0: jumps += 1; tumble = 0.4; game.glow.ring(position, 20, elem, 0.25, 0.4); game.glow.jet(position, Vector2(0, 1), elem, 8, 140, 0.8)
+				if not ground and coyote <= 0: _again()
 				_dust(6); vel.y = -372; ground = false; hopping = false; coyote = 0; spr.squash = -0.14; game.sfx.hit("whoosh", -9, 1.2)
 		"attack":
 			if game.input.x != 0: _look(game.input.x)
@@ -417,14 +432,16 @@ func _begin(what: String) -> void:
 			if not ground and game.mods.high > 0 and team[now].arts.high <= 0: _art("high"); return
 			if game.mods.art <= 0: game.unlearned("root"); return
 			if team[now].cd > 0: return
-			var s: Dictionary = (way.skill if form > 0 else kit.skill).duplicate(); s.skill = true; team[now].cd = s.cd * (1 - minf(0.6, game.mods.skill)); _do(s, "attack")
+			if game.trip != null: game.trip.drew()
+			var s: Dictionary = (way.skill if form > 0 else kit.skill).duplicate(); s.skill = true; team[now].cd = s.cd * (1 - minf(0.6, game.mods.skill)) if not (game.trip != null and game.trip.has("overdraw")) else 0.0; _do(s, "attack")
 		"dash":
-			if dash_cd > 0: return
+			if dash_cd > 0 or not ground and flung and game.mods.soar <= 0: return
+			flung = not ground
 			if game.input.x != 0: spr.face = 1 if game.input.x > 0 else -1
-			state = "dash"; act_t = 0; dash_cd = 0.55 / (1 + game.mods.dash); safe = maxf(safe, 0.26); game.sfx.hit("dash", -3)
+			state = "dash"; act_t = 0; dash_cd = 0.55 / (1 + game.mods.dash); safe = maxf(safe, Zip.STEP[kin].len + 0.1); game.sfx.hit("dash", -4); game.sfx.hit(Sfx.VOICE[kin], -7, 1.3); vel.y = 0; zip.start()
 			spr.play("dash", 0.2)
 			if game.has("cinder"): _cinder(); game.later(0.2, _cinder)
-			_dust(8); game.glow.jet(mid, Vector2(-spr.face, 0), elem, 14, 190, 0.35, 0)
+			_dust(8)
 		"form":
 			if form > 0 or surge < 100: return
 			if trying > 0: game.hud.note("Not here. This is about what is in your hands"); return
@@ -460,7 +477,7 @@ func _blink() -> void:
 func _art(which: String) -> void:
 	if game.mods[which] <= 0: return
 	var c: Dictionary = team[now].arts; if c[which] > 0: return
-	var a: Dictionary = Kit.ARTS[id][which].duplicate(); a.art = which; c[which] = a.cd * (1 - minf(0.6, game.mods.skill)) * (1 - (game.trip.much("great") / 100 if game.trip != null and which == "great" else 0.0)); _do(a, "attack"); game.hud.say_art(a.name, elem)
+	var a: Dictionary = Kit.ARTS[id][which].duplicate(); a.art = which; c[which] = a.cd * (1 - minf(0.6, game.mods.skill)); _do(a, "attack"); game.hud.say_art(a.name, elem)
 	if a.has("star"): safe = maxf(safe, 0.7); vel = Vector2(spr.face * 60, -260)
 
 func _mark(far: float) -> Foe:

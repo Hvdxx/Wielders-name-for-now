@@ -13,3 +13,10 @@ A 2D side-view pixel-art action game in **Godot 4.7.2** (GDScript, `gl_compatibi
 `.claude/skills/` holds 14 guides chosen from awesome-gamedev-agent-skills (Apache-2.0, see the LICENSE and NOTICE there). Read the one that fits before a change in its area: GDScript, tests, shaders, export, audio, game feel, saves, input, performance, menus, jumping and flight, levels and items, Steam.
 - They describe Godot 4.8 and ordinary scene-based projects. This game is on 4.7.2 and draws and moves things itself, so take their advice and not their scene layouts.
 - What the person asked for and how this game already works come first.
+
+## Screens, signs and sky
+- Signs (gifts, doors, moves, the paired emblems) are painted by `tools/build_icons.py`; doors and shrine gates by `tools/build_doors.py`; the cards, raindrops and leaves by `tools/build_cards.py`. Draw them with `Screens.tiny/token/huge/emblem`.
+- `<hero>_big` sheets are the heroes for the screens: painted at 1.5, shown at 2, with broken shading (`rough`). They must look rough, never smooth.
+- `Weather` (rules at the top of the file) replaces the waking shrines. `Drift` is the air behind the screens; it knows where the buttons are.
+- `Zip` is what a hero becomes in a dash (untouchable). The air jump gives back skills and dash. In a run `Gifts.FORKS` closes one move when the other is taken.
+- A loop after a one-line `if` is part of the `if`: put it on its own line.

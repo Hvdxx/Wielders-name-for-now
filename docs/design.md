@@ -110,7 +110,7 @@ Three blows on the ground, two in the air, one jump, a dash and a sprint. The ot
 None is an arc or a ring (`tools/build_sweeps.py`): wings, claws and an eruption for fire, twin carp and reaching arms for water, a swung frond and brambles for grass.
 
 ## Shrines at work
-Eight small shrines (`World.ALTARS`). Each sleeps, stirs, then works for four seconds: flames from the ground, rain and spouts, brambles. While it works it marks and hurts foes nearby and your blows do 35% more. Strike the shrine itself then and its element meets yours in one great reaction; the same element doubles it. Then it is spent for 8 seconds.
+Eight gates (`World.ALTARS`), painted by `tools/build_doors.py`. They are only the way into a shrine; what an element does out in the open is the sky's business (see the end of this document).
 
 **Every shrine has a door, and it is shut** until you have beaten what comes round it (*The loop*). Inside is one room with a riddle (`scripts/puzzle.gd` holds the rules, the answers and the eight halls; `scripts/hall.gd` the room; `tools/build_halls.py` the pictures). Five kinds: *order* (fires to repeat), *flip* (a blow turns a brazier and its neighbours), *pipes* (turn the pieces until the water runs), *tide* (each wheel lifts its own column and the next), *climb* (seeds grow leaves that wither, or pull others down). Nobody flies, and there is one jump, so every step is at most 56 up and 58 across. `Puzzle.solve()` finds an answer: the tests use it on every hall, and the bot plays them (`hall=0..7 bot`).
 
@@ -232,3 +232,9 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 **Fire is kept low**: smaller, thinner and behind the fighters (`Fx.FIRE_Z`, `FIRE_A`), and no stroke is ever larger than you can see past.
 
 **Next: the Turning.** Beating the Warden should make the world harder, lean it to one element, and bring someone new.
+
+## Sky, dashes and choices (WIELDERS-42)
+- **Sky.** Rain, falling cinders, seedfall, gale, thunder and eclipse come over by themselves. Each belongs to an element, does something to everyone out in it, and makes some elements stronger: lightning gains more from rain than water does, because its blows jump between whoever is wet. The shrines no longer do anything in the open; they are only the way in.
+- **Dash.** For the length of a dash a hero is the element and cannot be touched. One dash in the air.
+- **Air jump.** Not height: it gives back both skills and the dash. In a run it is one side of a fork; the other is flight. A companion or a guard is the second fork.
+- **Gifts.** Some only appear once the move they need is known. Each element has a bargain, which costs something for as long as you hold it.

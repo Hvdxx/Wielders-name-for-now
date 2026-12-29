@@ -25,7 +25,7 @@ const REGIONS := [
 ]
 const CAMPS := [0, -1330, -3000, 2040, 3600, 5120, 7620, 9100]  ## campfires: rest, wake here if you fall
 const SHRINE := -4560          ## where the Braided Stone is earned
-## Small shrines where an element is still at work: fight beside them, and strike them while they wake.
+## The gates of the shrines. What an element does out in the open is Weather's business, not theirs.
 const ALTARS := [[-4100, "water"], [-2150, "fire"], [-700, "water"], [960, "grass"], [2820, "fire"], [4380, "grass"], [5700, "water"], [8220, "wind"]]
 const LANDS := ["gloam", "hollow", "cinder", "spire", "sky"]
 const WIDTH := [[26, 28, 50, 14, 24], [28, 26, 62, 36, 24], [32, 66, 32, 30, 30], [16, 16, 36, 18, 46], [46, 28, 30, 26, 32]] ## half as wide as each landmark is, by land: none may hang over a step
@@ -62,7 +62,7 @@ func build() -> void:
 		if x > X1 - 300 and x < SKY0 + 60: x += 40; continue
 		var g := region(x); if g.elem in Elements.BASE and not _flat(x) and absi(ground(x - 30) - ground(x + 30)) < 9: wild.append({"p": Vector2(x, ground(x)), "kind": {"water": "wet", "grass": "rooted", "fire": "burning"}[g.elem if g.elem != "" and r.randf() < 0.55 else Elements.BASE[r.randi_range(0, 2)]], "r": 34.0, "wild": true, "t": 9.0, "tick": 0.0})
 		x += r.randi_range(260, 460)
-	for a in ALTARS: altars.append({"x": float(a[0]), "elem": a[1], "t": randf() * 7, "heat": 0.0, "spent": 0.0, "braid": false}); for q in ["", "_glow"]: tex["altar_" + a[1] + q] = load("res://assets/scenery/altar_%s%s.png" % [a[1], q])
+	for a in ALTARS: altars.append({"x": float(a[0]), "elem": a[1], "t": randf() * 7, "heat": 0.0, "spent": 0.0, "braid": false}); for q in ["altar_%s", "altar_%s_glow", "way_%s_big"]: tex[q % a[1]] = load("res://assets/scenery/%s.png" % (q % a[1]))
 	altars.append({"x": float(SHRINE), "elem": "fire", "t": 0.0, "heat": 0.0, "spent": 0.0, "braid": true})
 	var q2 := RandomNumberGenerator.new(); q2.seed = 77; x = X0 + 260; var prev := -1
 	while x < SKY1 - 260: # landmarks, wherever there is level ground and nothing else
@@ -82,6 +82,7 @@ func _flat(x: float) -> bool:
 	for l in LAIRS.values(): if absf(x - l[0]) < 330: return true
 	return absf(x - SHRINE) < 420 or x > THRONE - 480 and x < X1 or absf(x - GATE) < 90 or absf(x - PERCH) < 120
 
+var gates := true               ## a run has doors of its own, and none of these
 var extra := []                ## what there is to stand on inside a shrine: [x, y, width]
 func ground(x: float) -> int:
 	if x > END + 2000: return 300 # inside a shrine
@@ -111,6 +112,10 @@ func show_near(cx: float) -> void:
 	var a := floori((cx - 200) / WIDE); var b := floori((cx + 840) / WIDE)
 	for k in chunks.keys(): if k < a or k > b: chunks[k].queue_free(); chunks.erase(k)
 	for k in range(a, b + 1): if not chunks.has(k): var c := Chunk.new(); c.world = self; c.k = k; add_child(c); chunks[k] = c; return # one a frame at most
+## Nothing may stand here: something else is about to.
+func clear(x: float, r: float) -> void:
+	decor = decor.filter(func(d): return absf(d.x - x) > r); for k in chunks.keys(): if absf((k + 0.5) * WIDE - x) < WIDE: chunks[k].queue_free(); chunks.erase(k)
+	for i in 4: show_near(x - 320)
 func forget() -> void:
 	for k in chunks: chunks[k].queue_free()
 	chunks = {}
@@ -129,8 +134,10 @@ class Glim extends Sprite2D:
 ## The part of a shrine that shines, as brightly as it is awake.
 class Ember extends Sprite2D:
 	var a := {}
+	var t := 0.0
 	func _ready() -> void: var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m
-	func _process(_dt: float) -> void: modulate = Color(1, 1, 1, 0.3 + 0.7 * a.heat) if a.spent <= 0 else Color(0.4, 0.4, 0.5, 0.5)
+	func _process(dt: float) -> void: t += dt * 9; if hframes > 1: frame = int(t) % 8
+	func _init() -> void: pass
 
 class Chunk extends Node2D:
 	var land: Texture2D    ## kept, because a drawing does not hold on to its picture
@@ -140,7 +147,11 @@ class Chunk extends Node2D:
 		for c in CAMPS: if c >= k * WIDE and c < k * WIDE + WIDE: var f := Flame.new(); f.position = Vector2(c, world.ground(c) - 2); f.texture = world.tex.flame; f.show_behind_parent = true; add_child(f)
 	func _enter_tree() -> void:
 		for d in world.decor: if d.x >= k * WIDE and d.x < k * WIDE + WIDE: var s := Glim.new(); s.texture = world.tex.decor_glow; s.region_enabled = true; s.region_rect = Rect2(d.n * 132, d.land * 88, 132, 88); s.flip_h = d.flip; s.position = Vector2(d.x, world.ground(d.x) - 39); add_child(s)
-		for a in world.altars: if a.x >= k * WIDE and a.x < k * WIDE + WIDE: var s := Ember.new(); s.a = a; s.texture = world.tex["altar_" + (a.elem if not a.braid else "braid") + "_glow"]; s.position = Vector2(a.x, world.ground(a.x) - 68); add_child(s)
+		if not world.gates: return
+		for a in world.altars:
+			if a.x < k * WIDE or a.x >= k * WIDE + WIDE: continue
+			if not a.braid: var w := Ember.new(); w.a = a; w.texture = world.tex["way_%s_big" % a.elem]; w.hframes = 8; w.position = Vector2(a.x, world.ground(a.x) - 11 - 57); w.show_behind_parent = true; add_child(w)
+			var s := Ember.new(); s.a = a; s.texture = world.tex["altar_" + (a.elem if not a.braid else "braid") + "_glow"]; s.position = Vector2(a.x, world.ground(a.x) - (68 if a.braid else 96)); add_child(s)
 	func _draw() -> void: # drawn once, then kept
 		var x0 := k * WIDE; var x := x0
 		for d in world.decor: if d.x >= x0 and d.x < x0 + WIDE: draw_texture_rect_region(world.tex.decor, Rect2(d.x - 66, world.ground(d.x) - 83, -132 if d.flip else 132, 88), Rect2(d.n * 132, d.land * 88, 132, 88))
@@ -152,8 +163,8 @@ class Chunk extends Node2D:
 		for l in world.ledges: if l[0] >= x0 and l[0] < x0 + WIDE: draw_texture(world.tex[l[3] + "slab"], Vector2(l[0] - 2, l[1] - 17))
 		for g in REGIONS: if g.from >= x0 and g.from < x0 + WIDE and g.from > X0 and g.from != X1: _post(Vector2(g.from, world.ground(g.from)))
 		for c in CAMPS: if c >= x0 and c < x0 + WIDE: draw_texture(world.tex.camp, Vector2(c - 64, world.ground(c) - 53))
-		for a in world.altars: if not a.braid and a.x >= x0 and a.x < x0 + WIDE: draw_texture(world.tex["altar_" + a.elem], Vector2(a.x - 88, world.ground(a.x) - 140))
+		if world.gates: for a in world.altars: if not a.braid and a.x >= x0 and a.x < x0 + WIDE: draw_texture(world.tex["altar_" + a.elem], Vector2(a.x - 88, world.ground(a.x) - 196))
 		for q in [GATE, PERCH]: if q >= x0 and q < x0 + WIDE: draw_texture(world.tex.gate, Vector2(q - 55, world.ground(q) - 84))
-		if SHRINE >= x0 and SHRINE < x0 + WIDE: draw_texture(world.tex.altar_braid, Vector2(SHRINE - 88, world.ground(SHRINE) - 140))
+		if world.gates and SHRINE >= x0 and SHRINE < x0 + WIDE: draw_texture(world.tex.altar_braid, Vector2(SHRINE - 88, world.ground(SHRINE) - 140))
 	func _r(p: Vector2, x: int, y: int, w: int, h: int, c: String) -> void: draw_rect(Rect2(p + Vector2(x, y), Vector2(w, h)), Color(c))
 	func _post(p: Vector2) -> void: _r(p, -2, -44, 4, 46, "3a2a22"); _r(p, -2, -44, 1, 46, "6a4e38"); _r(p, -17, -42, 34, 13, "4a3528"); _r(p, -17, -42, 34, 1, "8a6a4a"); _r(p, -17, -30, 34, 1, "2a1c18"); _r(p, -4, -39, 8, 6, "d8c8a0"); _r(p, -2, -37, 1, 2, "2a1c18"); _r(p, 1, -37, 1, 2, "2a1c18"); _r(p, -1, -34, 2, 1, "2a1c18")

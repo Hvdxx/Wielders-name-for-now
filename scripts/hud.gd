@@ -47,6 +47,10 @@ var troupe := []           ## the heroes on the title and the choosing screen
 var art := {}
 var scene := 0
 var chosen := 0
+var holding := 0           ## which of their weapons you are looking at, on the choosing screen
+var drift := Drift.new()   ## the air behind the screens
+var before := []           ## the buttons as they were in the last picture
+var living := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,7 +104,8 @@ func _look(id: String) -> void:
 	pick = id; game.sfx.hit("select", -4)
 	if page == "tree" and Trees.SHAPE.has(id): node_ = id
 	if page == "map" and id.begins_with("fire"): mark_ = int(id.substr(4))
-	if page == "choose" and id.is_valid_int() and chosen != int(id): chosen = int(id); turned_ = game.clock
+	if page == "choose" and id.is_valid_int() and chosen != int(id): chosen = int(id); turned_ = game.clock; holding = 0
+	if page == "choose" and id in ["w0", "w1", "w2"]: holding = int(id.substr(1))
 	if id != "quit": sure = false
 func hover(p: Vector2) -> void: for b in buttons: if b.r.has_point(p): _look(b.id)
 func click(p: Vector2) -> void:
@@ -257,7 +262,7 @@ func sign_(p: Vector2, e: String, c: Color, z := 1.0) -> void:
 
 func _draw() -> void:
 	if game.opts.has("overlap"): _clash()
-	buttons = []; taken = []; seen = []
+	before = buttons; buttons = []; taken = []; seen = []; living = false
 	if game.white > 0: draw_rect(Rect2(0, 0, 640, 360), Color(game.white_c, game.white))
 	match page:
 		"title": Screens.title(self)
@@ -281,6 +286,7 @@ func _draw() -> void:
 		"dead": _dead()
 		"won": var k := clampf((game.clock - end_at - 0.4) * 1.2, 0, 1); dim(0.62 * k); runes(Vector2(320, 148), "BALANCE", "stone", 1, k, 2.0, game.clock - end_at - 0.4); text(Vector2(320, 178), "The Warden rests. The world is still yours to walk.", 13, Color(Color("f0e6d2"), k), 1); text(Vector2(320, 214), "PRESS ENTER" if not game.touch.on else "TAP", 13, Color(Color("f5d27a"), k), 1)
 	if buttons.size() and not buttons.any(func(b): return b.id == pick): pick = buttons[0].id
+	if living: drift.front(self)
 	if game.veil > 0: draw_rect(Rect2(0, 0, 640, 360), Color(0.02, 0.015, 0.03, game.veil))
 
 # ------------------------------------------------------------------ the title
@@ -398,13 +404,10 @@ func _world_hud() -> void:
 		"camp", "rest": do = key + ": rest"; dc = Color("f5d27a")
 		"way": do = key + ": " + (Trip.DOORS[way].name if way != "boss" else "face what is behind it").to_lower(); dc = Color("f5d27a")
 		"shrine": do = key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)"; dc = Color("8df0ff")
+	if near in ["way", "hall"]: hp.y = game.world.ground(h.position.x) + game.stage.position.y - (150 if near == "way" else 178)
 	if do != "": put(hp, do, 12, dc, 1, -1, 120)
 	if h.guard < 0.99 or h.guarding(): var p: Vector2 = (h.position + game.stage.position + Vector2(-14, 14)).round(); draw_rect(Rect2(p, Vector2(28, 4)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(26 * h.guard, 2)), Color("fff0c0") if h.guard > 0.3 or fmod(game.clock, 0.2) < 0.1 else Tells.RED)
 	if h.kin in ["fire", "wind", "volt", "dark"] and (h.aloft or h.fuel < 0.99): var p: Vector2 = (h.position + game.stage.position + Vector2(-14, 8)).round(); draw_rect(Rect2(p, Vector2(28, 4)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(26 * h.fuel, 2)), Elements.color(h.elem, 2 if h.fuel > 0.25 or fmod(game.clock, 0.2) < 0.1 else 0))
-	for q in game.world.altars:
-		if absf(q.x - h.position.x) > 130 or game.horde != null and q.heat <= 0.5 or q.braid and not Save.run.stone and game.trial < 0: continue
-		var p: Vector2 = Vector2(q.x, game.world.ground(q.x) - 150) + game.stage.position; var hot: bool = q.heat > 0.5; var w_: String = "STRIKE THE SHRINE" if hot else "it is spent" if q.spent > 0 else "it is stirring" if q.t > 2.0 else "it sleeps"
-		if put(p, w_, 12, Elements.color(q.elem, 2) if hot else Color("a89c8c"), 1, -1, 30): var r: Rect2 = taken[-1]; if room(Rect2(p.x - 9, r.position.y - 18, 18, 16)): sign_(Vector2(p.x - 9, r.position.y - 18), q.elem, Elements.color(q.elem, 2 if hot else 0) if q.spent <= 0 else Color("4a4250"), 2.0)
 	_over_foes(); taken.append(Rect2(0, 0, 176, party_y + 2)) # nothing that flies off a blow lands on who you are
 
 ## For testing: says so, once, when two lines have been written over each other.
@@ -499,7 +502,8 @@ func _trip_corner() -> void:
 	var q: Dictionary = Save.run.trip; if q.is_empty(): return
 	var e: String = game.hero.kit.elem; var c := Elements.color(e, 2); text(Vector2(630, 22), "Room %d of %d" % [int(q.n) + 1, Trip.total()], 12, Color("f0e6d2"), 2); var i := 0
 	for k in Trip.ROOMS: draw_rect(Rect2(630 - (Trip.ROOMS - k) * 13, 28, 11, 3), c if k < int(q.n) % Trip.ROOMS else Color.WHITE if k == int(q.n) % Trip.ROOMS else Color(1, 1, 1, 0.2))
-	for id in q.gifts: if i < 12: Screens.glyph(self, Vector2(622 - i % 6 * 15, 44 + i / 6 * 15), Gifts.ALL[e][id].does, c if Gifts.rare(e, id) == 0 else Gifts.SHINE[Gifts.rare(e, id)], 1.0); i += 1
+	for id in q.gifts: if i < 12: Screens.tiny(self, Vector2(622 - i % 6 * 17, 46 + i / 6 * 17), Gifts.ALL[e][id].does, e); i += 1
+	_sky_sign()
 
 ## What you are carrying, what it is doing for you, and how far you have pushed your luck. Then what you are out for.
 func _purse(y: float) -> float:
@@ -509,6 +513,11 @@ func _purse(y: float) -> float:
 	if n > 0: var b := "+%d%%" % int(round(Spoils.boost(n) * 100)); text(Vector2(x, y + 14), b, 12, c); x += Fx.small.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6
 	if heat > 0.05: text(Vector2(x, y + 14), "x%.1f" % Spoils.times(heat), 12, Color("f5d27a") if heat < Spoils.BOLD or fmod(game.clock, 0.8) < 0.5 else Color("ff8a5a"))
 	return y + 19
+## What the sky is doing, and whether you are glad of it.
+func _sky_sign() -> void:
+	var w := game.weather; if w.kind == "" or w.k < 0.3 or game.hall != null: return
+	var K: Dictionary = Weather.KINDS[w.kind]; var up := Weather.lift(w.kind, game.hero.kit.elem); text(Vector2(516, 34), K.name + ("  +%d%%" % roundi((up - 1) * 100) if up > 1 else ""), 12, Color(Elements.color(K.elem, 2), w.k), 2); sign_(Vector2(520, 25), K.elem, Color(Elements.color(K.elem, 2), w.k), 1.0)
+
 ## With nothing chosen: the nearest shrine that still has a crystal for whoever you are, and that will not kill you to reach.
 func _nearest() -> Dictionary:
 	var best := {}; var d0 := 1e9; var x := game.hero.position.x
@@ -572,7 +581,8 @@ func icon(p: Vector2, id: String, c: Color, z := 1.0) -> void: draw_texture_rect
 func _arts(m: Dictionary, p: Vector2, e: String) -> void:
 	for q in [["great", "great"], ["low", "deep"], ["high", "high"], ["rush", "rush"], ["ally", "ally"], ["ward", "ward"]]:
 		if game.mods[q[0]] <= 0: continue
-		var k: float = 1 - m.arts[q[0]] / Kit.ARTS[m.id][q[0]].cd; var r := Rect2(p, Vector2(15, 13)); draw_rect(r, Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 1), Vector2(13, 11)), Color("241e2c")); draw_rect(Rect2(p + Vector2(1, 1 + 11 * (1 - k)), Vector2(13, 11 * k)), Elements.color(e, 0 if k < 1 else 1)); icon(p + Vector2(7.5, 6.5), q[1], Color.WHITE if k >= 1 else Color("8a8088")); p.x += 18
+		var k: float = 1 - m.arts[q[0]] / Kit.ARTS[m.id][q[0]].cd; draw_rect(Rect2(p + Vector2(0, -1), Vector2(17, 17)), Color("0d0912")); draw_rect(Rect2(p + Vector2(1, 0), Vector2(15, 15)), Color("201a28")); draw_rect(Rect2(p + Vector2(1, 15 * (1 - k)), Vector2(15, 15 * k)), Color(Elements.color(e, 0).darkened(0.45))); Screens.tiny(self, p + Vector2(8.5, 7.5), q[1], Elements.FAMILY.get(e, e), Color.WHITE if k >= 1 else Color(0.42, 0.4, 0.46)); if k >= 1: draw_rect(Rect2(p + Vector2(1, 15), Vector2(15, 1)), Elements.color(e, 2))
+		p.x += 18
 
 
 # ------------------------------------------------------------------ the map
@@ -623,7 +633,7 @@ func _tree() -> void:
 		var s := Elements.EVOLVED[e] as String if id in ["call", "form", "long"] else e; var row_ := ORDER_.find(s); var col := (2 if got else 1 if can else 0) + (3 if big_ else 0); var lift := sin(game.clock * 2 + p.x) * 1.5 if got or can else 0.0; var at := p + Vector2(0, lift)
 		if id == node_ or can: draw_texture_rect(Game.haze, Rect2(at - Vector2(34, 34), Vector2(68, 68)), false, Color(Elements.color(s, 2) if id != node_ else Color.WHITE, 0.55 if id == node_ else 0.25 + 0.2 * sin(game.clock * 5)))
 		draw_texture_rect_region(nodes, Rect2((at - Vector2(23, 23)).round(), Vector2(46, 46)), Rect2(col * 46, row_ * 46, 46, 46), Color.WHITE if id != node_ else Color(1.25, 1.25, 1.25))
-		icon(at + ({"fire": Vector2(0, 5), "azure": Vector2(0, 5), "water": Vector2(0, 5), "abyss": Vector2(0, 5)}.get(s, Vector2.ZERO)), id, Color("fffaf0") if got else Color("e8dcc4") if can else Color("6a6276"))
+		Screens.tiny(self, at + ({"fire": Vector2(0, 5), "azure": Vector2(0, 5), "water": Vector2(0, 5), "abyss": Vector2(0, 5)}.get(s, Vector2.ZERO)), id, e, Color(1.35, 1.35, 1.35) if got else Color.WHITE if can else Color(0.45, 0.43, 0.5))
 		if id == node_: for q in 4: var d: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][q] * (22 + sin(game.clock * 4)); draw_rect(Rect2((at + d - Vector2(3 if d.x > 0 else 0, 0)).round(), Vector2(4, 1)), Color("f5d27a")); draw_rect(Rect2((at + d - Vector2(0, 3 if d.y > 0 else 0)).round(), Vector2(1, 4)), Color("f5d27a"))
 	var w: Array = Trees.WORDS[e][node_]; var n: Dictionary = Trees.SHAPE[node_]; panel(Rect2(432, 60, 188, 196), c); text(Vector2(526, 86), w[0], 16, c, 1); para(Vector2(444, 110), w[1], 164, 13, Color("f0e6d2"), HORIZONTAL_ALIGNMENT_CENTER)
 	if node_ == "form": for i in 2: para(Vector2(444, 146 + i * 28), Kit.HEROES[Kit.ORDER[Elements.ALL.find(e)]].lore[i], 164, 12, Color("a89c8c"), HORIZONTAL_ALIGNMENT_CENTER)

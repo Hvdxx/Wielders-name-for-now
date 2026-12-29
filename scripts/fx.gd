@@ -58,6 +58,7 @@ const STROKE_AT := [0.1, 0.34, 0.52, 0.69, 0.85] ## when each picture gives way 
 func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.32, rot := 0.0, go := Vector2.ZERO) -> void:
 	z = minf(z, 0.92 if hot(elem) else 1.2) # however long the weapon, there has to be room to see who it is hitting
 	var s := {"kind": "stroke", "row": STROKES.find(kind), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "rot": rot, "go": go, "part": 0}
+	if elem == "dark" and game != null and game.hero.id == "morrow" and game.hero.arm == 1: s.look = "reap" # with the scythe in his hands it is one long edge
 	if game == null: shapes.append(s); return
 	game.grove.shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
 func _stroke(s: Dictionary) -> void:
@@ -67,7 +68,7 @@ func _stroke(s: Dictionary) -> void:
 		if s.row != 3: return
 	var cut := Rect2(0, 0, 240, 176)
 	if s.row == 3: cut = Rect2(0, 0, 240, 95) if s.part == 1 else Rect2(0, 95, 240, 81)
-	draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("strokes_" + s.elem), Rect2(cut.position - Vector2(104, 104), cut.size), Rect2(cut.position + Vector2(i * 240, s.row * 176), cut.size)); draw_set_transform(Vector2.ZERO)
+	draw_set_transform((s.p + s.go * s.t).round(), s.rot, Vector2(s.face * s.z, s.z)); draw_texture_rect_region(sheet("strokes_" + s.get("look", s.elem)), Rect2(cut.position - Vector2(104, 104), cut.size), Rect2(cut.position + Vector2(i * 240, s.row * 176), cut.size)); draw_set_transform(Vector2.ZERO)
 ## Someone lets go of themselves (painted by tools/build_changes.py): it comes in, shuts round them, and breaks. secs: until it breaks.
 func change(p: Vector2, e0: String, e1: String, secs: float, from := 0.0) -> void:
 	for q in [self, game.grove]: q.shapes.append({"kind": "change", "p": p, "e0": e0, "e1": e1, "len": secs + 0.42, "till": secs / (secs + 0.42), "t": from, "part": int(q == game.grove)})

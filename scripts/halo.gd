@@ -22,11 +22,11 @@ func _draw() -> void:
 			"hit": spot(s.p, s.r * 1.3, _hue(s.elem), k * 0.45)
 			"beam": spot((s.p + s.q) / 2, 80, _hue(s.elem), k * 0.6, 0.4)
 			"bolt": spot(s.pts[-1], 70, _hue(s.elem), k * 0.8); spot(s.pts[s.pts.size() / 2], 50, _hue(s.elem), k * 0.5)
-	for a in game.world.altars: if a.heat > 0.02 and absf(a.x - game.cam.x - 320) < 520: var y := game.world.ground(a.x); spot(Vector2(a.x, y - 46), 60 + 70 * a.heat, _hue(a.elem), 0.5 * a.heat + 0.05 * sin(t * 7)); spot(Vector2(a.x, y), 190, _hue(a.elem), 0.22 * a.heat, 0.14)
+	if game.world.gates: for a in game.world.altars: if absf(a.x - game.cam.x - 320) < 420: var y := game.world.ground(a.x); spot(Vector2(a.x, y - 60), 92, _hue(a.elem), 0.34 + 0.05 * sin(t * 4))
 	for s in game.calls: if s.kind in ["bird", "blue"]: spot(s.position, 54, _hue("fire" if s.kind == "bird" else "azure"), 0.5)
 	if game.hero.form > 0: spot(game.hero.mid, 104, _hue(game.hero.elem), 0.2 + 0.04 * sin(t * 11)); spot(game.hero.position, 110, _hue(game.hero.elem), 0.3, 0.14)
 	for s in game.shots: spot(s.p, 26, _hue(s.elem), 0.6)
-	var r := game.ride; if r.power > 0 and r.way.size(): spot(r.way[0] + Vector2(-r.dir * 30, -20), 90, _hue(r.elem), r.power * (0.45 if r.elem != "grass" else 0.2), 0.6)
+	var r := game.ride; if r.power > 0 and r.way.size(): spot(r.way[0] + Vector2(-r.dir * 30, -20), 90, _hue(r.elem), r.power * {"grass": 0.2, "volt": 0.10}.get(r.elem, 0.45), 0.6)
 
 ## Five beams that drift slowly, only where there is a sky or a crack for them to come through.
 func _beams() -> void:

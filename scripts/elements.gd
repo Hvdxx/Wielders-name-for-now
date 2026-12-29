@@ -60,7 +60,7 @@ const COLORS := {
 	"azure": [Color("2430a8"), Color("3f6cff"), Color("a4d0ff"), Color("ffffff")],
 	"abyss": [Color("0c2444"), Color("1f7a98"), Color("54e0e4"), Color("e8ffff")],
 	"elder": [Color("4a3a30"), Color("8c8246"), Color("f0b0bc"), Color("fff0ee")],
-	"wind": [Color("7c7090"), Color("cdbfae"), Color("fbeed2"), Color("ffffff")],
+	"wind": [Color("2c5a60"), Color("6aa8a4"), Color("c4ece0"), Color("ffffff")],
 	"gale": [Color("2c4a54"), Color("6a9ca2"), Color("bfe2dc"), Color("ffffff")],
 	"volt": [Color("6a4208"), Color("e8a410"), Color("ffe254"), Color("fffce0")],
 	"arc": [Color("34308c"), Color("f0b820"), Color("fff27a"), Color("ffffff")],
