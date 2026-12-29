@@ -52,7 +52,7 @@ const TEMPERS := {
 	"quills": {"elem": "wind", "does": "burst", "name": "Loose Quills", "gives": "Whatever you kill bursts into blades"},
 	"slip": {"elem": "wind", "does": "dash", "name": "Slip Past", "gives": "Dash through foes to sweep them up"},
 	"said": {"elem": "wind", "does": "echo", "name": "Said Twice", "gives": "Heavy blows strike again a moment later"},
-	"livewire": {"elem": "volt", "does": "dash", "name": "Live Wire", "gives": "Dash through foes to shock them"},
+	"livewire": {"elem": "volt", "does": "dash", "name": "Through Current", "gives": "Dash through foes to shock them"},
 	"fuse": {"elem": "volt", "does": "burst", "name": "Blown Fuse", "gives": "Whatever you kill bursts into sparks"},
 	"thunderclap": {"elem": "volt", "does": "echo", "name": "Thunder After", "gives": "Heavy blows strike again a moment later"},
 	"charge": {"elem": "volt", "does": "quick", "name": "Trickle Charge", "gives": "Your form fills half as fast again"},
@@ -147,7 +147,8 @@ func tick(dt: float) -> void:
 			Save.run.lost = {}; game.sfx.hit("win", -3, 1.2); game.hud.note("You have it back"); Save.write()
 	for q in loose.duplicate():
 		q.t += dt; if q.t < 0: continue
-		if q.t < 0.45: q.v.y += 620 * dt; q.p += q.v * dt; var g := float(game.world.ground(q.p.x)) - 4; if q.p.y > g: q.p.y = g; q.v.y *= -0.4
+		if q.t < 0.45:
+			q.v.y += 620 * dt; q.p += q.v * dt; var g := float(game.world.ground(q.p.x)) - 4; if q.p.y > g: q.p.y = g; q.v.y *= -0.4
 		else: q.p = q.p.lerp(to, 1 - exp(-(4 + 16 * (q.t - 0.45)) * dt))
 		if q.t > 0.45 and (q.p.distance_to(to) < 14 or q.t > 2.2) and h.state != "down": loose.erase(q); game.gather_spoil(q.e, q.n)
 	if held.size(): held.t += dt; if held.t > 2.6: held = {}
@@ -168,7 +169,7 @@ func _draw() -> void:
 		draw_texture_rect(Game.haze, Rect2(p - Vector2(74, 74), Vector2(148, 148)), false, Color(c, 0.34 + 0.2 * beat))
 		for q in 6: var u_ := fmod(t * 0.4 + q / 6.0, 1.0); var a := q * 2.4 + t * 0.7; draw_rect(Rect2((p + Vector2(cos(a), sin(a) * 0.8) * (62 * (1 - u_) + 14)).round(), Vector2(2, 2)), Color(Elements.color(k, 3), sin(u_ * PI)))
 		var n: int = cracks.get("it", 0); draw_texture_rect_region(stones, Rect2((p - Vector2(32, 31)).round(), Vector2(64, 72)), Rect2((0 if n == 0 and fmod(t, 1.7) > 0.22 else 3 if n == 0 else 1 if n < 2 else 2) * 64, kr * 72, 64, 72))
-	if game.hall == null: for d in Puzzle.HALLS: if absf(d.at - mid) < 400 and d.at not in Save.run.open: _bands(Vector2(d.at, game.world.ground(d.at) - 34), Elements.COLORS[d.elem], 0.9) # shut
+	if game.hall == null and game.world.gates: for d in Puzzle.HALLS: if absf(d.at - mid) < 400 and d.at not in Save.run.open: _bands(Vector2(d.at, game.world.ground(d.at) - 34), Elements.COLORS[d.elem], 0.9) # shut
 	if held.size(): # held up for everyone to see
 		var kr := Elements.ALL.find(held.e); var c := Elements.color(held.e, 2); var u := clampf(held.t * 3.2, 0, 1); u = 1 - pow(1 - u, 3); var a_ := minf(1, (2.6 - held.t) * 2.5); var p: Vector2 = held.from.lerp(game.hero.position + Vector2(0, -game.hero.kit.tall - 40 - 3 * sin(t * 4)), u); var z := 1.0 if held.t < 2.2 else maxf(0.05, 1 - (held.t - 2.2) * 2.5)
 		draw_texture_rect(Game.haze, Rect2(p - Vector2(120, 120), Vector2(240, 240)), false, Color(c, 0.7 * a_))

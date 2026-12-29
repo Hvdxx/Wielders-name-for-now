@@ -151,9 +151,11 @@ func _clear() -> void:
 func _open(x := INF) -> void: var b: Vector2 = world.bounds(hero.position.x if x == INF else x); left = b.x; right = b.y
 
 ## A run with this hero, or back to the one you left.
-func set_out(who := "") -> void:
+func set_out(who := "", arm := 0) -> void:
 	Save.use("trip")
 	if who != "": Save.new_run(who); Save.run.trip = Trip.fresh(Kit.HEROES[who].elem, randi() % 1000000, Save.meta); Save.meta.last = who; Save.run.learned[Kit.HEROES[who].elem] = ["root", "great"]; Save.run.tips = true
+	if who != "": for n in [1, 2]: if Arms.open_(who, n, Save.meta): Save.run.earned.append(who + str(n)); Save.run.trip.arms_won.append(n)
+	if who != "" and Arms.open_(who, arm, Save.meta): Save.run.arms[who] = arm
 	_clear(); _hero(Save.run.hero); if who != "": var e_: String = hero.kit.elem; var r_ := Trip.dice(Save.run.trip, 77); for i in int(Save.meta.hearth.get(e_, {}).get("head", 0)): var g_: String = Gifts.offer(e_, Save.run.trip.gifts, r_, 1)[0]; Save.run.trip.gifts[g_] = int(Save.run.trip.gifts.get(g_, 0)) + 1
 	if opts.has("room"): Save.run.trip.n = int(opts.room); Save.run.trip.kind = opts.get("kind", "boss" if Trip.is_boss(int(opts.room)) else "gift")
 	if opts.has("gifts"): for g in opts.gifts.split(","): Save.run.trip.gifts[g] = int(opts.get("rank", "1"))
@@ -179,6 +181,11 @@ func _braid() -> void:
 
 ## Asked for something you have yet to learn.
 func unlearned(id: String) -> void: hud.note("%s: %s" % [Trees.WORDS[hero.kit.elem][id][0], "learn it in the skill tree (T)" if not touch.on else "learn it in the skill tree"]); sfx.hit("select", 0, 0.6)
+## Another of the weapons they have. In a run, whenever they like.
+func rearm(n: int) -> void:
+	if trip == null or hero.trying > 0 or not Arms.mine(hero.id, n, Save.run) or Arms.held(hero.id, Save.run) == n: return
+	Save.run.arms[hero.id] = n; refresh(); hero.take_up(); hud.say_art(Arms.ALL[hero.id][n].name, hero.elem); glow.burst(hero.mid, hero.elem, 22, 190, 30, 4, 0.5); glow.ring(hero.mid, 30, hero.elem, 0.3); sfx.hit("gate", -4, 1.6); sfx.hit(Sfx.VOICE[hero.kin], -4, 1.2)
+func rearm_next(way: int) -> void: for i in [1, 2]: var n := posmod(Arms.held(hero.id, Save.run) + i * way, 3); if Arms.mine(hero.id, n, Save.run): rearm(n); return
 ## What you have learned and how strong you are, worked out again.
 func refresh() -> void:
 	Trees.extra = Save.run.beasts.size(); mods = Trees.sum(Save.run.learned[hero.kit.elem], Save.run.level); var gift := 0.0
@@ -228,6 +235,7 @@ func slide(p: Vector2, dx: float, half: float) -> float:
 	return p.x + dx if world.ground(p.x + dx + s * half) >= p.y - 17 else p.x
 
 # ------------------------------------------------------------------ the camera and the sky
+const PACE := [0.7, 0.84, 1.0]   ## how fast everything goes, as chosen in the options: slow, steady, quick
 const STANDS := [0, 7620, -3000, 3600, 5120]  ## the fires the title looks in on, one after another
 var stand := 0
 var stand_t := 0.0
@@ -308,7 +316,7 @@ func _process(real: float) -> void:
 			else: _wake()
 		if mode == "play": _done(); return
 	elif mode == "won" and trip == null and clock > hud.end_at + 2.0 and (input.get("ok", false) or bot): mode = "play"
-	freeze -= real; var dt := real * slow * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); hush -= real; if hush > 0: slow = 0.22 # Still Water: everything but you
+	freeze -= real; var dt: float = real * slow * PACE[clampi(int(Save.options.pace), 0, 2)] * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); hush -= real; if hush > 0: slow = 0.22 # Still Water: everything but you
 	day = fmod(day + dt / 480.0, 1.0); Save.run.time += dt
 	run_t -= dt; if run_t <= 0: run_n = 0
 	for q in todo.duplicate(): q[0] -= dt; if q[0] <= 0: todo.erase(q); q[1].call()
@@ -605,6 +613,11 @@ func prove(n: int) -> void:
 func won_arm(n: int) -> void:
 	if opts.has("log"): print("ARM ", hero.id, n, " level ", Save.run.level, " in ", int(hall.t), "s")
 	var id: String = hero.id; var e: String = hero.kit.elem; var A: Dictionary = Arms.ALL[id][n]; if not Arms.mine(id, n, Save.run): Save.run.earned.append(id + str(n))
+	if trip != null: # won once, and it is there at the start of every run after
+		if not Save.meta.arms.has(id): Save.meta.arms[id] = []
+		if not Arms.open_(id, n, Save.meta): Save.meta.arms[id].append(n)
+		if n not in Save.run.trip.arms_won: Save.run.trip.arms_won.append(n)
+		later(1.5, func(): hud.note("%s to change weapons" % ("E or Q" if not touch.on else "SWAP")))
 	Save.run.arms[id] = n; hero.trying = 0; refresh(); _heal_all(); Save.write(); glow.shapes = []; grove.shapes = []; tally.list = []; sfx.music("field"); sfx.hit("treasure", 5, 0.9); sfx.hit("transform", 0, 1.2); stop(0.16); shake(14); flash(0.6, Elements.color(e, 3)); lens.shock(4); lens.wave(hero.mid, 340, 10, 0.9); blaze(hero.mid, e, 2.6); hush = 1.6; dusk = 2.4; hero.safe = 3.0; hero.vel = Vector2.ZERO; stats.arms = stats.get("arms", 0) + 1
 	later(0.02, func(): if hero.state != "change": hero._do({"move": "victory", "len": 1.5, "at": 2.0}, "attack")); for i in [-3, -2, -1, 1, 2, 3]: later(absi(i) * 0.07, func(): grove.pillar(Vector2(hero.position.x + i * 46, 300), e, 0.7, 20))
 	hud.prize = {"b": {"gift": A.name.to_upper(), "name": "", "gives": A.say, "elem": e, "more": "It is yours now. Change what you carry at any fire"}, "t": 0.0}
@@ -1012,7 +1025,12 @@ func _bot(dt: float) -> void:
 		input.hold_dash = false; hall.play(dt); if opts.has("hall") and hall.stage_ == "over" and hall.won_t > 8.0: print("HALL %s %s solved in %.0f" % [opts.hall, Save.run.hero, hall.t]); get_tree().quit()
 		return
 	if opts.has("show"): _tour(); return
-	if opts.has("zips"): input.x = 1.0; input.hold_dash = opts.has("on"); input.dash = fmod(clock, 1.0) < dt; input.jump = opts.has("air") and fmod(clock + 0.25, 1.0) < dt; return
+	if opts.has("zips"):
+		input.x = 1.0; input.hold_dash = opts.has("on"); input.dash = fmod(clock, 1.0) < dt if not opts.has("nodash") else clock < 1.0; input.hold_jump = opts.has("fly")
+		input.jump = opts.has("fly") and hero.ground and hero.sprint or opts.has("air") and fmod(clock + 0.25, 1.0) < dt
+		if opts.has("shoot"): input.x = 0.0; input.dash = false; input.attack = true
+		if opts.has("titan") and hero.form <= 0: mods.can_form = 1.0; hero.surge = 100.0; input.attack = false; input.form = hero.state == "free"
+		return
 	if opts.has("cast"): _recital(); return
 	if opts.has("weak") and hud.near == "beast": input.use = true
 	if opts.has("titan"): hero.surge = 100.0; if mode == "play" and hero.form <= 0 and hero.state == "free" and hero.ground: input.form = true
@@ -1108,7 +1126,8 @@ func _bot_trip() -> bool:
 	if hall != null: return false
 	var q: Dictionary = Save.run.trip; if q.phase in ["fight", "boss"]: return false
 	var goal := hero.position.x; if q.phase == "rest": goal = q.at; input.use = hud.near == "rest"
-	elif q.phase == "doors" and trip.gates.size(): goal = trip.gates[int(q.n) % trip.gates.size()].x; input.use = hud.near == "way" and absf(goal - hero.position.x) < 24 and not opts.has("holddoor"); if absf(goal - hero.position.x) < 90: input.hold_dash = false; input.dash = false; input.jump = false; input.hold_jump = false
+	elif q.phase == "doors" and trip.gates.size():
+		goal = trip.gates[int(q.n) % trip.gates.size()].x; input.use = hud.near == "way" and absf(goal - hero.position.x) < 24 and not opts.has("holddoor"); if absf(goal - hero.position.x) < 90: input.hold_dash = false; input.dash = false; input.jump = false; input.hold_jump = false
 	elif trip.orb.size(): goal = trip.orb.p.x
 	input.x = signf(goal - hero.position.x) if absf(goal - hero.position.x) > 12 else 0.0; input.hold_dash = false
 	if slide(hero.position, input.x * 12, 7) == hero.position.x and input.x != 0 and hero.ground: input.jump = true

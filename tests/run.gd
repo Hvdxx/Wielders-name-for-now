@@ -26,7 +26,7 @@ func _init() -> void:
 			else: ok(r != "" and r == Elements.reaction(Elements.MARK[b], a), "%s then %s = %s then %s" % [a, b, b, a])
 	for k in Elements.REACTIONS: ok(Elements.REACTION.has(Elements.REACTIONS[k]), "has rules: " + k)
 	for e in Elements.EVOLVED.values(): ok(Elements.COLORS.has(e), "has colours: " + e)
-	_more(); _trips()
+	_more(); _trips(); _hanging()
 	print("%d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 func fr_() -> Dictionary: return Save.FRESH
 func _more() -> void:
@@ -53,6 +53,8 @@ func _more() -> void:
 	for a in Elements.BASE: var d_: String = Elements.BEATS[a]; ok(Elements.matchup(a, d_, true) > 1 and Elements.matchup(a, d_, true) < Elements.matchup(a, d_) and Elements.matchup(d_, a, true) == Elements.matchup(d_, a), "the right element helps against a boss, but less: " + a)
 	for id in Trees.SHAPE: ok(Trees.SHAPE[id].k.keys().any(func(q): return q in ["art", "string", "leap", "dive", "soar", "low", "high", "rush", "ally", "ward", "edge", "great", "can_form"]), "a point buys something you can do: " + id)
 	ok(Trees.sum([], 1).dmg == 0 and Trees.sum([], Trees.TOP).dmg > 0 and Trees.sum([], Trees.TOP).skill > 0 and Trees.sum([], Trees.TOP).crit > 0, "the rest comes with levels, free"); ok(Trees.points(9, ["root", "form"]) == 6 + Trees.extra, "a great art costs two")
+	for h in Kit.ORDER: for n in [1, 2]: # the form, with each of the other two in their hands
+		var X_: String = Arms.sheet(h, n) + "_x"; ok(info.has(X_), "has a form with it: " + X_); if info.has(X_): ok((Arms.string(h, n).slice(0, 4) + Kit.HEROES[h].air.slice(0, 2) + Kit.FORM[h].combo.slice(-2) + Kit.FORM[h].air.slice(-2) + [Kit.FORM[h].skill, Kit.HEROES[h].rush_hit, Kit.DIVE] + Kit.ARTS[h].values().filter(func(q): return q.has("move"))).all(func(q): return info[X_].moves.has(q.move)) and ["idle", "run", "sprint", "air", "hurt", "fall", "roar"].all(func(m): return info[X_].moves.has(m)), "and every blow of it: " + X_)
 	for h in Kit.ORDER: # each hero can be challenged, waits on level ground by a fire, and has a form to take
 		var Q: Dictionary = Kit.RIVALS[h]; ok(World.CAMPS.any(func(c): return absf(c - Q.at) == 100), "waits by a fire: " + h); ok(info.has(h + "_x") and ["idle", "run", "air", "hurt", "roar"].all(func(q): return info[h + "_x"].moves.has(q)), "has a form: " + h)
 		for m in ["punch1", "punch2", "comet", "blast", "upper", "whip1", "whip2", "lance", "raise", "crash", "lash", "cast1", "plant", "sweep", "slam", "oak", "undertow", "meteor", "burst"]: if info[h].moves.has(m) or info[h + "_x"].moves.has(m): ok(info[h + "_x"].moves.has(m), "%s, let loose, can %s" % [h, m])
@@ -174,6 +176,10 @@ func _more() -> void:
 	# the world: joined up, walkable, and gentle round the fires
 	for k in Weather.KINDS: ok(Weather.KINDS[k].loves.keys().all(func(q): return Weather.KINDS[k].say.has(q)) and Weather.LAND.values().any(func(L): return k in L), "says what it does, and comes over somewhere: " + k)
 	ok(Weather.lift("rain", "volt") > Weather.lift("rain", "water"), "nobody likes rain more than lightning")
+	var A := Arc.make(Vector2.ZERO, Vector2(200, 0), 4); ok(A.main.size() > 16 and A.main[0] == Vector2.ZERO and A.main[-1] == Vector2(200, 0) and A.twigs.size() >= 3 and Arc.make(Vector2.ZERO, Vector2(200, 0), 4).main == A.main, "a bolt breaks many times, branches, and is the same for the same seed")
+	for k in Beast.COMBO: ok(Kit.BEASTS[k].secs.has("d") and info[k].moves.has("d") and Beast.COMBO[k].all(func(q): return q.size() > 1 and q.all(func(m): return m in ["a", "b", "c"])), "knows what comes after what: " + k)
+	ok("form" not in Gifts.arts(["root", "great"], RandomNumberGenerator.new(), 30, 99), "the form is won, never dealt"); ok(Game.PACE.size() == 3 and Game.PACE[1] < 1.0 and int(Save.OPTIONS.pace) == 1, "steady to begin with, and you can change it")
+	ok(Arms.open_("juno", 0, {}) and not Arms.open_("juno", 1, {}) and Arms.open_("juno", 1, {"arms": {"juno": [1.0]}}), "a weapon won once can be set out with")
 	var w := World.new(); w.build(); ok(World.REGIONS[0].from == World.X0 and World.REGIONS[-1].to == World.END, "regions cover the world")
 	for i in World.REGIONS.size() - 1: ok(World.REGIONS[i].to == World.REGIONS[i + 1].from, "regions meet")
 	ok(w.region(0).lv == 1 and w.foe_level(100) == 1 and w.foe_level(1900) > 2 and w.foe_level(-1400) > 2, "home is safe, and further is harder both ways")
@@ -196,6 +202,7 @@ func _more() -> void:
 
 ## Runs: rooms, doors, gifts, and turning an attack on whoever sent it.
 func _trips() -> void:
+	var info: Dictionary = PixelSprite.INFO
 	for a in Elements.ALL:
 		var L := Elements.ALL.filter(func(b): return Elements.answers(a, b) != ""); ok(L.size() >= 3 and a not in L, "answers at least three others, and never its own: " + a)
 		for b in L: ok(Elements.answers(b, a) != "" and Elements.REACTION.has(Elements.answers(a, b)), "%s and %s answer each other" % [a, b])
@@ -225,3 +232,14 @@ func _trips() -> void:
 	var M := Save.META.duplicate(true); M.hearth = {"volt": {"luck": 2, "last": 1}}; var q := Trip.fresh("volt", 3, M); ok(q.rolls == 3 and q.lives == 1 and Trip.fresh("fire", 3, M).rolls == 1, "the Hearth is for the element that paid for it")
 	for id in Gifts.HEARTH: ok(Gifts.price(id, 0) > 0 and Gifts.price(id, 99) == -1, "has a price, and an end: " + id)
 	for e in Elements.FOES: for k in ["imp", "spitter", "brute", "moth", "drifter", "toad", "shell", "reaver"]: ok(PixelSprite.INFO.has(k + "_" + e), "is drawn: %s_%s" % [k, e])
+
+## An `else` after a one-line `if` with another `if` in it belongs to the second one. It has cost us a fish. Never again.
+func _hanging() -> void:
+	var strings := RegEx.create_from_string("\"(\\\\.|[^\"\\\\])*\""); var other := RegEx.create_from_string("^(\\t*)(elif|else)\\b"); var first := RegEx.create_from_string("^\\t*(if|elif) .*[:;] if ")
+	for f in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd"): continue
+		var L := FileAccess.get_file_as_string("res://scripts/" + f).split("\n")
+		for i in range(1, L.size()):
+			var m := other.search(L[i]); if m == null: continue
+			var j := i - 1; while j > 0 and (L[j].strip_edges() == "" or L[j].strip_edges().begins_with("#")): j -= 1
+			var p := strings.sub(L[j], "''", true); var ind := m.get_string(1); ok(not (p.begins_with(ind) and not p.begins_with(ind + "\t") and first.search(p) != null), "%s:%d an else that belongs to somebody else" % [f, j + 1])

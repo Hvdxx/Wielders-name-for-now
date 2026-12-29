@@ -19,4 +19,4 @@ A 2D side-view pixel-art action game in **Godot 4.7.2** (GDScript, `gl_compatibi
 - `<hero>_big` sheets are the heroes for the screens: painted at 1.5, shown at 2, with broken shading (`rough`). They must look rough, never smooth.
 - `Weather` (rules at the top of the file) replaces the waking shrines. `Drift` is the air behind the screens; it knows where the buttons are.
 - `Zip` is what a hero becomes in a dash (untouchable). The air jump gives back skills and dash. In a run `Gifts.FORKS` closes one move when the other is taken.
-- A loop after a one-line `if` is part of the `if`: put it on its own line.
+- A loop after a one-line `if` is part of the `if`, and an `elif` or `else` after a one-line `if` that has another `if` in it belongs to the second one: put them on their own lines (`_hanging` in the tests looks for it).

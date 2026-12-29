@@ -2,21 +2,44 @@ class_name Zip
 extends Node2D
 ## What a hero is for the length of a dash: not somebody running, but the element itself, going from here to there. Nothing can touch it.
 ## fire: a comet. water: a swell. grass: under the ground. wind: torn into strips. volt: one stroke of lightning. dark: his own shadow, along the floor.
-const STEP := {"fire": {"len": 0.20, "v": 700.0}, "water": {"len": 0.25, "v": 580.0}, "grass": {"len": 0.26, "v": 560.0}, "wind": {"len": 0.18, "v": 780.0}, "volt": {"len": 0.13, "v": 1120.0}, "dark": {"len": 0.27, "v": 540.0}}
+const STEP := {"fire": {"len": 0.20, "v": 700.0}, "water": {"len": 0.25, "v": 580.0}, "grass": {"len": 0.26, "v": 560.0}, "wind": {"len": 0.18, "v": 780.0}, "volt": {"len": 0.22, "v": 860.0}, "dark": {"len": 0.27, "v": 540.0}}
 var game: Game
 var from := Vector2.ZERO
 var pts := []          ## where the lightning broke
 var on := false
+var skin := {}         ## the picture of them as they left: it is what gets smeared
+var left := []         ## where they were, coming apart: {skin, p, t}
+func _process(dt: float) -> void:
+	for q in left.duplicate(): q.t += dt * Game.PACE[clampi(int(Save.options.pace), 0, 2)] / 0.42; if q.t >= 1: left.erase(q)
+	if left.size(): queue_redraw()
+func _look() -> Dictionary: var s := game.hero.spr; return {"tex": s.body.texture, "rect": s.body.region_rect, "off": s.body.offset, "face": s.face}
+## A smear: every row of them pulled out from where they were to where they are, some of them further than others, some not there at all.
+func _smear(a: Vector2, b: Vector2, k: float, C: Array) -> void:
+	if skin.is_empty(): return
+	var f: int = skin.face; var R: Rect2 = skin.rect; var n := floorf(game.clock * 30); var L := (b.x - a.x) * f; if L < 4: return
+	draw_set_transform(b.round(), 0, Vector2(f, 1))
+	for j in int(R.size.y / 3):
+		var h := Aura.h(j * 1.7 + n); if h > k: continue
+		var back := L * (0.35 + 0.65 * Aura.h(j * 3.1 + 5)); var y: float = skin.off.y + j * 3; var src := Rect2(R.position + Vector2(0, j * 3), Vector2(R.size.x, 3))
+		draw_texture_rect_region(skin.tex, Rect2(skin.off.x - back, y, R.size.x + back, 3), src, Color(1.5, 1.45, 1.3, 1)); if j % 4 == 1: draw_rect(Rect2(skin.off.x - back - 8, y + 1, back * 0.7, 1), C[2 + j % 2])
+	draw_set_transform(Vector2.ZERO)
+## Somebody who was here: in strips, and the strips slide off each other and are gone.
+func _apart(q: Dictionary, C: Array) -> void:
+	var K: Dictionary = q.skin; var R: Rect2 = K.rect; var u: float = q.t; draw_set_transform(q.p.round(), 0, Vector2(K.face, 1))
+	for j in int(R.size.y / 4):
+		var h := Aura.h(j * 2.3); if h < u * 1.1: continue
+		var side := (1 if j % 2 else -1) * (4 + 26 * h) * u * u; draw_texture_rect_region(K.tex, Rect2(K.off.x + side, K.off.y + j * 4, R.size.x, 4), Rect2(R.position + Vector2(0, j * 4), Vector2(R.size.x, 4)), Color(C[2].lerp(Color.WHITE, 0.6 * (1 - u)), (1 - u) * 0.85))
+	draw_set_transform(Vector2.ZERO)
 
 func _ready() -> void: var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; material = m; z_index = 3
 func start() -> void:
-	var h := game.hero; var g := game.glow; var f := h.spr.face; from = h.position; pts = [h.mid]; on = true; g.ghost(h.spr, h.elem)
+	var h := game.hero; var g := game.glow; var f := h.spr.face; from = h.position; pts = [h.mid]; on = true; skin = _look(); left.append({"skin": skin, "p": h.position + Vector2(0, h.spr.position.y), "t": 0.0})
 	match h.kin:
 		"fire": g.jet(h.mid, Vector2(-f, 0), h.elem, 18, 260, 0.5, -20); g.pillar(h.position, h.elem, 0.3, 12)
 		"water": g.jet(h.position + Vector2(0, -6), Vector2(-f * 0.4, -1), h.elem, 16, 220, 0.5, 420)
 		"grass": g.burst(h.position, h.elem, 14, 120, 80, 3, 0.7, 200)
 		"wind": g.jet(h.mid, Vector2(-f, 0), h.elem, 16, 330, 0.7, 0)
-		"volt": g.burst(h.mid, h.elem, 10, 200, 0, 2, 0.25)
+		"volt": g.burst(h.mid, h.elem, 14, 220, 0, 2, 0.3); g.bolt(h.position + Vector2(0, -h.kit.tall - 30), h.position, h.elem, 0.26)
 		"dark": g.burst(h.position + Vector2(0, -10), h.elem, 12, 70, 20, 4, 0.6, -20)
 func step() -> void:
 	var h := game.hero; var g := game.glow; var f := h.spr.face; queue_redraw()
@@ -35,13 +58,20 @@ func stop() -> void:
 		"water": g.jet(h.position, Vector2(f * 0.5, -1), h.elem, 16, 240, 0.6, 460)
 		"grass": g.burst(h.position + Vector2(0, -14), h.elem, 18, 140, 90, 4, 0.8, 120); g.spikes(h.position, h.elem, 30, 0.5, 8)
 		"wind": g.jet(h.mid, Vector2(f, -0.2), h.elem, 10, 240, 0.9, 0)
-		"volt": pts.append(h.mid); for i in pts.size() - 1: g.bolt(pts[i], pts[i + 1], h.elem, 0.24)
+		"volt": g.bolt(from + Vector2(0, -26), h.mid, h.elem, 0.3); g.burst(h.mid, h.elem, 12, 190, 0, 2, 0.3); left.append({"skin": _look(), "p": h.position + Vector2(-f * 12, 0), "t": 0.45})
 		"dark": g.burst(h.position, h.elem, 14, 80, 70, 4, 0.6, -10)
 func _col(x: float, y: float, h: float, c: Color) -> void: draw_rect(Rect2(roundf(x / 2) * 2, roundf(y / 2) * 2, 2, maxf(2, roundf(h / 2) * 2)), c)
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())
 func _draw() -> void:
+	if game == null: return
+	var h := game.hero; var C: Array = Elements.COLORS[h.elem]
+	for q in left: _apart(q, C)
 	if not on: return
-	var h := game.hero; var C: Array = Elements.COLORS[h.elem]; var f := h.spr.face; var t := game.clock; var p := h.position; var m := h.mid
+	var part: float = h.act_t
+	if h.kin == "volt": _smear(from, h.position, 0.22 + 1.5 * absf(part - 0.5), C)
+	elif part < 0.3: _smear(from, h.position, 0.8 - part, C)
+	elif part > 0.82: _smear(h.position - Vector2(h.spr.face * 46, 0), h.position, 0.6, C)
+	var f := h.spr.face; var t := game.clock; var p := h.position; var m := h.mid
 	match h.kin:
 		"fire": # a head, and everything it was streaming off it
 			var n := floorf(t * 30); for i in range(-7, 44): # in columns, each torn off where it likes
@@ -61,8 +91,7 @@ func _draw() -> void:
 		"wind": # long strips of him
 			for i in 9: var y := m.y - 30 + i * 7.5; var L := 40 + 46 * Aura.h(i + floorf(t * 30)); var o := 18 * Aura.h(i * 3.3 + floorf(t * 30)); for q in int(L / 4): var u := q * 4 / L; draw_rect(Rect2(Vector2(m.x + f * (20 - o - q * 4), y + 3 * sin(q * 0.5 + i + t * 30)).round(), Vector2(4, 3 if u < 0.4 and i % 2 else 2 if u < 0.7 else 1)), Color(C[3 if i % 2 else 2], 1 - u * 0.8))
 		"volt": # one line, broken in a few places, and she is the end of it
-			var P := pts + [m]; for w in [[7.0, C[1]], [4.0, C[2]], [2.0, Color.WHITE]]: for i in P.size() - 1: draw_line(P[i], P[i + 1], w[1], w[0]); draw_circle(P[i], w[0] * 0.5, w[1])
-			for i in 8: var a := i * TAU / 8 + floorf(t * 40); var r := 9 + 15 * Aura.h(i + floorf(t * 40)); draw_line(m, m + Vector2(cos(a), sin(a)) * r, C[2] if i % 2 else Color.WHITE, 2)
+			var n := int(t * 24); Arc.draw(self, Arc.make(from + Vector2(0, -30), m, n, 5, 0.12), C, 1.0, 5.0); Arc.draw(self, Arc.make(from + Vector2(0, -10), p + Vector2(0, -8), n + 50, 3, 0.10), C, 0.8, 2.6, false)
 		"dark": # flat on the floor, with the hands of it out in front
 			var y := game.floor_at(p.x, p.y - 6) if h.ground else p.y; for i in range(-19, 20): var hh := 5.0 * cos(i / 20.0 * PI / 2); draw_rect(Rect2(Vector2(p.x + i * 2, y - hh).round(), Vector2(2, hh * 2)), C[0]); draw_rect(Rect2(Vector2(p.x + i * 2, y - hh).round(), Vector2(2, 1)), C[2])
 			for s in 3: var b := Vector2(p.x + f * (6 + s * 12), y - 2); var e := b + Vector2(f * (14 + 3 * sin(t * 30 + s)), -20 + s * 5 + 3 * sin(t * 24 + s * 2)); draw_line(b, e, C[0], 6); draw_line(b, e, C[1], 3); for q in 4: var a := (-0.9 + q * 0.42) * f + (0.0 if f > 0 else PI); draw_line(e, e + Vector2(cos(a), sin(a)) * 9, C[1], 2)

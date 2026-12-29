@@ -355,5 +355,13 @@ ALL = {
         [0.72, {"torso": (24, 0, 0), "root": (0, 0.05, 0.1)}],
         [1.0, {"torso": (0, 0, 0), "root": (0, 0, 0)}]]},
 }
+# ---- a bow. The one hand goes out and stays there; the other comes back to his cheek, waits for as long as a breath, and lets go
+_legs = {"legR": (-34, 0, -8), "shinR": (26, 0, 0), "legL": (30, 0, 8), "shinL": (12, 0, 0)}
+def _shot(tilt, drop): return [[0.0, {"torso": (4, 40, 0), "head": (0, -30, 0), "armR": (-84 + tilt, 0, -8), "foreR": (-8, 0, 0), "armL": (-84 + tilt, 0, -14), "foreL": (-24, 0, 0), "root": (0, drop, 0), **_legs}],
+    [0.30, {"torso": (-4 + tilt * .2, 56, 0), "head": (0, -44, 0), "armR": (-92 + tilt, 0, -4), "foreR": (0, 0, 0), "armL": (-82 + tilt, 0, 34), "foreL": (-132, 0, 0), "root": (0, drop - .03, -.06), **_legs}],
+    [0.38, {"torso": (-5 + tilt * .2, 58, 0), "head": (0, -46, 0), "armR": (-92 + tilt, 0, -4), "foreR": (0, 0, 0), "armL": (-82 + tilt, 0, 36), "foreL": (-134, 0, 0), "root": (0, drop - .03, -.07), **_legs}],
+    [0.46, {"torso": (2 + tilt * .2, 46, 0), "head": (0, -36, 0), "armR": (-98 + tilt, 0, -8), "foreR": (-4, 0, 0), "armL": (-30, 0, 84), "foreL": (-20, 0, 0), "root": (0, drop, .04), **_legs}],
+    [1.0, {"torso": (6, 26, 0), "head": (0, -16, 0), "armR": (-60 + tilt * .4, 0, -14), "foreR": (-26, 0, 0), "armL": (-10, 0, 30), "foreL": (-40, 0, 0), "root": (0, -.05, 0), **_legs}]]
+ALL["draw"] = {"len": .5, "keys": _shot(0, -.07)}; ALL["draw2"] = {"len": .5, "keys": _shot(-16, -.16)}; ALL["volley"] = {"len": .6, "keys": _shot(-58, -.2)}
 # ---- the two who came later move like some of the others, each in their own order
 for a_, b_ in (("air1_juno", "air1_kestrel"), ("air2_juno", "air2_ashka"), ("air3_juno", "air3_kestrel"), ("air4_juno", "air4_ashka"), ("turn_juno", "turn_ashka"), ("air1_morrow", "air1_maren"), ("air2_morrow", "air2_kestrel"), ("air3_morrow", "air3_linden"), ("air4_morrow", "air4_maren"), ("turn_morrow", "turn_maren")): ALL[a_] = ALL[b_]

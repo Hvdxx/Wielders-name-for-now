@@ -11,6 +11,7 @@ var way := []          ## where the feet have been, newest first: Vector2
 var dir := 1
 var elem := "fire"
 var hue := "fire"      ## whose colours it wears: the element, or what it has become
+var plant := Vector2.ZERO ## where a foot last came down
 var tower := 0.0       ## 0..1: off the ground, and standing on it
 var over: Ride = null  ## the part drawn in front of the hero
 var under: Ride = null
@@ -61,18 +62,16 @@ func _draw() -> void:
 		"volt": _spark(src)
 		"dark": _shade(src)
 
-## Nothing carries her: she runs, and it is only that the ground cannot keep hold of her. Three of her, where she just was; one clean line off
-## each heel, that breaks once or twice and is gone; and where a foot comes down it goes to earth.
+## Nothing carries him: he goes from one foot to the other, and between the two there is a bolt he is still on the end of. It stretches out behind
+## him from where he pushed off, and lets go as he comes down. Where he pushed off, it goes on crawling about for a while.
 func _spark(s: Ride) -> void:
-	if under or s.tower > 0.5 and under: return
-	var P: Vector2 = s.way[0]; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(74); var n := floorf(game.clock * 13); if way_.size() < 6: return
-	for l in 2: # the lines off her heels: long, nearly straight, thinning to nothing
-		var y0 := -7.0 - l * 25.0; var L := mini(way_.size() - 1, 72 - l * 20); var last := P + Vector2(-f * 10, y0); var cuts := 5
-		for i in range(1, cuts + 1):
-			var u := i / float(cuts); var j := int(u * L); var q := Vector2(P.x - f * (10 + j * 2), way_[j] + y0 * (1 - u * 0.25) + ((i % 2) * 2 - 1) * (3 + 6 * Aura.h(i * 2.3 + l * 7 + n)) * (1 if i < cuts else 0)); var w := maxf(1, (4.0 - 3.0 * u - l) * s.power)
-			draw_line(last.round(), q.round(), Color(C[1], 0.9 * (1 - u * 0.6)), w + 2); draw_line(last.round(), q.round(), C[3] if u < 0.65 else C[2], w); last = q
-	var beat := fmod(game.hero.spr.t if "t" in game.hero.spr else game.clock * 3.2, 1.0) # and where a foot has just come down
-	if game.hero.ground: for k in 2: var i := 4 + k * 26 + int(n) % 6; if i < way_.size(): var a := Vector2(P.x - f * i * 2, way_[i]); for d in [-1, 1]: var b := a + Vector2(d * (8 + 8 * Aura.h(n + k)), -3 - 5 * Aura.h(n + d)); draw_line(a, b, C[2], 2); draw_line(b, b + Vector2(d * 9, 4), C[1], 1); if beat < 0: pass
+	if under: return
+	var h := game.hero; var P: Vector2 = s.way[0] - Vector2(0, h.bound); var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var n := int(game.clock * 15); var a := s.plant; var d := absf(P.x - a.x); var k := s.power
+	if a != Vector2.ZERO and d < 260 and d > 10:
+		var left := clampf(1.25 - d / 200.0, 0, 1) * k; Arc.draw(self, Arc.make(a, P + Vector2(-f * 16, -12), n, 3, 0.10), C, left, 3.0, false); if left > 0.4: Arc.draw(self, Arc.make(a + Vector2(-f * 8, 0), P + Vector2(-f * 24, -40), n + 77, 2, 0.12), C, left * 0.7, 2.0, false)
+		for i in 3: var g := i * 2.1 + n * 0.7; Arc.draw(self, Arc.make(a, a + Vector2(cos(g) * (14 + 12 * Aura.h(n + i)), -absf(sin(g)) * 9), n * 3 + i, 0, 0.2), C, left, 1.5, false)
+	for i in 2: # and off his heels and hands, short ones
+		var y := -10.0 - i * 30; var o := P + Vector2(-f * (14 + 6 * i), y); Arc.draw(self, Arc.make(o, o + Vector2(-f * (26 + 20 * Aura.h(n + i * 5)), 14 * (Aura.h(n * 1.3 + i) - 0.5)), n * 5 + i, 1, 0.16), C, 0.9 * k, 2.0, false)
 ## He is standing on it. It pours along under his coat and closes behind him.
 func _shade(s: Ride) -> void:
 	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(76)

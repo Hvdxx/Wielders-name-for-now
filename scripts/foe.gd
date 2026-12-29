@@ -37,6 +37,7 @@ var tell := {}           ## what it is about to do, while it is about to do it
 var told := 0.0          ## how long since it said so
 var last_ := ""           ## the mark on it when the last blow fell
 var answered := -9.0     ## when an attack of its own was last turned on it
+var then_ := ""          ## what it has already decided to follow it with
 var born := 0.0          ## when it first stood here
 const HOLD := 3.0        ## how long it stays open then
 var mid: Vector2: get = _mid
@@ -210,6 +211,7 @@ func _attack(a: float) -> void:
 			opts.erase(act); act = opts[randi() % opts.size()]; warn_(act); var dk: float = cfg.dmg * (1 + (level - 1) * 0.085) * 0.8
 			if act in ["vents", "closing"]: call("pat_" + act, dk, "roar"); return
 			_go("strike"); spr.play("smash", (1.2 if act == "leap" else 1.05) - 0.12 * phase); if act == "leap": vel = Vector2(clampf((game.hero.position.x - position.x) * 1.15, -300, 300), -400)
+		"warden" when then_ != "": act = then_; then_ = ""; warn_(act); _go("strike"); spr.play("smash", 0.95 if act == "smash" else 1.1); if act == "leap": vel = Vector2(clampf((game.hero.position.x - position.x) * 1.15, -300, 300), -430)
 		"warden":
 			var opts := ["swipeR", "smash", "orbs"] if a < 96 else ["orbs", "leap", "smash"]
 			if phase > 0: opts.append_array(["rain", "vents", "closing"])
@@ -243,7 +245,10 @@ func _strike(_dt: float) -> void:
 				for i in 7: var x := h.position.x + (i - 3) * 62 + randf_range(-12, 12); game.warn_at(x, 26, 0.75 + i * 0.05, elem, dmg * 0.8)
 			"leap": game.shake(11); game.sfx.hit("slam"); g.ring(position, 120, elem, 0.5, 0.25); game.wave(position, elem, dmg * 0.8)
 		if act == "smash" and kind != "imp": var R2 := 108 if cfg.has("boss") else 64; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 60, R2 + 14, 66), dmg * 1.2); if cfg.has("boss") and phase > 0: game.wave(position, elem, dmg * 0.7)
-	if spr.done: rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12); _go("move")
+	if spr.done:
+		rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12)
+		if kind == "warden" and act in ["swipeR", "smash", "orbs"] and randf() < 0.3 + phase * 0.2: then_ = {"swipeR": "smash", "smash": "leap", "orbs": "leap"}[act]; rest = 0.1 # and without a breath, the next
+		_go("move")
 
 func _strike_new(k: float, dmg: float) -> void:
 	var f := spr.face; var g := game.glow; var h := game.hero
@@ -266,7 +271,8 @@ func _strike_new(k: float, dmg: float) -> void:
 			elif not hit: hit = true; ground = false; vel = Vector2(clampf((h.position.x - position.x) * 1.35, -300, 300), -400); game.sfx.hit("whoosh", -3, 0.8)
 			elif ground and k > 0.42 and act != "": act = ""; vel.x = 0; game.shake(4); game.sfx.hit("slam", -6); g.ring(position, 46, elem, 0.35, 0.25); g.burst(position, elem, 14, 140, 60); _bite(Rect2(position.x - 36, position.y - 32, 72, 38), dmg)
 		"bash":
-			if k > 0.48 and k < 0.8: vel.x = f * 330 * (1 - (k - 0.48) * 1.6); if not hit: _bash(dmg)
+			if k > 0.48 and k < 0.8:
+				vel.x = f * 330 * (1 - (k - 0.48) * 1.6); if not hit: _bash(dmg)
 			else: vel.x = move_toward(vel.x, 0, 26)
 	if spr.done and (ground or cfg.has("fly") or kind == "shell"): rest = randf_range(cfg.rest[0], cfg.rest[1]); _go("move")
 

@@ -65,8 +65,9 @@ func back(h: Hud, a: float) -> void:
 			for q in bits:
 				var L: float = 60.0 + q[4] * 46; for i in int(L / 5): var x: float = q[0] - i * 5; var u := i * 5 / L; var y := _past(x, q[1] + sin(i * 0.2 + q[5]) * 6 * u); h.draw_rect(Rect2(Vector2(x, y).round(), Vector2(5, 2 if q[4] == 2 and u < 0.4 else 1)), Color(C[2 + int(q[4] > 0)], (1 - u) * (0.25 + 0.15 * q[4]) * a))
 				if int(q[5]) % 3 == 0: _leaf(h, Vector2(q[0] + 8, _past(q[0] + 8, q[1])), int(t * 12 + q[5]) % 6, int(q[5]) % 2 == 0, 0.8 * a)
-		"volt":
-			for q in bits: if fmod(t * 0.7 + q[5], 1.0) < 0.22: var p := Vector2(q[0], q[1]); for i in 3: var n := p + Vector2(Aura.h(i + q[5] + floorf(t * 12)) * 16 - 8, 8 + q[4] * 2); h.draw_line(p.round(), n.round(), Color(C[2], 0.5 * a), 1); p = n
+		"volt": # it is a long way off, and then it is not: a strike down the whole of the picture now and then, and small ones all the time
+			var beat := floorf(t / 1.7); var u := t / 1.7 - beat; if u < 0.42: var x := 40 + 560 * Aura.h(beat * 7.7); Arc.draw(h, Arc.make(Vector2(x + 60 * (Aura.h(beat) - 0.5), -12), Vector2(x, 372), int(beat) * 3 + int(u * 14), 6, 0.10), C, (1 - u / 0.42) * 0.55 * a, 3.6, false); h.draw_rect(Rect2(0, 0, 640, 360), Color(C[1], 0.07 * (1 - u / 0.42) * a))
+			for q in bits: if fmod(t * 0.5 + q[5], 1.0) < 0.3: var g: float = q[5] * 3.0; Arc.draw(h, Arc.make(Vector2(q[0], q[1]), Vector2(q[0], q[1]) + Vector2.from_angle(g) * (22 + q[4] * 13), int(t * 9) + int(q[5] * 100), 2, 0.18), C, 0.42 * a, 1.4, false)
 		"dark":
 			for q in bits: var z: int = 2 + q[4]; for i in 5: h.draw_rect(Rect2(Vector2(q[0] + sin(t * 1.6 + i * 0.6 + q[5]) * (3 + i * 1.4), q[1] + i * z).round(), Vector2(maxf(1, z + 1 - i), z)), Color(C[1 if i else 2], (0.55 - i * 0.1) * a))
 func _leaf(h: Hud, p: Vector2, f: int, petal: bool, a: float) -> void: h.draw_texture_rect_region(Weather.sheet, Rect2((p - Vector2(8, 8)).round(), Vector2(16, 16)), Rect2(400 + f * 16, 32 if petal else 16, 16, 16), Color(1, 1, 1, a))
@@ -93,7 +94,7 @@ func front(h: Hud) -> void:
 			if big: for i in 2: var d := fmod(t * 240 + i * (R.size.x + R.size.y), (R.size.x + R.size.y) * 2); for q in 26: var p := _round(R.grow(3), fposmod(d - q * 4.0, (R.size.x + R.size.y + 12) * 2)); h.draw_rect(Rect2(p.round(), Vector2(3, 2 if q < 9 else 1)), Color(C[3], (1 - q / 26.0) * up))
 		"volt":
 			for q in arcs: _zig(h, q[0], q[1], q[3] + floorf(q[2] * 4), 1 - q[2], C)
-			if big: for i in 3: var d := fmod(t * 420 + i * 97, (R.size.x + R.size.y) * 2); _zig(h, _round(R, d), _round(R, fmod(d + 34, (R.size.x + R.size.y) * 2)), i + floorf(t * 20), up, C)
+			if big: var O := R.grow(4); var round_ := (O.size.x + O.size.y) * 2; for i in 3: var d := fmod(t * 300 + i * round_ / 3, round_); _zig(h, _round(O, d), _round(O, fmod(d + 40, round_)), i + floorf(t * 16), up, C)
 		"dark":
 			if big: # somebody has hold of it
 				for s in [0, 1]: for k in 4: var x: float = (R.position.x + 9 + k * 6) if s == 0 else (R.end.x - 9 - k * 6); var L: float = (8 + [2, 4, 3, 0][k]) * up; h.draw_rect(Rect2(Vector2(x - 2, R.position.y - 4), Vector2(5, L + 1)), C[0].darkened(0.5)); h.draw_rect(Rect2(Vector2(x - 1, R.position.y - 3), Vector2(3, L - 1)), C[1]); h.draw_rect(Rect2(Vector2(x - 1, R.position.y - 3), Vector2(1, L - 3)), C[2]); h.draw_rect(Rect2(Vector2(x, R.position.y - 4 + L), Vector2(1, 2)), C[3])
@@ -104,5 +105,4 @@ func _round(r: Rect2, d: float) -> Vector2:
 	d -= r.size.x; if d < r.size.y: return Vector2(r.end.x, r.position.y + d)
 	d -= r.size.y; if d < r.size.x: return Vector2(r.end.x - d, r.end.y)
 	return Vector2(r.position.x, r.end.y - (d - r.size.x))
-func _zig(h: Hud, a: Vector2, b: Vector2, s: float, k: float, C: Array) -> void:
-	var n := maxi(2, int(a.distance_to(b) / 14)); var m := (b - a).orthogonal().normalized(); var p := a; for i in range(1, n + 1): var q := a.lerp(b, float(i) / n) + m * ((Aura.h(i * 3.7 + s) - 0.5) * 13 if i < n else 0.0); h.draw_line(p.round(), q.round(), Color(C[1], 0.8 * k), 3); h.draw_line(p.round(), q.round(), Color(C[3], k), 1); p = q
+func _zig(h: Hud, a: Vector2, b: Vector2, s: float, k: float, C: Array, w := 2.0) -> void: Arc.draw(h, Arc.make(a, b, int(s * 13) + 1, -1, 0.12), C, k, w, false)

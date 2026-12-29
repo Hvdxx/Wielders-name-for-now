@@ -238,3 +238,14 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 - **Dash.** For the length of a dash a hero is the element and cannot be touched. One dash in the air.
 - **Air jump.** Not height: it gives back both skills and the dash. In a run it is one side of a fork; the other is flight. A companion or a guard is the second fork.
 - **Gifts.** Some only appear once the move they need is known. Each element has a bargain, which costs something for as long as you hold it.
+
+## Pace, smears and the great ones (WIELDERS-43)
+- **Pace.** `Game.PACE`: slow, steady (to begin with), quick; chosen in the options. A hero's blows also take 14% longer than they are written, so that they can be seen.
+- **Smears.** Where a hand or a foot goes far between two pictures, the way it went is painted into the second (`smear` in build_sprites.py). A dash is a smear of the hero themselves (`Zip`).
+- **Lightning** is made in one place, `Arc`: broken again and again, with pieces that leave it. Nothing electric is ever a straight line.
+- **Juno** bounds: a long time in the air, one bolt to push off from. In the air he goes on running. His second weapon is the Stormbow.
+- **The great ones** have a fourth pose, a roar, for whatever they call up, and combinations (`Beast.COMBO`) with a longer rest afterwards. What hurts lands on the picture that shows it.
+- **The form** comes for certain with the first of the great ones in a run.
+- **Weapons in a run.** Won at a proving; from then on E / Q or the pause screen changes between them, and every run after can begin with them (`Save.meta.arms`). The form keeps whatever is in their hands: `<hero>_2_x`, `<hero>_3_x`, and `Hero._loosed` for what they do with it.
+- **The Cold Lantern** is swung on its chain (`SWING` in build_sprites.py), leaves small flames where it went (`souls` in build_strokes.py), and lets go of what is in it at the end of a heavy blow.
+- **The Lure** dives: a pool opens, it goes in, the wake crosses the floor, and it comes out of another. Nothing of it is drawn below the ground (`PixelSprite.floor_`).

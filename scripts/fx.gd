@@ -58,7 +58,7 @@ const STROKE_AT := [0.1, 0.34, 0.52, 0.69, 0.85] ## when each picture gives way 
 func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.32, rot := 0.0, go := Vector2.ZERO) -> void:
 	z = minf(z, 0.92 if hot(elem) else 1.2) # however long the weapon, there has to be room to see who it is hitting
 	var s := {"kind": "stroke", "row": STROKES.find(kind), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "rot": rot, "go": go, "part": 0}
-	if elem == "dark" and game != null and game.hero.id == "morrow" and game.hero.arm == 1: s.look = "reap" # with the scythe in his hands it is one long edge
+	if Elements.FAMILY.get(elem, "") == "dark" and game != null and game.hero.kin == "dark" and game.hero.arm > 0: s.look = ["", "reap", "soul"][game.hero.arm] + ("x" if elem == "void" else "") # a scythe is one long edge, and the lantern leaves a cold fire behind it
 	if game == null: shapes.append(s); return
 	game.grove.shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
 func _stroke(s: Dictionary) -> void:
@@ -121,9 +121,9 @@ func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: game.grove.shapes.append(
 func vine(p: Vector2, q: Vector2, secs := 0.34, elem := "grass", wide := 5.0) -> void: shapes.append({"kind": "vine", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "w": wide, "s": randf_range(-1, 1)})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: _back().shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randi()})
 func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
-	var pts := [a]; var n := maxi(4, int(a.distance_to(b) / 13.0)); var side := (b - a).normalized().orthogonal()
-	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + side * randf_range(-8, 8))
-	pts.append(b); shapes.append({"kind": "bolt", "pts": pts, "elem": elem, "t": 0.0, "len": secs})
+	var A := [Arc.make(a, b), Arc.make(a, b)]; shapes.append({"kind": "bolt", "pts": A[0].main, "arcs": A, "elem": elem, "t": 0.0, "len": secs * 1.25, "w": clampf(a.distance_to(b) / 60.0, 1.4, 4.2)})
+## Water where there was ground: it opens, something goes in or comes out, and it closes over it.
+func pool(p: Vector2, elem: String, wide := 74.0, secs := 1.1) -> void: _back().shapes.append({"kind": "pool", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
 func ghost(s: PixelSprite, elem: String) -> void: _back().shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": to_local(s.global_position), "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})
 
 func tick(dt: float) -> void:
@@ -195,10 +195,13 @@ func _draw() -> void:
 					if s.elem is String and Elements.FAMILY.has(s.elem): _mote(p, s.elem, w * 1.5, a, k)
 					else: draw_rect(Rect2((p - Vector2(w, w) / 2).round(), Vector2(w, w)), hue(s.elem, k))
 			"bolt":
-				var c := hue(s.elem, 1.0 - s.t * 0.7)
-				if fmod(s.t * 5, 1.0) < 0.75:
-					for w in [[4.0, Color(Elements.color(s.elem, 0), 0.7)], [2.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
+				Arc.draw(self, s.arcs[int(s.t * s.len * 22) % 2], Elements.COLORS[s.elem], pow(1 - s.t, 0.6), s.w)
 			"tree": _tree(s)
+			"pool":
+				var C: Array = Elements.COLORS[s.elem]; var open: float = minf(1, s.t * 6) * minf(1, (1 - s.t) * 3.5); var w: float = s.w * open; var c_ := game.clock
+				for i in range(-int(w / 2), int(w / 2) + 1):
+					var x: float = s.p.x + i * 2; var y := float(game.world.ground(x)); var u := i * 2 / maxf(1, w); var d := 11.0 * sqrt(maxf(0, 1 - u * u)) * open; draw_rect(Rect2(roundf(x), y - 2, 2, d + 3), C[0].darkened(0.55)); draw_rect(Rect2(roundf(x), y + d * 0.45, 2, d * 0.5), C[0])
+					draw_rect(Rect2(roundf(x), y - 3 - 2.5 * absf(sin(i * 0.5 + c_ * 9)), 2, 3), C[3] if absf(u) > 0.75 or (i + int(c_ * 12)) % 7 < 3 else C[2]); if (i * 3 + int(c_ * 10)) % 17 == 0: draw_rect(Rect2(roundf(x), y + d * 0.3, 5, 1), C[2])
 			"orb": # a ball of it, that does not keep its shape
 				var C: Array = Elements.COLORS[s.elem]; var rr: float = s.r * (0.9 + 0.2 * sin(game.clock * 40)); draw_circle(s.p.round(), rr + 3, Color(C[1], 0.5)); draw_circle(s.p.round(), rr, C[2]); draw_circle(s.p.round(), rr * 0.6, C[3])
 			"spike" when SHEET.has(s.elem): # the ground breaks open: lava, a splash, briars

@@ -9,9 +9,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from pixels import ramp, rgb
 from fine import Fine as Canvas, more
-from build_sprites import OUT, pack, strand
+from build_sprites import OUT, pack, smear, strand
 from build_type import BARK, FOAM, GOLD, HOT, LEAF, PALE, RED, bend, leaf
-W, H, X, Y = 340, 340, 150, 330
+W, H, X, Y = 340, 410, 150, 330
 sin, cos, pi = math.sin, math.cos, math.pi
 def ease(t): t = min(1, max(0, t)); return t * t * (3 - 2 * t)
 def key(t, *K): # (time, value) pairs, eased between
@@ -31,15 +31,17 @@ def hang(c, p, l, ram, ph, r=1.5, n=5): c.tube(bend([p, (p[0] + sin(ph) * 1.4, p
 
 def antler(c, mv, t, ph):
     """A stag the wood made for itself out of what had fallen."""
-    run = mv == 'run'; rear = key(t, (0, 0), (.34, -34), (.5, -30), (.6, 4), (1, 0)) if mv == 'b' else 0; low = key(t, (0, 0), (.3, 1), (.8, 1), (1, 0)) if mv == 'a' else key(t, (0, 0), (.36, 1), (.52, -.6), (1, 0)) if mv == 'c' else .5 if mv == 'stunned' else 0; lean = 12 if mv == 'a' and .28 < t < .85 else 0
-    fall = ease(t * 1.4) if mv == 'fall' else 0; bob = (sin(ph * 2) * 2.4 if run or mv == 'a' else sin(ph) * 1.4) + fall * 46; g = ramp('#8cb040', '#d8ec90', '#fcffe8') * np.array([1, .96, .7]); B = turn((X - 46, Y - 66), rear); P = lambda x, y: B(X + x + lean * .4, Y - y + bob); gal = run or mv == 'a' and .28 < t < .88; sp = ph * (1 if run else 3); wind = (10 if gal else 2) + 3 * sin(ph)
+    run = mv == 'run'; rear = key(t, (0, 0), (.12, 5), (.36, -36), (.48, -38), (.55, 9), (.68, 6), (1, 0)) if mv == 'b' else key(t, (0, 0), (.2, 5), (.28, 7), (.34, -7), (.8, -3), (.88, 8), (1, 0)) if mv == 'a' else key(t, (0, 0), (.34, 8), (.46, -11), (.62, -7), (1, 0)) if mv == 'c' else key(t, (0, 0), (.25, 4), (.42, -8), (.8, -7), (1, 0)) if mv == 'd' else 0; low = key(t, (0, 0), (.16, .8), (.3, 1.05), (.8, 1), (1, 0)) if mv == 'a' else key(t, (0, 0), (.36, 1.15), (.46, -.9), (.62, -.7), (1, 0)) if mv == 'c' else key(t, (0, 0), (.36, -.4), (.52, .75), (.7, .5), (1, 0)) if mv == 'b' else key(t, (0, 0), (.22, .6), (.4, -1.2), (.82, -1.1), (1, 0)) if mv == 'd' else .5 if mv == 'stunned' else 0; lean = key(t, (0, 0), (.24, -26), (.34, 22), (.8, 16), (.88, -18), (1, 0)) if mv == 'a' else key(t, (0, 0), (.36, -20), (.55, 18), (1, 0)) if mv == 'b' else key(t, (0, 0), (.34, -20), (.46, 30), (.64, 18), (1, 0)) if mv == 'c' else 0; crouch = key(t, (0, 0), (.24, 11), (.34, 0), (.8, 2), (.88, 13), (1, 0)) if mv == 'a' else key(t, (0, 0), (.12, 9), (.36, -4), (.48, -6), (.55, 17), (.7, 9), (1, 0)) if mv == 'b' else key(t, (0, 0), (.34, 10), (.46, -3), (1, 0)) if mv == 'c' else key(t, (0, 0), (.25, 8), (.42, -2), (1, 0)) if mv == 'd' else 0
+    fall = ease(t * 1.4) if mv == 'fall' else 0; bob = (sin(ph * 2) * 2.4 if run or mv == 'a' else sin(ph) * 1.4) + fall * 46 + crouch + (sin(t * 60) * 1.6 if mv == 'd' and .4 < t < .84 else 0); g = ramp('#8cb040', '#d8ec90', '#fcffe8') * np.array([1, .96, .7]); B = turn((X - 46, Y - 66), rear); P = lambda x, y: B(X + x + lean * .4, Y - y + bob); gal = run or mv == 'a' and .28 < t < .88; sp = ph * (1 if run else 3); wind = (10 if gal else 2) + 3 * sin(ph)
     def leg(x, s_, near, hind):
         c.dim = 1 if near else .62; k = 1 if near else .9
-        if gal: a = sin(sp + s_) * 28; lift = max(0, cos(sp + s_)) * 19
+        if gal: a = sin(sp + s_) * (28 if run else 46); lift = max(0, cos(sp + s_)) * (19 if run else 27)
+        elif mv == 'a' and t <= .3 and not hind and near: a = 18 - 30 * (t * 7 % 1); lift = 16 * sin(pi * (t * 7 % 1)) # pawing at the ground
+        elif mv == 'a' and t >= .84: a, lift = (26 if not hind else 34) * key(t, (.84, 0), (.89, 1), (1, 0)), 0 # all four of them dug in
         elif fall: a, lift = 26 * fall * (1 if hind else -1), 0
-        elif mv == 'b' and not hind: a = key(t, (0, 0), (.34, 30), (.58, 6), (1, 0)); lift = key(t, (0, 0), (.34, 34), (.58, 0), (1, 0))
+        elif mv == 'b' and not hind: a = key(t, (0, 0), (.36, 34), (.48, 40), (.55, 20 if near else 30), (1, 0)); lift = key(t, (0, 0), (.36, 44), (.48, 52), (.55, 0), (1, 0))
         else: a, lift = 0, 0
-        up = mv == 'b' and not hind; h = P(x + (4 if hind else -2), 88 if hind else 82); f = P(x + a, 7 + lift) if up else np.array([X + x + a + lean * .4 + (-6 if hind else 2), Y - 7 - lift]); m = (h + f) / 2; kn = m + np.array([9 - a * .1, -13] if hind else [7 + lift * .5, -2]); hk = m + np.array([-13 - lift * .4, 12] if hind else [-1 - lift * .5, 17]); c.tex = 'bark'
+        up = mv == 'b' and not hind and t < .54; h = P(x + (4 if hind else -2), 88 if hind else 82); f = P(x + a, 7 + lift) if up else np.array([X + x + a + lean * .4 + (-6 if hind else 2), Y - 7 - lift]); m = (h + f) / 2; kn = m + np.array([9 - a * .1, -13] if hind else [7 + lift * .5, -2]); hk = m + np.array([-13 - lift * .4, 12] if hind else [-1 - lift * .5, 17]); c.tex = 'bark'
         L = bend([h, kn, hk, f + (0, -5)], 7); c.tube(L, np.interp(np.linspace(0, 1, 22), [0, .2, .42, .62, .72, .9, 1], ([17, 15, 9, 5.6, 4.2, 3.6, 4.4] if hind else [13, 12, 8, 6, 4.2, 3.6, 4.4])) * k, DEAD, base=.5)
         twist(c, L, lambda u: np.interp(u, [0, .3, .6, 1], [15, 10, 5, 3.4]) * k, BARK_, 3, 6.5, 2.2 * k, s_, .04, .9); c.ball(hk + (-1, 0), 4.6 * k, 4.2 * k, BARK_, base=.6); c.tex = 'fur'; [hang(c, f + (q, -9), 7, LICH, ph + q, 1.6, 3) for q in (-4, -1, 3)]; c.tex = None
         for q, w in ((-4.6, 6), (1.2, 7.4)): c.poly([f + (q, -6), f + (q + w * .72, -6), f + (q + w, 6.4), f + (q - .8, 6.4)], HOOF, base=.56)
@@ -70,7 +72,7 @@ def antler(c, mv, t, ph):
             c.tex = 'moss'; i % 2 and hang(c, tn[6], 11 + i % 5, GREY, ph + i, 1.3, 4); c.tex = 'bone'
             if near and i in (11, 21, 28): c.tex = None; f_ = tn[8]; c.tube([f_, f_ + (sin(ph + i), 8)], [.4, .4], BARK_); c.ball(f_ + (sin(ph + i), 11), 3.1, 3.6, g, True); c.tube([f_ + (-2.4 + sin(ph + i), 7.6), f_ + (2.4 + sin(ph + i), 7.6)], [.9, .9], BARK_); c.tex = 'bone'
         c.tex = 'leaf'; near and [leaf(c, main[min(z, n_ - 1)], a_, 9, 2.6, LICH) for z, a_ in ((8, 60), (13, -70), (19, 74), (25, -58), (31, 40))]; c.dim = 1
-    gap = 3 + (4 if mv in ('b', 'c') and .3 < t < .7 else 0) + (6 if fall else 0); c.tex = 'bone'; c.poly([q(2, -7), q(18, -9 - gap * .5), q(33, -10 - gap), q(32, -13.6 - gap), q(16, -14 - gap * .6), q(2, -11)], BONE, base=.48); [c.tube([q(12 + i * 3.6, -9.4 - gap * (.4 + i * .1)), q(12 + i * 3.6, -6.4 - gap * (.4 + i * .1))], [1.1, .7], BONE[-4:]) for i in range(6)]
+    gap = 3 + (4 if mv in ('b', 'c') and .3 < t < .7 else 9 if mv == 'd' and .34 < t < .86 else 0) + (6 if fall else 0); c.tex = 'bone'; c.poly([q(2, -7), q(18, -9 - gap * .5), q(33, -10 - gap), q(32, -13.6 - gap), q(16, -14 - gap * .6), q(2, -11)], BONE, base=.48); [c.tube([q(12 + i * 3.6, -9.4 - gap * (.4 + i * .1)), q(12 + i * 3.6, -6.4 - gap * (.4 + i * .1))], [1.1, .7], BONE[-4:]) for i in range(6)]
     c.poly([q(-12, 3), q(-7, 10), q(3, 12), q(12, 8), q(24, 3), q(36, 0), q(41, -4), q(40, -8), q(28, -9), q(14, -8), q(2, -9), q(-9, -7)], BONE, curve=True, base=.58, axis=(q(-10, 0), q(40, -4))); c.tube([q(-3, -5), q(8, -3), q(18, -5), q(27, -7)], [2, 1.7, 1.4, .8], BONE, base=.7); c.tex = None; c.ball(q(5, 2.4), 5.2, 4.4, ramp('#0a0808', '#1a1412')); c.ball(q(6.4, 2), 2.4, 1.6, g, True); c.poly([q(33, -1), q(39, -3.4), q(37, -6), q(31, -4.4)], ramp('#0a0808', '#1e1614'), base=.4); [c.tube([q(13 + i * 3.8, -8), q(13.4 + i * 3.8, -11.4)], [1.3, .8], BONE[-4:]) for i in range(6)]; [c.tube([q(*a_), q(*b_), q(*d_)], [.5, .6, .3], BONE[:2]) for a_, b_, d_ in (((-4, 11), (1, 7), (-1, 3)), ((14, 6), (19, 2), (17, -2)), ((25, 1), (28, -3), (26, -6)))]
     c.tex = 'leaf'; [leaf(c, q(-8, 3), z, 17 - i * 3, 4 - i * .5, DEAD if i else LICH) for z, i in ((-104, 0), (-80, 1))]; c.tex = 'fur'; [hang(c, q(4 + i * 4, -11 - gap * .5), 8 - i, GREY, ph + i, 1.4, 3) for i in range(4)]; c.tex = None
 
@@ -78,7 +80,7 @@ def antler(c, mv, t, ph):
 def lure(c, mv, t, ph):
     """It has been down there with its light on for a very long time."""
     D = more(ramp('#04080f', '#0a1626', '#132c42', '#1f4c60', '#33747e', '#64a6a0')); U = more(ramp('#2c3c48', '#5a7078', '#94a8a4', '#d0dccc')); GUM_ = more(ramp('#1a060e', '#3c0f20', '#6c2036', '#a4404e', '#d87c78')); TH = more(ramp('#5a5648', '#9c9676', '#dcd4aa', '#fffbe4')); G = ramp('#38b8c8', '#8cf4ec', '#ffffff'); FN = more(ramp('#0a1c2c', '#163e54', '#2c7080', '#5cb0a8', '#a8e4d0'))
-    gape = {'a': key(t, (0, .2), (.36, 1), (.5, 1), (.58, 0), (1, .2)), 'b': key(t, (0, .2), (.3, .1), (.42, .8), (.85, .7), (1, .2)), 'c': key(t, (0, .2), (.4, .9), (1, .2)), 'fall': .8, 'stunned': .6}.get(mv, .22 + .06 * sin(ph)); tilt = {'c': key(t, (0, 0), (.25, 40), (.5, -46), (1, 0)), 'fall': 60 * ease(t), 'a': key(t, (0, 0), (.34, -12), (.56, 9), (1, 0))}.get(mv, 3 * sin(ph)); C = np.array([X - 4, Y - 88 + 3 * sin(ph)]) + (key(t, (0, 0), (.34, -16), (.54, 20), (1, 0)) if mv == 'a' else 0, 0); R = turn(C, tilt); P = lambda x, y: R(C[0] + x, C[1] - y); sw = sin(ph)
+    gape = {'a': key(t, (0, .2), (.36, 1), (.5, 1), (.58, 0), (1, .2)), 'b': key(t, (0, .2), (.3, .1), (.42, .8), (.85, .7), (1, .2)), 'c': key(t, (0, .2), (.12, .7), (.3, .1), (.46, .3), (.56, 1.1), (.68, .2), (1, .2)), 'd': key(t, (0, .2), (.3, 1.15), (.85, 1.1), (1, .2)) + .08 * sin(t * 50), 'fall': .8, 'stunned': .6}.get(mv, .22 + .06 * sin(ph)); longer = key(t, (0, 1), (.34, .86), (.42, 1.24), (.56, 1.1), (1, 1)) if mv == 'a' else 1; tilt = {'d': key(t, (0, 0), (.3, -22), (.85, -18), (1, 0)), 'c': key(t, (0, 0), (.12, -20), (.24, 58), (.4, 66), (.5, -64), (.66, -58), (.78, 14), (1, 0)), 'fall': 60 * ease(t), 'a': key(t, (0, 0), (.34, -12), (.56, 9), (1, 0))}.get(mv, 3 * sin(ph)); C = np.array([X - 4, Y - 88 + 3 * sin(ph)]) + (key(t, (0, 0), (.34, -30), (.46, 26), (.56, 20), (1, 0)) if mv == 'a' else 0, 0); R = turn(C, tilt); P = lambda x, y: R(C[0] + x * longer, C[1] - y / longer ** .7); sw = sin(ph) * (2.2 if mv == 'a' and .34 < t < .6 else 1.6 if mv == 'd' else 1)
     def fin(o, rays, ram, web=.86): # rays with torn skin between them
         tips = [P(*r_) for r_ in rays]; o_ = [P(*q) for q in o]; c.tex = 'flesh'; edge_ = []
         for i, tp in enumerate(tips): b_ = along(o_, i / (len(tips) - 1)); edge_.append(b_ + (tp - b_) * web); i < len(tips) - 1 and edge_.append((b_ + (tp - b_) * .62 + along(o_, (i + 1) / (len(tips) - 1)) + (tips[i + 1] - along(o_, (i + 1) / (len(tips) - 1))) * .62) / 2)
@@ -104,7 +106,7 @@ def lure(c, mv, t, ph):
 def kiln(c, mv, t, ph):
     """Somebody built it to fire clay. Nobody told it to stop."""
     S = more(ramp('#0e080a', '#22161a', '#3e2a28', '#644438', '#8e664c', '#bc9470')); S2 = more(ramp('#0c0a0e', '#1e1c22', '#38343a', '#5a5456', '#867c76')); IR = more(ramp('#121016', '#2c2832', '#504a56', '#7e7680', '#b4acb0')); L = ramp('#d8461a', '#ff8a2a', '#ffc44a', '#fff0a8'); F_ = more(ramp('#7c1610', '#c8341a', '#f8702a', '#ffb03c', '#ffe48c', '#fffbe0'))
-    run = mv == 'run'; st = sin(ph); up = {'a': key(t, (0, 0), (.4, 1), (.52, 1), (.6, -.5), (.8, -.5), (1, 0))}.get(mv, 0); back = {'b': key(t, (0, 0), (.36, -9), (.44, 7), (1, 0)), 'c': key(t, (0, 0), (.3, -8), (.42, 8), (.86, 8), (1, 0)), 'fall': 60 * ease(t)}.get(mv, st * 2 if run else 0); door = {'c': key(t, (0, .2), (.3, 1), (.88, 1), (1, .2)), 'b': .6}.get(mv, .24 + .05 * sin(ph)); sag = {'a': key(t, (0, 0), (.4, -6), (.6, 14), (1, 0)), 'fall': 40 * ease(t), 'stunned': 8}.get(mv, abs(st) * 3 if run else sin(ph)); C = np.array([X, Y - 40.]); R = turn(C, back); P = lambda x, y: R(X + x, Y - y + sag)
+    run = mv == 'run'; st = sin(ph); up = {'a': key(t, (0, 0), (.36, 1.05), (.5, 1.12), (.56, -.9), (.8, -.9), (1, 0)), 'd': key(t, (0, 0), (.3, .9), (.82, .9), (1, 0))}.get(mv, 0); beat = .5 + .5 * sin((t - .42) / .055 * 2 * pi) if mv == 'b' and .4 < t < .92 else 0; grip = {'c': key(t, (0, 0), (.24, 1), (.88, 1), (1, 0)), 'b': key(t, (0, 0), (.2, 1), (.9, 1), (1, 0))}.get(mv, 0); back = {'a': key(t, (0, 0), (.36, -13), (.5, -15), (.56, 17), (.8, 13), (1, 0)), 'b': key(t, (0, 0), (.36, -4), (.42, 5), (1, 0)), 'c': key(t, (0, 0), (.3, -12), (.42, 9), (.86, 7), (1, 0)), 'd': key(t, (0, 0), (.3, -12), (.82, -10), (1, 0)), 'fall': 60 * ease(t)}.get(mv, st * 5 if run else 0); door = {'c': key(t, (0, .2), (.3, 1), (.88, 1), (1, .2)), 'b': .6, 'd': .9}.get(mv, .24 + .05 * sin(ph)); sag = {'a': key(t, (0, 0), (.14, 7), (.38, -9), (.5, -11), (.56, 21), (.78, 14), (1, 0)), 'b': key(t, (0, 0), (.36, 17), (.42, 4), (.9, 4), (1, 0)) + 9 * beat, 'd': key(t, (0, 0), (.2, 10), (.32, -7), (.82, -5), (1, 0)) + sin(t * 70) * 1.5 * (.3 < t < .84), 'c': key(t, (0, 0), (.3, -3), (.42, 8), (.86, 6), (1, 0)), 'fall': 40 * ease(t), 'stunned': 8}.get(mv, abs(st) * 3 if run else sin(ph)); C = np.array([X, Y - 40.]); R = turn(C, back); P = lambda x, y: R(X + x, Y - y + sag)
     def vein(q, w=1.4): c.tex = None; c.tube(q, [w + .7] * len(q), np.array([rgb('#5a1410')] * 2)); c.tube(q, np.linspace(w, w * .5, len(q)), L[1:3], True)
     def rock(o, w, h, ram, k, a=0.): # a boulder with chipped corners
         r_ = np.random.default_rng(int(k * 7 + 500)); pts = [o + np.array([cos(z) * w * r_.uniform(.84, 1.08), sin(z) * h * r_.uniform(.84, 1.08)]) for z in np.linspace(0, 2 * pi, 9)[:-1] + a]; c.tex = 'stone'; c.poly(pts, ram, base=.54, round_=min(w, h) * .5)
@@ -113,7 +115,10 @@ def kiln(c, mv, t, ph):
         c.dim = dm; dx = s * 27 + (cos(ph + (0 if s < 0 else pi)) * 15 if run else 0); ly = max(0, sin(ph + (0 if s < 0 else pi))) * 12 if run else 0; h = P(s * 23, 46); f = np.array([X + dx, Y - 9 - ly]); m = (h + f) / 2; rock(m + (s * 2, -8), 15, 13, S, 3 + s); rock(m + (s * 3, 6), 14, 11, S2, 6 + s, .4); c.tex = 'iron'; c.poly([m + (-15 + s * 2, -1), m + (15 + s * 2, -1), m + (15 + s * 2, 4), m + (-15 + s * 2, 4)], IR, base=.58); [c.ball(m + (x + s * 2, 1.5), 1.3, 1.3, IR[-4:]) for x in (-10, -3, 4, 11)]
         rock(f + (1, 0), 19, 9.4, S2, 9 + s, .2); [rock(f + (x, 4), 6, 5, S, 12 + x + s) for x in (-11, 1, 13)]; vein([m + (-6, -16), m + (-1, -9), m + (-4, -2)], 1.2); vein([f + (-9, -6), f + (-2, -2), f + (6, -5)], 1.1); c.dim = 1
     def arm(s, dm):
-        c.dim = dm; a = P(s * 53, 116); e = P(s * 70 + up * 4 * s, 84 + up * 62) if up >= 0 else P(s * 58 + 26, 62); h = P(s * 46 + 12, 34 + up * 142) if up > 0 else P(s * 40 + 34 - up * 10, 34 + up * 44) if up else P(s * 60 + 10 + (st * s * 10 if run else 0), 34 + 3 * sin(ph)); d = h - e; d = d / (np.hypot(*d) or 1); n = np.array([-d[1], d[0]])
+        c.dim = dm; a = P(s * 53, 116); e = P(s * 70 + up * 4 * s, 84 + up * 62) if up >= 0 else P(s * 58 + 26, 62); h = P(s * 46 + 12, 34 + up * 142) if up > 0 else P(s * 40 + 34 - up * 10, 34 + up * 44) if up else P(s * 60 + 10 + (st * s * 10 if run else 0), 34 + 3 * sin(ph)); 
+        if up < 0: e = P(s * 34 + 40, 70); h = np.array([X + (112 if s > 0 else 78), Y - 14 - 30 * (1 + up)]) # on the floor, in front of him, the two of them together
+        if grip: q_ = P(s * 40 + 4, 74 if mv == 'c' else 56); e = e * (1 - grip) + P(s * 82, 78) * grip; h = h * (1 - grip) + q_ * grip
+        d = h - e; d = d / (np.hypot(*d) or 1); n = np.array([-d[1], d[0]])
         rock((a + e) / 2 + (0, 2), 13, 17, S2, 20 + s); [vein([a + (e - a) * u + (z, 0), a + (e - a) * (u + .16) + (-z, 1), a + (e - a) * (u + .3) + (z * .6, 0)], 1.3) for u, z in ((.25, 5), (.6, -4))]; rock(a, 19, 17, S, 23 + s, .3); c.tex = 'iron'; [c.poly([a + (cos(z) * 13, sin(z) * 11 - 2), a + (cos(z + .3) * 13, sin(z + .3) * 11 - 2), a + (cos(z + .15) * 24, sin(z + .15) * 21 - 3)], IR, base=.62) for z in (-2.5, -1.9, -1.3, -.7)]
         ln = np.hypot(*(h - e)); rock(e, 13, 12, S2, 26 + s); rock(e + d * ln * .34, 15, 15, S, 29 + s); rock(e + d * ln * .7, 16, 15, S2, 31 + s, .3); c.tex = 'iron'
         for u in (ln * .16, ln * .54): q = e + d * u; w = 14 + u * .14; c.poly([q - n * w - d * 2.6, q + n * w - d * 2.6, q + n * w + d * 2.6, q - n * w + d * 2.6], IR, base=.58); [c.ball(q + n * z * w, 1.4, 1.4, IR[-4:]) for z in (-.7, -.25, .25, .7)]
@@ -123,7 +128,7 @@ def kiln(c, mv, t, ph):
     for x, h, k in ((-34, 46, 0), (31, 56, 1)): # chimneys, bent, and caked in soot
         c.dim = 1 if k else .82; c.tex = 'stone'; c.poly([P(x - 12, 130), P(x - 8, 132 + h), P(x + 8, 132 + h), P(x + 12, 130)], S2, base=.52, round_=8)
         for r_ in range(int(h / 8)): y = 134 + r_ * 8; [c.poly([P(x + z + .6 + (r_ % 2) * 3 - 9, y), P(x + z + 6.4 + (r_ % 2) * 3 - 9, y), P(x + z + 6.4 + (r_ % 2) * 3 - 9, y + 6.6), P(x + z + .6 + (r_ % 2) * 3 - 9, y + 6.6)], S if (r_ * 3 + z) % 4 else S2, base=.5 + .12 * sin(r_ * 5 + z)) for z in (0, 7)]
-        c.tex = 'iron'; [c.poly([P(x - w, y), P(x + w, y), P(x + w, y + 5), P(x - w, y + 5)], IR, base=.6) for w, y in ((12, 128 + h), (11, 146))]; [c.ball(P(x + z, 130.4 + h), 1.2, 1.2, IR[-4:]) for z in (-8, -3, 3, 8)]; flame(P(x, 133 + h), 9, 34 if mv == 'b' and .3 < t < .8 else 17, k * 2.); c.dim = 1
+        c.tex = 'iron'; [c.poly([P(x - w, y), P(x + w, y), P(x + w, y + 5), P(x - w, y + 5)], IR, base=.6) for w, y in ((12, 128 + h), (11, 146))]; [c.ball(P(x + z, 130.4 + h), 1.2, 1.2, IR[-4:]) for z in (-8, -3, 3, 8)]; flame(P(x, 133 + h), 9 + 3 * beat, 24 + 34 * beat if mv == 'b' and .36 < t < .94 else 46 if mv == 'd' and .28 < t < .86 else 17, k * 2.); c.dim = 1
     c.tex = 'stone'; c.poly([P(-46, 40), P(-60, 88), P(-50, 134), P(-20, 150), P(20, 150), P(50, 134), P(60, 88), P(46, 40), P(0, 30)], S[:6], base=.4, round_=24)
     for r_ in range(12): # every brick is its own
         y = 36 + r_ * 9.6; hw = 46 + 13 * sin(min(1, (y - 36) / 104) * pi * .92) - max(0, y - 118) * .9
@@ -146,15 +151,15 @@ def kiln(c, mv, t, ph):
 def roc(c, mv, t, ph):
     """The bird the weather belongs to."""
     F_ = more(ramp('#3a3248', '#665c70', '#9c9094', '#d0c4b4', '#f2e8d0', '#fffdf6')); BR = more(ramp('#2a1c24', '#54383a', '#8a6048', '#c0905c', '#e8c484')); G = more(ramp('#5a3412', '#94601c', '#d09a34', '#f4ce64', '#fff4bc')); K = more(ramp('#1c1420', '#3c303c', '#645460', '#988890')); TQ = more(ramp('#0c3a40', '#187078', '#40b0a8', '#a4ecd8')); gl = ramp('#ffb040', '#ffe894', '#ffffff')
-    beat = {'a': key(t, (0, .9), (.3, 1), (.42, -.2), (.8, -.1), (1, .6)), 'b': sin(ph * 2.2), 'c': key(t, (0, 0), (.34, 1.1), (.52, -.9), (1, 0)), 'fall': 1.1, 'stunned': .2}.get(mv, sin(ph)); fold = 1 if mv == 'a' and .36 < t < .86 else 0; tilt = {'a': key(t, (0, 0), (.3, -26), (.44, 36), (.84, 30), (1, 0)), 'b': -24, 'c': key(t, (0, 0), (.34, -20), (.54, 12), (1, 0)), 'fall': 70 * ease(t)}.get(mv, -4 + 3 * sin(ph + 1)); C = np.array([X - 4, Y - 78 + beat * 5]); R = turn(C, tilt); P = lambda x, y: R(C[0] + x, C[1] - y)
+    beat = {'a': key(t, (0, .4), (.3, 1.2), (.42, -.2), (.8, -.1), (.88, 1.1), (1, .4)), 'b': key(t, (0, 0), (.14, 1.1)) if t < .14 else cos((t - .17) / .13 * 2 * pi) * 1.05, 'c': key(t, (0, 0), (.36, 1.25), (.46, 1.3), (.53, -1.15), (.7, -.8), (1, 0)), 'd': key(t, (0, 0), (.28, 1.1), (.84, 1.05), (1, 0)) + .08 * sin(t * 60), 'fall': 1.1, 'stunned': .2}.get(mv, sin(ph)); fold = 1 if mv == 'a' and .35 < t < .82 else 0; tilt = {'a': key(t, (0, 0), (.3, -34), (.4, 46), (.8, 38), (.88, -30), (1, 0)), 'b': -26 + 8 * sin((t - .24) / .13 * 2 * pi), 'c': key(t, (0, 0), (.36, -32), (.46, -34), (.54, 18), (.7, 12), (1, 0)), 'd': key(t, (0, 0), (.28, -34), (.84, -30), (1, 0)), 'fall': 70 * ease(t)}.get(mv, -4 + 3 * sin(ph + 1)); C = np.array([X - 4, Y - 78 + beat * 5]); R = turn(C, tilt); P = lambda x, y: R(C[0] + x, C[1] - y)
     def quill(b_, q, w, ram, bars=True): # one feather: vane, shaft, bars, a tip dipped in brown
         l = np.hypot(*q) or 1; d = q / l; v = np.array([-d[1], d[0]]) * w; c.tex = 'feather'; c.poly([b_ - v * .4, b_ + q * .3 - v, b_ + q * .74 - v, b_ + q * .95 - v * .5, b_ + q, b_ + q * .9 + v * .7, b_ + q * .6 + v, b_ + q * .2 + v * .8, b_ + v * .4], ram, curve=True, base=.58, axis=(b_, b_ + q))
         if bars: c.tex = None; c.poly([b_ + q * .8 - v * .86, b_ + q * .95 - v * .4, b_ + q, b_ + q * .9 + v * .6, b_ + q * .77 + v * .8], BR, curve=True, base=.56); [c.tube([b_ + q * u - v * .8, b_ + q * (u + .03), b_ + q * u + v * .8], [.8, .9, .8], BR, base=.6) for u in (.52, .66)]
     def wing(k, near):
         c.dim = 1 if near else .62; o = P(8, 14); a = 64 * beat + (8 if near else 16); g = math.radians
-        if fold: tip = P(-86, 26 if near else 34); el = P(-22, 34 if near else 40)
+        if fold: tip = P(-112, 12 if near else 24); el = P(-34, 28 if near else 36)
         else: el = o + np.array([-20 * k, -44 * k * sin(g(a)) - 10]); tip = el + np.array([-56 * k, -70 * k * sin(g(a * 1.15)) + 4])
-        at = lambda u: o + (el - o) * min(1, u * 2) if u < .5 else el + (tip - el) * (u - .5) * 2; sp = lambda u, z: np.array([-10 - 36 * u, (54 - 6 * u) * (.62 if fold else 1) + 18 * sin(g(-a)) * u]) * k * z
+        at = lambda u: o + (el - o) * min(1, u * 2) if u < .5 else el + (tip - el) * (u - .5) * 2; sp = lambda u, z: np.array([-10 - 36 * u, (54 - 6 * u) * (.46 if fold else 1) + 18 * sin(g(-a)) * u]) * k * z
         c.tex = None; c.poly([at(u) for u in np.linspace(0, 1, 7)] + [at(u) + sp(u, .7) for u in np.linspace(1, 0, 7)], F_[1:5], curve=True, base=.4)
         for i in range(15): u = 1 - i / 14; quill(at(u), sp(u, 1.06 if i % 2 else 1.), 5.6 * k, F_)
         for i in range(12): u = 1 - i / 11; quill(at(u), sp(u, .62), 5 * k, F_ if i % 2 else F_[2:], False)
@@ -167,30 +172,32 @@ def roc(c, mv, t, ph):
     c.tex = 'fur'; bd = bend([P(-44, -2), P(-14, 0), P(16, 6), P(38, 17)], 7); c.tube(bd, np.interp(np.linspace(0, 1, 22), [0, .3, .65, 1], [10, 21, 23, 12]), F_, base=.52)
     for r_ in range(5): # breast, feather over feather
         for i in range(9): u = .1 + i * .1 + (r_ % 2) * .05; p_ = along(bd, min(1, u)) + (P(0, 15 - r_ * 8.6 + 3 * sin(u * 3)) - P(0, 0)); c.tex = None; c.poly([p_ + (4, -3), p_ + (3.6, 3), p_ + (-1, 5.4), p_ + (-5, 2), p_ + (-4, -3)], F_ if (i + r_) % 3 else F_[2:], curve=True, base=.6 - r_ * .055); c.tube([p_ + (3, 0), p_ + (-2, 1.6)], [.5, .4], F_[2:4])
-    reach = 1 if mv == 'a' and t > .3 else 0
+    reach = key(t, (.3, 0), (.42, -.6), (.8, -.4), (.88, 1.5), (1, .3)) if mv == 'a' else 0
     for s in (0, 1):
         c.dim = 1 if s else .7; a = P(-8 + s * 14, -14); f = P(3 + s * 16 + reach * 14, -42 - reach * 4 + 2 * sin(ph + s)); m = (a + f) / 2 + (-4, 0); c.tex = 'fur'; c.tube([a, m], [10, 6], F_, base=.5); [quill(a + (z, 5), (m - a) * .9 + (z * .4, 5), 2.8, F_[2:], False) for z in (-6, -1, 5)]; c.tex = 'scale'; c.tube([m, f], [3.6, 3], G, base=.52); c.tex = 'iron'; c.tube([m + (-4, 2), m + (4, 3)], [2, 2], TQ); c.tex = None
         for z, w in ((-10, 0), (0, 1), (8, 1), (14, 1)): kn = f + (z * .6, 6); c.tube([f, kn], [2.7, 2.5], G, base=.56); c.ball(kn, 2.7, 2.4, G, base=.62); c.tube(bend([kn, kn + (z * .3 + 2, 6), kn + (z * .3 - 2, 12)], 4), np.linspace(2.4, .3, 9), K, base=.62)
         c.dim = 1
     hd = P(58, 33); nk = bend([P(28, 14), P(46, 23), hd], 7); c.tex = 'fur'; c.tube(nk, np.linspace(17, 11, 15), F_, base=.56); [quill(along(nk, .1 + i * .11) + (P(0, 11 - i * .5) - P(0, 0)) * (1 if z else -1), (P(-15, 7 if z else -9) - P(0, 0)), 3.4, F_[2:], False) for z in (1, 0) for i in range(6)]
     c.tex = 'iron'; cl = along(nk, .3); d = along(nk, .36) - along(nk, .24); d = d / np.hypot(*d); n = np.array([-d[1], d[0]]); c.poly([cl - n * 17 - d * 4, cl + n * 17 - d * 4, cl + n * 16 + d * 4, cl - n * 16 + d * 4], G, base=.58, round_=3); c.tex = None; [c.ball(cl + n * z, 2.6 if z else 3.6, 2.6 if z else 3.6, TQ, base=.66) for z in (-11, -5.6, 0, 5.6, 11)]; [c.poly([cl + n * z + d * -4, cl + n * (z + 3) - d * 4, cl + n * (z + 1.5) - d * 13], G, base=.6) for z in (-15, -9, -3, 3, 9)]
-    qh = turn(hd, tilt * .6); z = lambda u, v: qh(hd[0] + u, hd[1] - v); op = 6 if mv in ('b', 'fall') or mv == 'c' and .3 < t < .6 else 1.4; [quill(z(-6, 7 + i), z(-30 - i * 5, 6 + i * 9 + 2 * sin(ph + i)) - z(-6, 7 + i), 3.2, F_ if i % 2 else G, i % 2 == 0) for i in range(6)]
+    qh = turn(hd, tilt * .6); z = lambda u, v: qh(hd[0] + u, hd[1] - v); op = 9 if mv == 'd' and .24 < t < .88 else 6 if mv in ('b', 'fall') or mv == 'c' and .3 < t < .6 else 1.4; [quill(z(-6, 7 + i), z(-30 - i * 5, 6 + i * 9 + 2 * sin(ph + i)) - z(-6, 7 + i), 3.2, F_ if i % 2 else G, i % 2 == 0) for i in range(6)]
     c.tex = 'fur'; c.ball(hd, 13.4, 12, F_, base=.58); c.tex = 'bone'; c.poly([z(7, -3 - op * .5), z(20, -5 - op), z(24, -7 - op), z(18, -9.4 - op), z(6, -8)], G[:6], base=.46); c.poly([z(6, 8), z(15, 9), z(26, 5), z(34, -2), z(34.6, -11), z(30, -8), z(26, -4), z(16, -3), z(6, -4)], G, curve=False, base=.6, round_=4); c.tex = None; c.tube([z(9, -2.6), z(18, -2.4), z(26, -4)], [.7, .7, .5], G[:2]); c.ball(z(16, 4), 1.5, 1, G[:1].repeat(2, 0)); c.tex = 'iron'; c.poly([z(-10, 7), z(-2, 12), z(9, 11), z(12, 7), z(4, 7), z(-6, 3)], G, base=.62, round_=2); c.tex = None; c.ball(z(2, 9.4), 2.4, 2, TQ, base=.7); c.poly([z(-5, 4), z(8, 5), z(10, 1), z(2, -1), z(-5, 1)], K, curve=True, base=.4); c.ball(z(4, 2.6), 2.5, 1.5, gl, True); c.tube([z(-3, 6), z(5, 6), z(11, 3.6)], [1.4, 1.8, 1], F_, base=.7)
     wing(1.12, True)
 
 
-MOVES = dict(idle=8, run=10, a=15, b=15, c=15, stunned=4, fall=9)
+MOVES = dict(idle=8, run=10, a=20, b=20, c=20, d=14, stunned=4, fall=9); FAST = dict(antler=dict(a=(.3, .36), b=(.49, .57), c=(.38, .48)), lure=dict(a=(.35, .47), c=(.55, .63)), kiln=dict(a=(.5, .58)), roc=dict(a=(.31, .42), c=(.47, .55)))
+def still(fn, mv, t, i, n): c = Canvas(W, H); fn(c, mv, t, 2 * pi * i / n if mv in ('idle', 'run', 'stunned') else 2 * pi * t * 1.5); c.finish(); out = c.image(), c.glow_image(); c.c = c.a = c.id = c.glow = c.C = c.A = c.G = None; return out
 def film(name, fn):
     A, B, info = [], [], {}
     for mv, n in MOVES.items():
         info[mv] = [len(A), n]
-        for i in range(n): c = Canvas(W, H); t = i / (n - 1); fn(c, mv, t, 2 * pi * i / n if mv in ('idle', 'run', 'stunned') else 2 * pi * t * 1.5); c.finish(); A.append(c.image()); B.append(c.glow_image())
+        for i in range(n): t = i / (n - 1); a, b = still(fn, mv, t, i, n); w = FAST[name].get(mv); go = w and w[0] <= t <= w[1] + .5 / (n - 1); P_ = [still(fn, mv, t - k / (n - 1), i, n) for k in (1.1, .8, .5, .25)] if go else []; A.append(smear(a, [q[0] for q in P_]) if go else a); B.append(smear(b, [q[1] for q in P_]) if go else b)
     a, fa = pack(A, X, Y); b, fb = pack(B, X, Y); a.quantize(200, method=2).save(f'{OUT}/{name}.png', optimize=True); b.save(f'{OUT}/{name}_glow.png', optimize=True); return name, dict(moves=info, art=1, lit=fa, shine=fb)
 ALL = dict(antler=antler, lure=lure, kiln=kiln, roc=roc)
 def one(n): return film(n, ALL[n])
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
-    path = f'{OUT}/sprites.json'; info = json.load(open(path))
+    path = f'{OUT}/sprites.json'; got = {}
     with ProcessPoolExecutor(4) as ex:
-        for n, r in ex.map(one, sys.argv[1:] or ALL): info[n] = r
+        for n, r in ex.map(one, sys.argv[1:] or ALL): got[n] = r
+    info = {**json.load(open(path)), **got} # read again only now: somebody else may have been painting too
     json.dump(info, open(path, 'w'), separators=(',', ':')); print({n: os.path.getsize(f'{OUT}/{n}.png') // 1024 for n in ALL if os.path.exists(f'{OUT}/{n}.png')}, 'KB')

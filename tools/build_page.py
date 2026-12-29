@@ -1,10 +1,11 @@
 """
 Turns the browser build into a page that can be hosted where one file may not pass 32 MB: the
-engine is squeezed and unpacked by the page itself. Usage: python tools/build_page.py (after the Web export)
+engine is squeezed and unpacked by the page itself, and the game comes in two halves that the page puts together. Usage: python tools/build_page.py (after the Web export)
 """
 import base64, gzip, os, re, shutil
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build'); W, P = R + '/web', R + '/page'; os.makedirs(P, exist_ok=True)
 for f in ('index.js', 'index.pck', 'index.audio.worklet.js', 'index.audio.position.worklet.js'): shutil.copy(f'{W}/{f}', f'{P}/{f}')
+PART = 26 << 20; game = open(f'{W}/index.pck', 'rb').read(); parts = [game[i:i + PART] for i in range(0, len(game), PART)]; NAMES = ['index.pck'] + [f'part{i}.pck' for i in range(2, len(parts) + 1)]; [open(f'{P}/{n}', 'wb').write(b) for n, b in zip(NAMES, parts)]
 for n in (0, 1): shutil.copy(f'{R}/../assets/scenery/load_{n}.png', f'{P}/load_{n}.png')
 ICONS = base64.b64encode(open(f'{R}/../assets/scenery/signs.png', 'rb').read()).decode(); raw = open(W + '/index.wasm', 'rb').read(); open(P + '/engine.bin', 'wb').write(gzip.compress(raw, 9, mtime=0)); page = open(W + '/index.html').read(); cfg = re.search(r'const GODOT_CONFIG = (.*?);\n', page).group(1)
 open(P + '/index.html', 'w').write(f"""<!DOCTYPE html>
@@ -29,7 +30,9 @@ const draw = (t) => {{ if (!on) return; k += (goal - k) * .06; const f = Math.fl
 for (let x = 0; x < 260 * k; x++) {{ const y = 334 + Math.round(Math.sin(x * .09) * 3 + Math.sin(x * .031) * 2); g.fillStyle = '#5e4532'; g.fillRect(190 + x, y, 1, 3); g.fillStyle = '#a88a5e'; g.fillRect(190 + x, y, 1, 1); if (x % 23 === 11) {{ g.fillStyle = '#7f8a44'; g.fillRect(190 + x, y - 4, 2, 4); }} }}
 if (SIGNS.complete && SIGNS.naturalWidth) AT.forEach((a, i) => g.drawImage(SIGNS, COL[i] * 28, k >= a ? 28 : 112, 17, 17, Math.round(190 + a * 260) - 9, 309, 17, 17)); requestAnimationFrame(draw); }}; requestAnimationFrame(draw);
 // the engine arrives squeezed: hand it over unpacked when it is asked for
-window.fetch = (u, o) => String(u.url || u).includes('index.wasm') ? real('engine.bin').then((r) => {{ if (!r.ok) throw new Error('engine ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), {{ headers: {{ 'Content-Type': 'application/wasm' }} }}); }}) : real(u, o);
+window.fetch = (u, o) => String(u.url || u).includes('index.wasm') ? real('engine.bin').then((r) => {{ if (!r.ok) throw new Error('engine ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), {{ headers: {{ 'Content-Type': 'application/wasm' }} }}); }}) : String(u.url || u).includes('index.pck') ? halves() : real(u, o);
+// the game in as many pieces as it was cut into, all asked for at once and handed over in order, as if it were one
+const halves = async () => {{ const all = {NAMES!r}.map((n) => real(n)); const step = new TransformStream(); (async () => {{ const w = step.writable; try {{ for (const q of all) {{ const r = await q; if (!r.ok) throw new Error('game ' + r.status); await r.body.pipeTo(w, {{ preventClose: true }}); }} await w.close(); }} catch (e) {{ w.abort(e); }} }})(); return new Response(step.readable, {{ headers: {{ 'Content-Type': 'application/octet-stream', 'Content-Length': '{len(game)}' }} }}); }};
 const cfg = {cfg}; cfg.canvas = document.getElementById('canvas'); cfg.serviceWorker = undefined;
 new Engine(cfg).startGame({{ onProgress: (now, all) => {{ goal = Math.min(.97, now / (all || SIZE)); }} }}).then(() => {{ goal = 1; setTimeout(() => {{ on = false; load.remove(); cfg.canvas.focus(); }}, 350); }}, (e) => {{ say.textContent = 'The game could not start here: ' + (e && e.message || e); }});
 }}

@@ -20,7 +20,7 @@ const ABOUT := {
 	"water": ["Long reach. Always flowing.", ["Wet foes are slow. Many gifts of water ask for them.", "Riptide carries a whole crowd with it before it breaks.", "Water answers fire, grass, wind, lightning and the dark."]],
 	"grass": ["Holds the ground. Heals.", ["Rooted foes cannot come any closer. Stay just out of reach.", "Wild Hunt ties them all to one vine, and then he pulls.", "Grass answers fire, water, wind and the dark. Lightning goes to ground."]],
 	"wind": ["Never where you looked.", ["Foes in the air cannot fight back. Keep them there.", "Thousand Cuts lands every blow at once, when he comes back.", "Wind answers fire, water, grass and lightning. The dark does not notice it."]],
-	"volt": ["Jumps from one to the next.", ["Shocked foes pass it on. She likes them close together.", "Lightning Rod comes down on one foe after another.", "Lightning answers water, fire, wind and the dark. Grass only shrugs."]],
+	"volt": ["Jumps from one to the next.", ["Shocked foes pass it on. He likes them close together.", "Lightning Rod comes down on one foe after another.", "Lightning answers water, fire, wind and the dark. Grass only shrugs."]],
 	"dark": ["Takes what it is owed.", ["Cursed foes are weaker than they look, and he knows it.", "Nightfall puts everything out, and then it is only him.", "The dark answers fire, water, grass and lightning."]],
 }
 
@@ -105,8 +105,8 @@ static func choose(h: Hud) -> void:
 	for q in Elements.ALL: if Elements.answers(e, q) != "": h.sign_(Vector2(x, 32), q, Elements.color(q, 2), 1.0); x += 22
 	h.text(Vector2(X, 58), "Strike as they strike,", 12, Color("d0c4d2")); h.text(Vector2(X, 70), "and it hits them instead", 12, Color("d0c4d2"))
 	for q in 3: var v: float = [k.hp / 120.0, _reach(k) / 150.0, k.speed / 190.0][q]; h.text(Vector2(X, 90 + q * 14), ["Health", "Reach", "Speed"][q], 12, DIMMED); for i in 10: h.draw_rect(Rect2(X + 52 + i * 11, 82 + q * 14, 9, 6), c if i < roundi(v * 10) else Color(1, 1, 1, 0.1))
-	for q in 3: var R := Rect2(X + q * 57, 128, 54, 20); h.buttons.append({"id": "w%d" % q, "r": R}); plate(h, R, c, q == arm, 0.86); h.text(R.position + Vector2(27, 14), ["First", "Second", "Third"][q], 12, Color.WHITE if q == arm else DIMMED, 1)
-	h.text(Vector2(X, 164), Arms.ALL[who][arm].name, 13, Color.WHITE); h.para(Vector2(X, 177), Arms.ALL[who][arm].say, 168, 12, Color("d0c4d2"))
+	for q in 3: var R := Rect2(X + q * 57, 128, 54, 20); h.buttons.append({"id": "w%d" % q, "r": R}); plate(h, R, c, q == arm, 0.86); h.text(R.position + Vector2(27, 14), ["First", "Second", "Third"][q], 12, Color.WHITE if q == arm else PALE if Arms.open_(who, q, Save.meta) else DIMMED.darkened(0.3), 1)
+	h.text(Vector2(X, 164), Arms.ALL[who][arm].name, 13, Color.WHITE); h.para(Vector2(X, 177), Arms.ALL[who][arm].say if Arms.open_(who, arm, Save.meta) else "Win it at a proving, and you can begin with it", 168, 12, Color("d0c4d2") if Arms.open_(who, arm, Save.meta) else GOLD)
 	choice(h, "begin", Rect2(X, 204, 168, 28), "Begin", c, 18); choice(h, "hearth", Rect2(X, 238, 168, 34), "The Hearth", c, 13, "%d %s" % [int(M.bank.get(e, 0)), Spoils.called(e, int(M.bank.get(e, 0)))])
 	# all of them, along the bottom, with room for the ones still to come
 	var n := Kit.ORDER.size(); var w := minf(80, 610.0 / maxi(n, 7)); var x0 := 320 - (n * w) / 2
@@ -190,7 +190,11 @@ static func paused(h: Hud) -> void:
 		if on: name_ = Gifts.ALL[e][id].name; word = Gifts.say(e, id, int(q.gifts[id]))
 		i += 1
 	if h.pick.begins_with("m_"): name_ = Trees.WORDS[e][h.pick.substr(2)][0].capitalize(); word = Trees.WORDS[e][h.pick.substr(2)][1]
-	var P := Rect2(192, 278, 422, 62); plate(h, P, c); if name_ == "": name_ = Arms.ALL[H.id][H.arm].name; word = Arms.ALL[H.id][H.arm].say + ". Point at a move or a gift to read it."
+	var P := Rect2(192, 278, 422, 62); plate(h, P, c)
+	for n in 3: # what they can have in their hands
+		var R := Rect2(192 + n * 142, 254, 138, 20); var got := Arms.mine(H.id, n, Save.run); h.buttons.append({"id": "arm%d" % n, "r": R}); var on: bool = h.pick == "arm%d" % n; plate(h, R, c, n == H.arm or on); h.text(R.position + Vector2(69, 14), Arms.ALL[H.id][n].name if got else "Not won yet", 12, Color.WHITE if n == H.arm else PALE if got else DIMMED.darkened(0.25), 1)
+		if on: name_ = Arms.ALL[H.id][n].name; word = Arms.ALL[H.id][n].say + (". In your hands" if n == H.arm else ". Choose it to change" if got else ". Behind a door with this sign: a proving")
+	if name_ == "": name_ = Arms.ALL[H.id][H.arm].name; word = Arms.ALL[H.id][H.arm].say + ". Point at a move or a gift to read it."
 	h.text(P.position + Vector2(12, 18), name_, 14, Color.WHITE); h.para(P.position + Vector2(12, 35), word, 398, 12, Color("d8ccd4"))
 
 # ------------------------------------------------------------------ how it ended
@@ -210,13 +214,13 @@ static func ended(h: Hud, won: bool) -> void:
 # ------------------------------------------------------------------ options, and how to play
 static func _here(h: Hud) -> String: return h.game.hero.kit.elem if h.from == "paused" else Kit.HEROES[Kit.ORDER[h.chosen]].elem
 static func options(h: Hud) -> void:
-	var e := _here(h); var c := Elements.color(e, 2); air(h, e); h.runes(Vector2(320, 50), "OPTIONS", h.way_(e), 1); var y := 70.0
+	var e := _here(h); var c := Elements.color(e, 2); air(h, e); h.runes(Vector2(320, 50), "OPTIONS", h.way_(e), 1); var y := 64.0
 	for o in [["music", "Music"], ["sound", "Sounds"], ["shake", "Screen shake"]]:
-		var R := Rect2(150, y, 340, 30); var on: bool = h.pick == o[0]; h.buttons.append({"id": o[0], "r": R}); plate(h, R, c, on); h.text(R.position + Vector2(16, 20), o[1], 14, Color.WHITE if on else PALE); var v: float = Save.options[o[0]]
-		for i in 10: h.draw_rect(Rect2(R.position + Vector2(150 + i * 15, 11), Vector2(13, 8)), c if i < roundi(v * 10) else Color(1, 1, 1, 0.12))
-		h.text(R.position + Vector2(328, 20), "%d" % roundi(v * 10), 12, DIMMED, 2); y += 34
-	for o in [["numbers", "Damage numbers", "on" if Save.options.numbers else "off"], ["smooth", "Motion", "smooth" if Save.options.smooth else "light, for slow devices"], ["lens", "Light and heat", "on" if Save.options.lens else "off"], ["full", "Full screen", ""]]:
-		var R := Rect2(150, y, 340, 30); var on: bool = h.pick == o[0]; h.buttons.append({"id": o[0], "r": R}); plate(h, R, c, on); h.text(R.position + Vector2(16, 20), o[1], 14, Color.WHITE if on else PALE); h.text(R.position + Vector2(328, 20), o[2], 13, c, 2); y += 34
+		var R := Rect2(150, y, 340, 28); var on: bool = h.pick == o[0]; h.buttons.append({"id": o[0], "r": R}); plate(h, R, c, on); h.text(R.position + Vector2(16, 19), o[1], 14, Color.WHITE if on else PALE); var v: float = Save.options[o[0]]
+		for i in 10: h.draw_rect(Rect2(R.position + Vector2(150 + i * 15, 10), Vector2(13, 8)), c if i < roundi(v * 10) else Color(1, 1, 1, 0.12))
+		h.text(R.position + Vector2(328, 19), "%d" % roundi(v * 10), 12, DIMMED, 2); y += 31
+	for o in [["pace", "Game speed", ["slow", "steady", "quick"][clampi(int(Save.options.pace), 0, 2)]], ["numbers", "Damage numbers", "on" if Save.options.numbers else "off"], ["smooth", "Motion", "smooth" if Save.options.smooth else "light, for slow devices"], ["lens", "Light and heat", "on" if Save.options.lens else "off"], ["full", "Full screen", ""]]:
+		var R := Rect2(150, y, 340, 28); var on: bool = h.pick == o[0]; h.buttons.append({"id": o[0], "r": R}); plate(h, R, c, on); h.text(R.position + Vector2(16, 19), o[1], 14, Color.WHITE if on else PALE); h.text(R.position + Vector2(328, 19), o[2], 13, c, 2); y += 31
 	choice(h, "back", Rect2(270, y + 6, 100, 24), "Back", c, 14)
 static func help(h: Hud) -> void:
 	var e := _here(h); var c := Elements.color(e, 2); air(h, e); var g := h.game; h.runes(Vector2(320, 42), "HOW TO PLAY", h.way_(e), 1)

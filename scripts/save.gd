@@ -5,12 +5,12 @@ const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water"
 	"carry": {"fire": 0, "water": 0, "grass": 0, "wind": 0, "volt": 0, "dark": 0}, "bank": {"fire": 0, "water": 0, "grass": 0, "wind": 0, "volt": 0, "dark": 0}, "heat": 0.0, "lost": {}, "tempers": [], "hunt": {}, "turn": 1, "hunted": 0, "open": [], "depth": {}, "arms": {}, "trip": {}, "earned": [], "finds": {"fire": [], "water": [], "grass": [], "wind": [], "volt": [], "dark": []}}
 const TREE := 3          ## goes up when the skill tree changes shape
 static var regrown := false
-const OPTIONS := {"music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true, "smooth": true, "lens": true}
+const OPTIONS := {"pace": 1.0, "music": 0.7, "sound": 0.8, "shake": 1.0, "numbers": true, "smooth": true, "lens": true}
 static var run: Dictionary = FRESH.duplicate(true)
 static var options: Dictionary = OPTIONS.duplicate()
 
 ## What outlasts a run: what each element has in store, what it has been spent on, how far each has come.
-const META := {"bank": {}, "hearth": {}, "best": {}, "wins": {}, "runs": 0, "last": ""}
+const META := {"arms": {}, "bank": {}, "hearth": {}, "best": {}, "wins": {}, "runs": 0, "last": ""}
 static var meta: Dictionary = META.duplicate(true)
 ## Two journeys are kept side by side: the run ("trip") and the open world ("world"). `run` is whichever is being played.
 static var slot := "trip"

@@ -16,6 +16,7 @@ PAL = { # the dark twin, deep, middle, light, the core
     'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
     'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'),
     'volt': ('#4a2c08', '#c87c0c', '#ffc81e', '#fff07a', '#ffffff'), 'arc': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'),
+    'soul': ('#1a0e3c', '#4a2ca8', '#8a78f0', '#c0f0ec', '#ffffff'), 'soulx': ('#2c0420', '#a01c6c', '#ff6ca8', '#ffd0a0', '#ffffff'), 'reapx': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4'),
     'reap': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'dark': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'void': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4')}
 R = np.random.default_rng(5); T = R.random((97, 97)); YY, XX = np.mgrid[0:H * F, 0:W * F].astype(np.float32); XX = (XX + .5) / F - OX; YY = (YY + .5) / F - OY
 def soft(a, b):
@@ -100,8 +101,13 @@ def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
 BOLTS = { # from, to, and how far it wanders; the first is the thickest
     'over': [((-30, -66), (74, 18), 15), ((-6, -74), (92, -8), 11)], 'under': [((-26, 58), (76, -40), 15), ((2, 62), (92, -10), 11)], 'thrust': [((-20, 2), (122, -4), 13), ((-4, 12), (96, 22), 8), ((-4, -10), (96, -30), 8)],
     'turn': [((0, -8), (96 * math.cos(a), -8 + 34 * math.sin(a)), 8) for a in np.arange(7) * 2 * math.pi / 7 + .2], 'rise': [((14, 60), (30, -96), 15), ((-6, 58), (4, -40), 9), ((34, 58), (54, -50), 9)], 'fall': [((-14, -98), (52, 58), 17), ((52, 58), (112, 46), 7), ((52, 58), (-6, 50), 7)]}
-def jag(a, b, amp, r, n): # a line that breaks: long pieces, hard corners
-    a, b = np.array(a, float), np.array(b, float); d = b - a; m = np.array([-d[1], d[0]]) / (np.hypot(*d) or 1); u = np.sort(np.r_[0, (np.arange(1, n) + r.uniform(-.3, .3, n - 1)) / n, 1]); return [a + d * t + m * (0 if i in (0, n) else amp * (1 if i % 2 else -1) * r.uniform(.4, 1)) for i, t in enumerate(u)]
+def jag(a, b, amp, r, n): # broken in half, and each half in half again: large bends with small ones on them
+    P = [np.array(a, float), np.array(b, float)]; k = amp * 1.15
+    while len(P) < n * 3 and np.hypot(*(P[1] - P[0])) > 5:
+        Q = [P[0]]
+        for p, q in zip(P, P[1:]): d = q - p; m = np.array([-d[1], d[0]]) / (np.hypot(*d) or 1); Q += [p + d * r.uniform(.36, .64) + m * r.uniform(-1, 1) * k, q]
+        P = Q; k *= .56
+    return P
 def seg(o, P, w0, w1, tone): # a broken line, thick to thin, lit from inside
     L = len(P) - 1
     for i in range(L):
@@ -110,14 +116,17 @@ def seg(o, P, w0, w1, tone): # a broken line, thick to thin, lit from inside
 def struck(kind, f):
     o = np.zeros(XX.shape, np.uint8); r = np.random.default_rng(KINDS.index(kind) * 31 + f * 7 + 3); go = (0, .12, .3, .5, .72, .9)[f]
     for k, (a, b, amp) in enumerate(BOLTS[kind]):
-        w = (5.0 if k == 0 or kind == 'turn' else 3.0) * (1.25 - go); P = jag(a, b, amp, r, 6 if kind != 'turn' else 4)
+        w = (4.2 if k == 0 or kind == 'turn' else 2.6) * (1.25 - go); P = jag(a, b, amp * 1.5, r, 7 if kind != 'turn' else 5)
         if f >= 4: # it has gone; pieces of it have not noticed
             for i in range(len(P) - 1):
-                if (i + k + f) % 2: seg(o, [P[i] + (P[i + 1] - P[i]) * .25, P[i] + (P[i + 1] - P[i]) * .7], w, .4, 5)
+                if (i // 3 + k + f) % 2 and (i + f) % 4: seg(o, [P[i], P[i + 1]], w * (.9 - .5 * i / len(P)), .5, 5)
             continue
         seg(o, P, w, w * .35, 5)
-        for i in range(1, len(P) - 1): # twigs
-            if r.random() < (.8 if k == 0 else .4): d = P[i] - P[i - 1]; g = math.atan2(d[1], d[0]) + r.choice([-1, 1]) * r.uniform(.4, .9); L = r.uniform(12, 28) * (1.2 - go); seg(o, jag(P[i], P[i] + np.array([math.cos(g), math.sin(g)]) * L, 4, r, 3), w * .42, .3, 5)
+        way_ = math.atan2(b[1] - a[1], b[0] - a[0])
+        for i in range(1, len(P) - 1): # twigs, and twigs of twigs
+            if r.random() < (.42 if k == 0 else .26):
+                g = way_ + r.choice([-1, 1]) * r.uniform(.4, 1.1); L = r.uniform(14, 36) * (1.2 - go); T = jag(P[i], P[i] + np.array([math.cos(g), math.sin(g)]) * L, L * .2, r, 3); seg(o, T, w * .40, .3, 5)
+                if L > 20: q = T[len(T) // 2]; g += r.choice([-1, 1]) * .8; seg(o, jag(q, q + np.array([math.cos(g), math.sin(g)]) * L * .45, 3, r, 2), w * .26, .3, 4)
         if f < 3: e = P[-1]; [seg(o, [e, e + np.array([math.cos(g), math.sin(g)]) * (9 if f else 14)], w * .6, .3, 5) for g in np.arange(6) * 1.047 + r.uniform(0, 1)] # where it lands
     if f == 0: o = np.where(o > 1, 5, o)
     return o
@@ -135,9 +144,20 @@ def raked(kind, f): # four fingers, one after another, and what they leave open
         if f >= 2: q = np.zeros_like(o); pieces(q, 'dark', p, t0, k + 3, 5); o = np.where(q > 0, q, o)
     if f == 0: o = np.where(o > 1, 4, 0)
     return o
+SWUNG = {'over': arc(-150, 34, 80, 64, 6, 6), 'under': arc(142, -52, 78, 56, 8, -6), 'thrust': line((-4, 6), (118, 0), 10), 'turn': arc(190, -14, 94, 26, 0, 6, -.10), 'rise': arc(118, -72, 46, 64, 20, 0), 'fall': arc(-146, 44, 82, 68, 4, -6)}
+def souls(kind, f): # the way it swung, and everybody who fell out of it: small flames in a row, each going up on its own and getting less
+    o = np.zeros(XX.shape, np.uint8); fn = SWUNG[kind]; N = 10 if kind == 'turn' else 8; r = np.random.default_rng(KINDS.index(kind) + 3)
+    if f < 4: P = [np.array(fn(u), float) for u in np.linspace(.22 * f, 1, 22)]; seg(o, P, .8, 2.6 * (1 - .2 * f), 3)
+    for i in range(N):
+        u = (i + .6) / N; go = max(0, f - 1 - (1 - u) * -.4) * (1.15 - .5 * u); x, y = fn(u); s = (7.0 + 8.6 * u) * (1.22 if f == 0 else 1.) * max(0, 1 - .19 * go); y -= go * (5 + 3 * r.random()); x += (r.random() - .5) * 5 * go
+        if s < 1.6: continue
+        v = -(YY - y) / (s * 2.7); dx = XX - x - np.sin(v * 4.4 + i * 1.7 + f * 1.3) * s * .42 * np.clip(v, 0, 1); w = np.where(v < 0, np.sqrt(np.clip(1 - (v / .30) ** 2, 0, 1)), np.clip(1 - v, 0, 1) ** .78) * s * .86; k = np.where((v > -.3) & (v < 1), 1 - np.abs(dx) / np.maximum(w, 1e-3), -1)
+        for z, a, top in ((1, 0, 1), (2, .14, .94), (3, .32, .74), (4, .56, .44), (5, .76, .18)): m = (k > a) & (v < top) & (o < z); o[m] = z
+    if f == 0: o = np.where(o > 0, np.where(o >= 3, 5, 4), 0)
+    return o
 def picture(fam, kind, f):
-    if fam in ('volt', 'dark'): o = struck(kind, f) if fam == 'volt' else raked(kind, f); c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
-    if fam == 'reap': fam = 'dark'
+    if fam in ('volt', 'dark', 'soul'): o = struck(kind, f) if fam == 'volt' else souls(kind, f) if fam == 'soul' else raked(kind, f); c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
+    fam = {'reap': 'dark'}.get(fam, fam) # what burns in the lantern is a fire too, only not a warm one
     o = np.zeros(XX.shape, np.uint8); P = PATHS[kind]; t = (0, 0, .26, .50, .73, 2)[f]; go = (0, 0, .10, .32, .58, .86)[f]
     if f in (1, 2, 3) and fam != 'wind': # the twin: a little behind, a little further out
         for k, p in enumerate(P):
@@ -160,4 +180,4 @@ def make(elems):
     return elems, os.path.getsize(f'{OUT}/strokes_{elems[0]}.png') // 1024, 'KB', 'touches an edge:', [(KINDS[r], f) for r in range(6) for f in range(6) if (lambda q: q[0].any() or q[-1].any() or q[:, 0].any() or q[:, -1].any())(A[r * H:r * H + H, f * W:f * W + W])]
 if __name__ == '__main__':
     with Pool(4) as pool:
-        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void'), ('reap',)) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)
+        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void'), ('reap', 'reapx'), ('soul', 'soulx')) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)

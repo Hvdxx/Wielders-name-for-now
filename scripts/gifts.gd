@@ -86,7 +86,7 @@ const ALL := {
 		"overclock": {"name": "Overclocked", "say": "#% more critical blows, and each brings your skill a second closer", "v": [8, 13, 19], "does": "crit"},
 		"capacitor": {"name": "Capacitor", "say": "For # seconds after Lightning Rod, every blow is critical", "v": [4, 6, 8], "does": "great", "rare": 1},
 		"quickstep": {"name": "Shortest Path", "say": "You move #% faster, and sprinting past foes shocks them", "v": [10, 16, 23], "does": "speed"},
-		"livewire": {"name": "Live Wire", "say": "Dash through foes to shock them, for # damage", "v": [11, 19, 29], "does": "dash"},
+		"livewire": {"name": "Through Current", "say": "Dash through foes to shock them, for # damage", "v": [11, 19, 29], "does": "dash"},
 		"fuse": {"name": "Blown Fuse", "say": "What you kill bursts into sparks, at #%", "v": [100, 150, 210], "does": "burst", "rare": 1},
 		"thunderclap": {"name": "Thunder After", "say": "Heavy blows strike again a moment later, at #%", "v": [40, 60, 85], "does": "echo", "rare": 2},
 		"charge": {"name": "Trickle Charge", "say": "Every reaction fills #% of your form. Turned attacks, twice that", "v": [6, 10, 15], "does": "quick"},
@@ -138,6 +138,7 @@ static func raise(e: String, mine: Dictionary, r: RandomNumberGenerator, n := 3)
 	var left: Array = mine.keys().filter(func(id): return ALL[e].has(id) and int(mine[id]) < RANKS); var out := []
 	while left.size() and out.size() < n: out.append(left.pop_at(r.randi_range(0, left.size() - 1)))
 	return out
+## The form is never a card: it comes with the first of the great ones (Trip._felled).
 ## Two ways to go, and a run only has time for one of them. Up: everything back with a second jump, or flight. Beside you: a companion, or a guard.
 const FORKS := [["leap", "soar"], ["ally", "ward"]]
 const AFTER := {"dive": "root", "soar": "root", "ward": "form"}   ## what these ask for in a run, where it is not what the tree asks
@@ -145,7 +146,7 @@ static func other(id: String) -> String:
 	for f in FORKS: if id in f: return f[1 - f.find(id)]
 	return ""
 static func open_(id: String, known: Array, depth: int) -> bool:
-	var from: String = AFTER.get(id, Trees.SHAPE[id].from); return id not in known and other(id) not in known and (from == "" or from in known) and Trees.SHAPE[id].lv <= 4 + depth
+	var from: String = AFTER.get(id, Trees.SHAPE[id].from); return id != "form" and id not in known and other(id) not in known and (from == "" or from in known) and Trees.SHAPE[id].lv <= 4 + depth
 ## Moves you could learn next: whatever hangs off something you know. Where there are two ways, both are laid down side by side, or neither.
 static func arts(known: Array, r: RandomNumberGenerator, depth: int, n := 3) -> Array:
 	var left: Array = Trees.SHAPE.keys().filter(func(id): return open_(id, known, depth) and (other(id) == "" or open_(other(id), known, depth))); var out := []

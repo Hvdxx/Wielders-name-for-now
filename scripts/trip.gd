@@ -125,7 +125,7 @@ func _boss(land: String) -> void:
 	if land == "spire": b = game.spawn("warden", "fire", at + 90, lv); game.hud.banner("THE WARDEN", "It kept the balance, until it began to wear it", "fire")
 	else: b = Beast.new(); b.z_index = 2; game.stage.add_child(b); b.setup(game, BOSS[land], "", at + 90, lv); game.foes.append(b); game.hud.banner(b.cfg.name, b.cfg.line, b.elem)
 	var k := float(T().n) / total(); var kinder := 0.68 if land == "cinder" else 1.0 # the Kiln hits harder than its turn
-	b.top *= lerpf(0.5, 2.1, k * k * 0.6 + k * 0.4) * kinder; b.hp = b.top; b.cfg = b.cfg.duplicate(); b.cfg.dmg *= lerpf(0.62, 1.15, k) * (0.78 if land == "cinder" else 1.0) # each of them is worse than the one before
+	b.top *= lerpf(0.5, 2.1, k * k * 0.6 + k * 0.4) * kinder; b.hp = b.top; b.cfg = b.cfg.duplicate(); b.cfg.dmg *= lerpf(0.62, 1.15, k) * ({"gloam": 0.82, "cinder": 0.78}.get(land, 1.0)) # each of them is worse than the one before
 	game.boss = b; game.sfx.hit("roar", 3); game.sfx.music("boss")
 
 func tick(dt: float) -> void:
@@ -167,6 +167,7 @@ func _settle() -> void: T().hp = game.hero.team[0].hp / game.hero.team[0].max
 func _felled() -> void:
 	var land := land_of(T().n); game.boss = null; game.shots = []; game.warns = []; game.rollers = []; game.sfx.music("field"); for f in game.foes: if f.state != "dead": f.die(1)
 	if land == "spire": T().n += 1; won(); return
+	if T().n == ROOMS - 1 and "form" not in Save.run.learned[e()]: Save.run.learned[e()].append("form"); game.refresh(); game.later(1.2, func(): game.title_text(game.hero.kit.form, Elements.EVOLVED[e()]); game.sfx.hit("transform", 0); game.hud.note("%s is yours. Fill the ring, then %s" % [game.hero.kit.form.capitalize(), "press R" if not game.touch.on else "FORM"])) # whoever gets past the first of them has earned it
 	game.sfx.hit("win", 2); game.shake(14); game.flash(0.4, Elements.color(e(), 2)); game.heal(0.6); game.hud.shout("THE WAY IS OPEN", e()); game.left = T().at - 350; game.right = T().at + 350; game.spoils.scatter(game.hero.mid + Vector2(0, -20), e(), 25 + int(T().n)); T().phase = "prize"; orb = {}; _settle(); Save.write()
 func _hang() -> void: var x := clampf(game.hero.position.x + game.hero.spr.face * 70, game.left + 40, game.right - 40); orb = {"p": Vector2(x, game.floor_at(x, game.hero.position.y - 20) - 46), "t": 0.0}
 func _take() -> void:
@@ -276,7 +277,7 @@ func softer(dmg: float, from_x: float) -> float:
 	var who: Foe = null; for f in game.foes: if f.state != "dead" and (who == null or absf(f.position.x - from_x) < absf(who.position.x - from_x)): who = f
 	if who == null or absf(who.position.x - from_x) > 40: return dmg
 	if has("soaked") and who.mark == "wet": dmg *= 1 - much("soaked") / 100
-	if has("thorns"): var q := who; game.later(0.05, func(): if is_instance_valid(q) and q.state != "dead": game.glow.spikes(q.position, e(), 40, 0.8, 8); game.hurt(q, much("thorns") * (1 + int(T().n) * 0.05), e(), 40, true, game.hero.position.x, true); if q.state != "dead": q.hold(1.2))
+	if has("thorns"): var q := who; game.later(0.05, func(): if is_instance_valid(q) and q.state != "dead" and T().size(): game.glow.spikes(q.position, e(), 40, 0.8, 8); game.hurt(q, much("thorns") * (1 + int(T().n) * 0.05), e(), 40, true, game.hero.position.x, true); if q.state != "dead": q.hold(1.2))
 	return dmg
 ## The jump in the air, when there is something in it.
 func again() -> void: if has("again"): var h := game.hero; game.glow.burst(h.position, e(), 36, 280, 10, 5, 0.5); game.sfx.hit("thunder" if e() == "volt" else "wildfire", -4, 1.4); game.shake(5); _round(h.mid, 84, much("again") * game.might())

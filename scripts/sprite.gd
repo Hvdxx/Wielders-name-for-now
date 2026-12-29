@@ -26,6 +26,7 @@ var tint := Color(0, 0, 0, 0)
 var squash := 0.0
 var face := 1
 var lit := Color.WHITE
+var floor_ := INF        ## nothing of them is drawn lower than this, measured from their feet: they are in the ground, or in water
 
 func setup(name: String) -> void:
 	who = name; info = INFO[name]
@@ -38,6 +39,7 @@ func setup(name: String) -> void:
 	body.self_modulate = lit; move = ""; play("idle", 0.9, true)
 
 func play(m: String, secs: float, loop := false, restart := true) -> void:
+	if not info.moves.has(m): m = "air2" if info.moves.has("air2") else "idle" # never nothing at all
 	if move == m and not restart: length = secs; return
 	move = m; length = maxf(0.01, secs); looped = loop; t = 0.0; done = false; _show()
 
@@ -48,7 +50,8 @@ func hold(m: String, k: float) -> void:
 ## One flat colour for an impact picture; a clear one gives everything back.
 ## A thin line round the whole figure: who you are fighting.
 func rim(c: Color) -> void: body.material.set_shader_parameter("rim", c)
-func ink(c: Color) -> void: shine.visible = c.a <= 0; body.self_modulate = Color.WHITE if c.a > 0 else lit; body.material.set_shader_parameter("flat_", c)
+var inked := false
+func ink(c: Color) -> void: inked = c.a > 0; shine.visible = c.a <= 0; body.self_modulate = Color.WHITE if c.a > 0 else lit; body.material.set_shader_parameter("flat_", c)
 
 func tick(dt: float) -> void:
 	t += dt / length
@@ -63,4 +66,4 @@ func tick(dt: float) -> void:
 func _show() -> void:
 	var a = info.moves[move]; frame = mini(int(t * a[1]), int(a[1]) - 1)
 	var k := int(a[0]) + frame
-	for q in [[body, info.lit[k]], [shine, info.shine[k]]]: var f: Array = q[1]; q[0].region_rect = Rect2(f[0], f[1], f[2], f[3]); q[0].offset = Vector2(f[4], f[5]) # each frame is cut to what is in it
+	for q in [[body, info.lit[k]], [shine, info.shine[k]]]: var f: Array = q[1]; q[0].region_rect = Rect2(f[0], f[1], f[2], clampf(floor_ - f[5], 0, f[3])); q[0].visible = floor_ > f[5] and (q[0] == body or not inked); q[0].offset = Vector2(f[4], f[5]) # each frame is cut to what is in it

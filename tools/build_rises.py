@@ -1,11 +1,12 @@
 """What comes up out of the ground when an element is called hard: assets/sprites/rises.png, a row each for fire, water, grass, azure, abyss, elder and wind,
 six frames of 72 x 128 (foot 4 px above the bottom). assets/sprites/bursts.png: the same rows, six frames of 72 x 64, for what breaks out of the ground low down. And assets/sprites/trees.png: four blossom trees of 144 x 136, for Linden's grove."""
+import sys
 import math, os
 import numpy as np
 from PIL import Image
 from pixels import ramp
 from fine import Fine as Canvas, more
-from bolts import VOLT, ARC, SPARK, SPARK_X, DARK, VOID, GLOAM, GLOAM_X, SAGE, zig, bolt, fork, wisp
+from bolts import strike, VOLT, ARC, SPARK, SPARK_X, DARK, VOID, GLOAM, GLOAM_X, SAGE, zig, bolt, fork, wisp
 from build_calls import FIRE, CHARR, WAVE_, FOAM_, GREEN, THORN, TOOTH, PINK, bend, leaf, lick
 OUT = os.path.join(os.path.dirname(__file__), '../assets/sprites'); W, H = 72, 128; sin, cos, pi = math.sin, math.cos, math.pi
 GROW = (.42, .86, 1, .97, .8, .5)
@@ -57,8 +58,8 @@ def wind(c, i, D=WD): # the sky, standing on one foot
 def volt(c, i, F=VOLT, L=SPARK): # it has already happened: a tree of it, standing on its head
     X, Y = 36, 123; k = GROW[i]; r = np.random.default_rng(11 + i * 5); h = 118 if i < 4 else 118 * k
     if i == 5: [bolt(c, zig((X + z * 9 - 14, Y - z * 26), (X + z * 9 - 8, Y - z * 26 - 16), 3, 3, r), 1.1, F, L) for z in range(4)]; return
-    for s, w, a in ((-1, 1.6, 9), (1, 1.6, 9)): fork(c, (X + s * 15, Y - h * .8 * (.7 + .3 * r.random())), (X + s * 4, Y), w, r, F, L, a, 7, 2)
-    fork(c, (X + r.uniform(-6, 6), Y - h), (X, Y + 1), 4.2 if i < 3 else 2.6, r, F, L, 11, 8, 4); [bolt(c, zig((X, Y), (X + s * r.uniform(20, 32), Y - r.uniform(3, 12)), 5, 4, r), 1.5, F, L) for s in (-1, 1)]; c.ball((X, Y - 3), 6 * k, 5 * k, L, True)
+    for s in (-1, 1): strike(c, (X + s * r.uniform(8, 17), Y - h * r.uniform(.5, .8)), (X + s * 3, Y), 1.3, r, F, L, 3, .2)
+    strike(c, (X + r.uniform(-7, 7), Y - h), (X, Y + 1), 2.7 if i < 3 else 1.8, r, F, L, 7, .14); [strike(c, (X, Y), (X + s * r.uniform(18, 32), Y - r.uniform(1, 9)), 1.1, r, F, L, 2, .2) for s in (-1, 1) for _ in range(2)]; c.ball((X, Y - 3), 4 * k, 3 * k, L, True)
 def dark(c, i, D=DARK, L=GLOAM): # it stands up out of the floor, and it has hands
     X, Y = 36, 123; k = GROW[i]; h = 100 * k; t = i * .9; c.tex = 'cloth'; c.tube([(X + 3 * sin(t + z * .8) * z / 5, Y + 1 - h * z / 9) for z in range(10)], np.interp(range(10), [0, 1, 6, 9], [17, 11, 8, 1]), D[:3], base=.5); c.tex = None
     for z in range(7): s = 1 if z % 2 else -1; wisp(c, (X + s * (3 + z), Y - h * (.02 + .1 * z)), -pi / 2 + s * .22, h * (.62 - .03 * z), 5.4 - .4 * z, t * 1.6 + z * 2, D[z % 3:3 + z % 3], .9)
@@ -109,8 +110,8 @@ def b_wind(c, i, D=WD): # a small one, with a temper
 
 def b_volt(c, i, F=VOLT, L=SPARK):
     X, Y = 36, 60; k = POP[i]; r = np.random.default_rng(21 + i * 3)
-    for z in range(7): a = -pi / 2 + (z - 3) * .42 + r.uniform(-.1, .1); l = (52 - 8 * abs(z - 3)) * k * r.uniform(.75, 1); fork(c, (X, Y - 2), (X + cos(a) * l * .9, Y + sin(a) * l), 2.6 - .3 * abs(z - 3), r, F, L, 4.5, 5, 1)
-    c.ball((X, Y - 3), 7 * k, 6 * k, L, True)
+    for z in range(7): a = -pi / 2 + (z - 3) * .42 + r.uniform(-.1, .1); l = (52 - 8 * abs(z - 3)) * k * r.uniform(.75, 1); strike(c, (X, Y - 2), (X + cos(a) * l * .9, Y + sin(a) * l), 1.8 - .2 * abs(z - 3), r, F, L, 3, .17)
+    c.ball((X, Y - 2), 3.4 * k, 2.8 * k, L, True)
 def b_dark(c, i, D=DARK, L=GLOAM): # a mouth
     X, Y = 36, 60; k = POP[i]; c.tex = None; c.ball((X, Y), 27 * min(1, k), 5, D[:2]); c.ball((X, Y), 18 * min(1, k), 2.6, L, True)
     for z in range(9): u = z / 8 * 2 - 1; s = 1 if u > 0 else -1; b = (X + u * 27, Y + 1); h = (40 - 14 * abs(u)) * k; q = bend([b, (b[0] + s * 3, Y - h * .6), (X + u * 11, Y - h)], 6); c.tube(q, np.linspace(5 - 1.4 * abs(u), .4, len(q)), D[z % 2:3 + z % 2], base=.56); c.tube(q[4:], np.linspace(.9, .3, len(q) - 4), L, True) if z % 2 == 0 else None
@@ -130,13 +131,15 @@ def tree(c, n): # an old cherry, twisted, with its blossom in heavy clusters
 
 if __name__ == '__main__':
     AB, FM = more(ramp('#04101e', '#0a2c44', '#125c74', '#249ca4', '#6ce4e0', '#c4fffa')), more(ramp('#58c8cc', '#a4f8f4', '#ffffff')); PK = more(PINK)
-    R = (fire, water, grass, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: water(c, i, AB, FM), lambda c, i: grass(c, i, GREEN, PK), wind, lambda c, i: wind(c, i, GL), volt, lambda c, i: volt(c, i, ARC, SPARK_X), dark, lambda c, i: dark(c, i, VOID, GLOAM_X)); A = Image.new('RGBA', (W * 6, H * len(R)))
+    R = (fire, water, grass, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: water(c, i, AB, FM), lambda c, i: grass(c, i, GREEN, PK), wind, lambda c, i: wind(c, i, GL), volt, lambda c, i: volt(c, i, ARC, SPARK_X), dark, lambda c, i: dark(c, i, VOID, GLOAM_X)); A = Image.new('RGBA', (W * 6, H * len(R))) if not sys.argv[1:] else Image.open(f'{OUT}/rises.png').convert('RGBA'); only = {'volt': (8, 9)}.get(sys.argv[1] if sys.argv[1:] else '')
     for j, fn in enumerate(R):
+        if only and j not in only: continue
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * W, j * H))
     A.save(f'{OUT}/rises.png', optimize=True); T = Image.new('RGBA', (144 * 4, 136))
     for n in range(4): c = Canvas(144, 136); tree(c, n); c.finish(); T.paste(c.image(), (n * 144, 0))
-    LOW = (b_fire, b_water, b_grass, lambda c, i: b_fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: b_water(c, i, AB, FM), b_elder, b_wind, lambda c, i: b_wind(c, i, GL), b_volt, lambda c, i: b_volt(c, i, ARC, SPARK_X), b_dark, lambda c, i: b_dark(c, i, VOID, GLOAM_X)); L = Image.new('RGBA', (72 * 6, 64 * len(LOW)))
+    LOW = (b_fire, b_water, b_grass, lambda c, i: b_fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: b_water(c, i, AB, FM), b_elder, b_wind, lambda c, i: b_wind(c, i, GL), b_volt, lambda c, i: b_volt(c, i, ARC, SPARK_X), b_dark, lambda c, i: b_dark(c, i, VOID, GLOAM_X)); L = Image.new('RGBA', (72 * 6, 64 * len(LOW))) if not only else Image.open(f'{OUT}/bursts.png').convert('RGBA')
     for j, fn in enumerate(LOW):
+        if only and j not in only: continue
         for i in range(6): c = Canvas(72, 64); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); L.paste(im, (i * 72, j * 64))
     L.save(f'{OUT}/bursts.png', optimize=True)
     T.save(f'{OUT}/trees.png', optimize=True); print(A.size, T.size)

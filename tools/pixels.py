@@ -73,10 +73,14 @@ class Canvas:
         t = (y - B[:, 1].min()) / max(1, np.ptp(B[:, 1])); self.paint(best <= 1, base + .34 * n - .16 * t, ram, y0, x0)
     def finish(self, rim=.24, under=.2, fold=.42):
         """Settle into pixels, then: light along the upper left, dark along the lower right, and a dark seam wherever one part passes in front of another."""
-        q = FINE; H, W = self.h, self.w; cell = lambda A: A.reshape(H, q, W, q, *A.shape[2:]).swapaxes(1, 2).reshape(H, W, q * q, *A.shape[2:]); I = cell(np.where(self.a, self.id, 0)); top = np.zeros((H, W), int); most = np.zeros((H, W), int)
+        q = FINE; full = (self.h, self.w); ys, xs = np.nonzero(self.a.any(1))[0], np.nonzero(self.a.any(0))[0] # only the part with something in it
+        if not len(ys): self.C, self.A, self.G = np.zeros((*full, 3)), np.zeros(full, bool), np.zeros(full, bool); return
+        t_, l_ = max(0, ys[0] // q - 2), max(0, xs[0] // q - 2); b_, r_ = min(full[0], ys[-1] // q + 3), min(full[1], xs[-1] // q + 3); cut = lambda A: A[t_ * q:b_ * q, l_ * q:r_ * q]; a_, i_, c_, g_ = cut(self.a), cut(self.id), cut(self.c), cut(self.glow)
+        H, W = b_ - t_, r_ - l_; cell = lambda A: A.reshape(H, q, W, q, *A.shape[2:]).swapaxes(1, 2).reshape(H, W, q * q, *A.shape[2:]); I = cell(np.where(a_, i_, 0)); top = np.zeros((H, W), int); most = np.zeros((H, W), int)
         for k in range(q * q): n = (I == I[..., k:k + 1]).sum(2); b = n > most; top = np.where(b, I[..., k], top); most = np.where(b, n, most)
-        m = (I == top[..., None]) & (top[..., None] > 0); n = np.maximum(m.sum(2), 1); C = cell(self.c); mean = (C * m[..., None]).sum(2) / n[..., None]; d = np.where(m, ((C - mean[:, :, None]) ** 2).sum(-1), 9e9).argmin(2); c = np.take_along_axis(C, d[..., None, None], 2)[:, :, 0]; g = (cell(self.glow) & m).sum(2) * 2 > n; a = top > 0
-        P = np.pad(top, 1); up, lf, dn, rt = P[:-2, 1:-1], P[1:-1, :-2], P[2:, 1:-1], P[1:-1, 2:]; lit = a & ~g; seam = lit & ((up > top) | (lf > top)); c[seam] *= 1 - fold; e = lit & ~seam & ((up == 0) | (lf == 0)); c[e] += (np.array([255, 240, 214]) - c[e]) * rim; e = lit & ~seam & ((dn == 0) | (rt == 0)); c[e] *= 1 - under; self.C, self.A, self.G = c, a, g
+        m = (I == top[..., None]) & (top[..., None] > 0); n = np.maximum(m.sum(2), 1); C = cell(c_); mean = (C * m[..., None]).sum(2) / n[..., None]; d = np.where(m, ((C - mean[:, :, None]) ** 2).sum(-1), 9e9).argmin(2); c = np.take_along_axis(C, d[..., None, None], 2)[:, :, 0]; g = (cell(g_) & m).sum(2) * 2 > n; a = top > 0
+        P = np.pad(top, 1); up, lf, dn, rt = P[:-2, 1:-1], P[1:-1, :-2], P[2:, 1:-1], P[1:-1, 2:]; lit = a & ~g; seam = lit & ((up > top) | (lf > top)); c[seam] *= 1 - fold; e = lit & ~seam & ((up == 0) | (lf == 0)); c[e] += (np.array([255, 240, 214]) - c[e]) * rim; e = lit & ~seam & ((dn == 0) | (rt == 0)); c[e] *= 1 - under
+        self.C, self.A, self.G = np.zeros((*full, 3)), np.zeros(full, bool), np.zeros(full, bool); self.C[t_:b_, l_:r_] = c; self.A[t_:b_, l_:r_] = a; self.G[t_:b_, l_:r_] = g
     def _im(self, m): return Image.fromarray(np.dstack([np.clip(self.C, 0, 255) * m[..., None], m * 255]).round().astype('u1'), 'RGBA')
     def image(self): return self._im(self.A)
     def glow_image(self): return self._im(self.G)

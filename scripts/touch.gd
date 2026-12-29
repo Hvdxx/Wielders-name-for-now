@@ -37,7 +37,7 @@ func merge(input: Dictionary) -> void:
 ## Only the buttons that do something now.
 func shows(b: String) -> bool:
 	match b:
-		"next": return game.hero.team.size() > 1
+		"next": return game.hero.team.size() > 1 or game.trip != null and Save.run.earned.size() > 0
 		"form": return game.mods.can_form > 0
 		"ally": return game.mods.ally > 0 or game.mods.ward > 0
 		"great": return game.mods.great > 0

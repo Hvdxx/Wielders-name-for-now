@@ -131,7 +131,7 @@ func press(id: String) -> void:
 		"choose":
 			if id == "back": game.mode = "title"; enter("title")
 			elif id == "hearth": from = "choose"; game.mode = "hearth"; enter("hearth")
-			elif id == "begin" or id == str(chosen): game.sfx.hit("ready"); game.set_out(Kit.ORDER[chosen])
+			elif id == "begin" or id == str(chosen): game.sfx.hit("ready"); game.set_out(Kit.ORDER[chosen], holding)
 		"hearth":
 			if id == "back": game.mode = from; enter(from); return
 			var e: String = Kit.HEROES[Kit.ORDER[chosen]].elem; if not Save.meta.hearth.has(e): Save.meta.hearth[e] = {}
@@ -142,6 +142,7 @@ func press(id: String) -> void:
 			if id == "roll": game.trip.roll()
 			elif id.begins_with("card"): game.trip.choose(int(id.right(1)))
 		"options":
+			if id == "pace": Save.options.pace = float((int(Save.options.pace) + 1) % 3)
 			if id == "numbers": Save.options.numbers = not Save.options.numbers
 			if id == "smooth": Save.options.smooth = not Save.options.smooth; game.lag = 0
 			if id == "lens": Save.options.lens = not Save.options.lens
@@ -153,6 +154,7 @@ func press(id: String) -> void:
 				"back", "resume": game.mode = "play"; enter("play")
 				"tree": game.mode = "tree"; enter("tree")
 				"map": game.mode = "map"; enter("map")
+				"arm0", "arm1", "arm2": game.rearm(int(id.right(1))); Save.write()
 				"options", "help": from = "paused"; game.mode = id; enter(id)
 				"leave": game.to_title()
 				"quit":
@@ -198,7 +200,9 @@ func press(id: String) -> void:
 			elif id == "learn" or Trees.SHAPE.has(id): game.learn(tree_elem, node_)
 
 func _back() -> void: game.mode = "fire" if by_fire else "play"; enter(game.mode)
-func slide_(id: String, d: float) -> void: if id in ["music", "sound", "shake"]: Save.options[id] = snappedf(clampf(Save.options[id] + d * 0.1, 0, 1), 0.1); game.sfx.hit("select")
+func slide_(id: String, d: float) -> void:
+	if id == "pace": Save.options.pace = clampf(Save.options.pace + d, 0, 2); game.sfx.hit("select")
+	if id in ["music", "sound", "shake"]: Save.options[id] = snappedf(clampf(Save.options[id] + d * 0.1, 0, 1), 0.1); game.sfx.hit("select")
 
 func _button(id: String, r: Rect2, label := "", size := 14, c := Color("f0e6d2")) -> bool:
 	buttons.append({"id": id, "r": r}); var on := pick == id
@@ -453,6 +457,7 @@ func _over_foes() -> void:
 			draw_rect(Rect2(p + Vector2(-1, -10), Vector2(2, 5)), Color("76803a")); draw_rect(Rect2(p + Vector2(1, -11), Vector2(5, 3)), Color("a4a452"))
 		else: # a thing says what it is made of before it lands, and a ring says that it is coming for you
 			if not s.mine: for q in 12: var a := TAU * q / 12 + game.clock * 5; draw_rect(Rect2((p + Vector2(cos(a), sin(a)) * (s.get("r", 7) + 4)).round() - Vector2(1, 1), Vector2(3, 3)), Tells.RED if q % 2 else Color(0.05, 0.02, 0.04, 0.9))
+			if s.has("arrow"): Arc.draw(self, Arc.make(p - s.v.normalized() * 62, p, int(game.clock * 26), 2, 0.09), Elements.COLORS[s.elem], 1.0, 3.4); draw_set_transform(p, s.v.angle()); draw_colored_polygon(PackedVector2Array([Vector2(-4, -6), Vector2(15, 0), Vector2(-4, 6), Vector2(0, 0)]), Color.WHITE); draw_set_transform(Vector2.ZERO); continue
 			if s.mine and s.elem in ["wind", "gale"]: draw_set_transform(p, s.v.angle(), Vector2(0.42, 0.42)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-96, -73, 116, 146), Rect2((1 + int(game.clock * 15) % 2) * 240 + 92, 14, 116, 146)); draw_set_transform(Vector2.ZERO); continue # a crescent of air
 			if s.mine and not s.get("ghost", false): draw_set_transform(p, s.v.angle(), Vector2(0.44, 0.5)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-104, -20, 148, 46), Rect2((1 + int(game.clock * 14 + s.life * 7) % 2) * 240 + 84, 2 * 176 + 84, 148, 46)); draw_set_transform(Vector2.ZERO); continue # yours is a dart of the thing itself; theirs keep their dark line
 			var big_ := 1.0 if s.mine else 0.86; draw_set_transform(p, s.v.angle(), Vector2(big_, big_)); draw_texture_rect_region(Fx.sheet("shots"), Rect2(-32, -14, 48, 28), Rect2(int(game.clock * 15 + s.life * 7) % 4 * 48, maxi(0, SHOTS.find(s.elem)) * 28, 48, 28)); draw_set_transform(Vector2.ZERO)

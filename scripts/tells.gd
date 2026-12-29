@@ -4,13 +4,13 @@ class_name Tells
 ##   Tells.of("antler_a") -> {"say": "CHARGE", "do": "jump over it", ...}
 const RED := Color("ff3b30")
 const ALL := {
-	"antler_a": {"say": "CHARGE", "do": "jump over it, or dash through", "at": 0.3, "box": [30, 420, 0, 96]},
-	"antler_b": {"say": "STOMP", "do": "stay off the red marks", "at": 0.56, "box": [10, 110, 0, 80]},
-	"antler_c": {"say": "ANTLERS", "do": "back away, watch the leaves", "at": 0.46, "box": [20, 150, 0, 170]},
+	"antler_a": {"say": "CHARGE", "do": "jump over it, or dash through", "at": 0.33, "box": [30, 420, 0, 96]},
+	"antler_b": {"say": "STOMP", "do": "stay off the red marks", "at": 0.545, "box": [10, 110, 0, 80]},
+	"antler_c": {"say": "ANTLERS", "do": "back away, watch the leaves", "at": 0.45, "box": [20, 180, 0, 170]},
 	"lure_a": {"say": "BITE", "do": "dash aside", "at": 0.36, "box": [0, 170, 0, 120]},
 	"lure_b": {"say": "LIGHTS", "do": "keep moving", "at": 0.34},
-	"lure_c": {"say": "FROM BELOW", "do": "get off the red mark", "at": 0.5},
-	"kiln_a": {"say": "BOTH FISTS", "do": "back away, then jump the wave", "at": 0.57, "box": [-40, 130, 0, 90]},
+	"lure_c": {"say": "FROM BELOW", "do": "watch the wake, get off the mark", "at": 0.55},
+	"kiln_a": {"say": "BOTH FISTS", "do": "back away, then jump the wave", "at": 0.555, "box": [-40, 140, 0, 90]},
 	"kiln_b": {"say": "FALLING COALS", "do": "keep walking", "at": 0.42},
 	"kiln_c": {"say": "THE DOOR IS OPEN", "do": "get behind it and hit it now", "at": 0.4, "till": 0.88, "box": [20, 200, 24, 118]},
 	"roc_a": {"say": "DIVE", "do": "dash under it", "at": 0.32, "box": [0, 240, -60, 60]},
