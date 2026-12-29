@@ -111,7 +111,7 @@ def decor():
 
 # ---- the signs of the elements
 def sign(e, n):
-    if n > 8: c = Fine(n + 2, n + 2); crest(c, e, n / 2 + 1, n / 2 + 1, n / 2 - .6); c.finish(.2, .2, .5); im = c.image(); im.alpha_composite(c.glow_image()); return edged(im)
+    if n > 8 or e in ('volt', 'arc', 'dark', 'void'): c = Fine(n + 2, n + 2); crest(c, e, n / 2 + 1, n / 2 + 1, n / 2 - .6); c.finish(.2, .2, .5); im = c.image(); im.alpha_composite(c.glow_image()); return edged(im)
     if e == 'azure': q = np.asarray(sign('fire', n)).copy(); q[..., :3] = q[..., [2, 1, 0]]; return Image.fromarray(q)  # the same flame, hotter
     """One element's sign, n pixels wide and tall, everything in proportion."""
     c = Canvas(n, n); u = n / 16; P = lambda *q: [(x * u, y * u) for x, y in q]; F = lambda h: np.array([ramp(h)[0]] * 2); T = lambda q, w, r: c.tube(P(*q), [max(.42, v * u) for v in w], r)
@@ -141,8 +141,8 @@ def edged(im): # a dark line round it, whatever it stands on
     q = np.zeros((*a.shape, 4), 'u1'); q[g] = (18, 12, 26, 255); o = Image.fromarray(q); o.alpha_composite(im); return o
 def signs():
     """signs.png: a column for each element, a row for each size, and the same again in grey for what you do not have yet."""
-    S = Image.new('RGBA', (8 * 28, 2 * 28 * 3))
-    for i, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder', 'wind', 'gale')):
+    S = Image.new('RGBA', (12 * 28, 2 * 28 * 3))
+    for i, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder', 'wind', 'gale', 'volt', 'arc', 'dark', 'void')):
         for j, n in enumerate(SIZES): im = sign(e, n); S.paste(im, (i * 28, j * 28)); a = np.asarray(im).astype(float).copy(); l = a[..., :3].mean(-1, keepdims=True); a[..., :3] = l * .42 + np.array([20, 18, 28]); S.paste(Image.fromarray(a.clip(0, 255).astype('u1')), (i * 28, (j + 3) * 28))
     return S
 
@@ -206,6 +206,7 @@ def altar(e):
 
 if __name__ == '__main__':
     c = Set(110, 88); gate(c, 55, 84); c.finish(); q = c.image(); q.alpha_composite(c.glow_image()); q.save(f'{O}/gate.png', optimize=True)
+    if sys.argv[1:] == ['signs']: signs().save(f'{O}/signs.png', optimize=True); sys.exit()
     a, b = decor(); a.save(f'{O}/decor.png', optimize=True); b.save(f'{O}/decor_glow.png', optimize=True); signs().save(f'{O}/signs.png', optimize=True)
     for e in ('fire', 'water', 'grass', 'wind', 'braid'): a, g_ = altar(e); a.save(f'{O}/altar_{e}.png', optimize=True); g_.save(f'{O}/altar_{e}_glow.png', optimize=True)
     c = camp(); a = c.image(); a.alpha_composite(c.glow_image()); a.save(f'{O}/camp.png', optimize=True); S = Image.new('RGBA', (40 * N, 56))

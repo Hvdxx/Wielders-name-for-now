@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from pixels import ramp
 from fine import Fine as Canvas, more
+from bolts import VOLT, ARC, SPARK, SPARK_X, DARK, VOID, GLOAM, GLOAM_X, SAGE, zig, bolt, fork, wisp
 from build_calls import FIRE, CHARR, WAVE_, FOAM_, THORN, GREEN, bend, leaf, lick
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../assets/sprites'); W, H = 96, 112; sin, cos, pi = np.sin, np.cos, np.pi; UP = (.62, 1, 1, 1, 1.1)
 def pt(x, y): return np.array([x, y], float)
@@ -33,9 +34,20 @@ def wind(c, i, Q=more(ramp('#4a3f66', '#7a6c98', '#b4a4b4', '#ecdccc', '#ffffff'
             a = t * sp + z * 2 * pi / n; d = pt(cos(a) * .62, sin(a)); e = pt(-sin(a) * .62, cos(a)) * sp; b_ = m + d * r0 * k; c.poly([b_, m + d * L * .55 * k + e * 9, m + d * L * k + e * 15, m + d * L * .72 * k + e * 3, m + d * L * .4 * k - e * 2], ram, curve=True, base=.5 + .08 * lay)
     c.tex = None; [c.tube([m + pt(cos(a) * .62, sin(a)) * R * k for a in np.linspace(t * 3 + o, t * 3 + o + 1.3, 9)], np.interp(range(9), [0, 5, 8], [.2, 1.1, .2]), lit, True) for R, o in ((44, 0), (44, 3.1), (30, 1.5), (30, 4.6))]
 
+def volt(c, i, F=VOLT, L=SPARK): # a net of it, strung between two points, and it is live
+    k = UP[i]; r = np.random.default_rng(31 + i * 7); a, b = pt(56, 104 - 92 * k), pt(60, 104)
+    for x in (-1, 0, 1): P = [a + (b - a) * u + pt(17 * sin(u * pi) + x * 9, 0) + pt(r.uniform(-4, 4), r.uniform(-2, 2)) for u in np.linspace(0, 1, 9)]; bolt(c, P, 2.4 if x == 0 else 1.6, F, L)
+    for z in range(6): y = 104 - 92 * k * (.12 + .15 * z); m = 58 + 17 * sin(pi * (.12 + .15 * z)); bolt(c, zig((m - 14, y + r.uniform(-4, 4)), (m + 14, y + r.uniform(-4, 4)), 4, 4, r), 1.1, F, L)
+    [c.ball(q, 4, 4, L, True) for q in (a, b)]; [bolt(c, zig(q, q + pt(r.uniform(-14, 16), r.uniform(-8, 6)), 3, 3, r), .9, F, L) for q in (a, b) for _ in range(2)]
+def dark(c, i, D=DARK, L=GLOAM): # a door, and it opens inward
+    k = UP[i]; t = i * 1.1; c.tex = 'cloth'; q = lambda u, o: pt(60 + o + 5 * sin(u * 4 + t), 106 - 96 * k * u); c.poly([q(0, -16), q(.4, -15), q(.8, -10), q(1, 0), q(.8, 11), q(.4, 15), q(0, 16)], D[:3], curve=True, base=.42); c.tex = None
+    for z in range(9): u = z / 8; s = 1 if z % 2 else -1; wisp(c, q(u * .85, s * 13 * (1 - u * .6)), -pi / 2 + s * .5, 30 * k, 4.4, t * 1.4 + z * 1.7, D[1:4], .8)
+    c.poly([q(.1, -7), q(.5, -8), q(.9, 0), q(.5, 8), q(.1, 7)], ramp('#050208', '#0c0516', '#140a24'), curve=True, base=.4); P = [q(.1, -7), q(.5, -8), q(.9, 0), q(.5, 8), q(.1, 7)]; c.tube(P, [.6, 1.1, .8, 1.3, .6], L, True)
+    [c.tube([q(.3 + .16 * z, 6), q(.34 + .16 * z, 15), q(.30 + .16 * z, 21)], [2, 1.3, .3], D[2:5], base=.62) for z in range(4)]
+
 if __name__ == '__main__':
-    AZ = ramp('#7ab0ff', '#e0f0ff', '#ffffff'); GL = more(ramp('#34205e', '#6844b0', '#a488ec', '#dccaff', '#ffffff')); AB = more(ramp('#04142c', '#0a3c58', '#127890', '#34c4cc', '#a0fcf4')); PK = more(ramp('#6a3048', '#a85070', '#dc88a4', '#f8c0cc', '#fff0f0')); GB = more(ramp('#2a1a14', '#54341e', '#8c5c2c', '#d49c48', '#f0cc80'))
-    R = (fire, water, grass, wind, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1], AZ), lambda c, i: water(c, i, AB), lambda c, i: grass(c, i, GB, PK), lambda c, i: wind(c, i, GL, ramp('#dccaff', '#ffffff', '#ffffff'))); A = Image.new('RGBA', (W * 5, H * len(R)))
+    AZ = ramp('#7ab0ff', '#e0f0ff', '#ffffff'); GL = SAGE; AB = more(ramp('#04142c', '#0a3c58', '#127890', '#34c4cc', '#a0fcf4')); PK = more(ramp('#6a3048', '#a85070', '#dc88a4', '#f8c0cc', '#fff0f0')); GB = more(ramp('#2a1a14', '#54341e', '#8c5c2c', '#d49c48', '#f0cc80'))
+    R = (fire, water, grass, wind, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1], AZ), lambda c, i: water(c, i, AB), lambda c, i: grass(c, i, GB, PK), lambda c, i: wind(c, i, GL, ramp('#dcf4ec', '#ffffff', '#ffffff')), volt, lambda c, i: volt(c, i, ARC, SPARK_X), dark, lambda c, i: dark(c, i, VOID, GLOAM_X)); A = Image.new('RGBA', (W * 5, H * len(R)))
     for j, fn in enumerate(R):
         for i in range(5): c = Canvas(W, H); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * W, j * H))
     A.save(f'{OUT}/guards.png', optimize=True); print(A.size, os.path.getsize(f'{OUT}/guards.png') // 1024, 'KB')

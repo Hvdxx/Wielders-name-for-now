@@ -7,12 +7,13 @@ import math, os
 import numpy as np
 from PIL import Image
 from pixels import ramp
+from bolts import VOLT, SPARK, DARK, GLOAM, COPPER, zig, bolt, wisp
 from fine import Fine as Canvas, more
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites'); sin, cos, pi = math.sin, math.cos, math.pi
 COAL = more(ramp('#1c1014', '#3a1c1a', '#64281c', '#9c3c1e')); HOT = ramp('#f07020', '#ffb648', '#fff0b8'); FLAME = more(ramp('#8c1e14', '#d8401a', '#ff7c22', '#ffb648', '#ffe490'))
 ICE = more(ramp('#1c4a7c', '#3488c0', '#74c4e8', '#c0eefc', '#ffffff')); COLD = ramp('#8cdcf8', '#dcf8ff', '#ffffff')
 HUSK = more(ramp('#3a2416', '#64401f', '#96652e', '#c89244', '#eac878')); PINK = more(ramp('#7c2c48', '#b84c70', '#ec88a4', '#ffc0cc', '#fff0f0')); LIFE = ramp('#d8d868', '#f8f0a8', '#ffffe8'); LEAF = more(ramp('#28341e', '#4c5a2a', '#7c8a3c', '#b4b860'))
-QUILL = more(ramp('#4a3870', '#8468b8', '#c4b0e8', '#f4ecff', '#ffffff')); GOLD = more(ramp('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e')); BARK = more(ramp('#17100e', '#33231b', '#553b29', '#7c5a3c', '#a07c54')); STONE = more(ramp('#1c2030', '#343c50', '#586478', '#8c98a8', '#c4ccd4'))
+QUILL = more(ramp('#34565c', '#6c9c9c', '#b0d8d0', '#eefaf4', '#ffffff')); GOLD = more(ramp('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e')); BARK = more(ramp('#17100e', '#33231b', '#553b29', '#7c5a3c', '#a07c54')); STONE = more(ramp('#1c2030', '#343c50', '#586478', '#8c98a8', '#c4ccd4'))
 
 def ember(c, x, y, s, f):
     a = f * pi / 3
@@ -36,7 +37,12 @@ def feather(c, x, y, s, f):
     for d, m in ((1, 4.6), (-1, 5.4)):
         for i in range(8): t = -6 + i * 2.3; w = m * sin(pi * min(1, (i + 1.4) / 9.2)) ** .8; c.poly([S(t, 0), S(t + 2.6, d * w * .7), S(t + 5.2, d * w), S(t + 3.2, 0)], QUILL if i % 2 else QUILL[1:], base=.5 + .16 * (d < 0))
     c.tube([S(-14, .4), S(-6, 0), S(4, 0), S(13, 0)], [.7 * s, .8 * s, .6 * s, .25], GOLD); c.tube([S(9, -1.5), S(14.5, 0)], [.9 * s, .3], ramp('#e4d8ff', '#ffffff', '#ffffff'), True)
-KIND = (ember, tear, seed, feather)
+def cell(c, x, y, s, f): # a stone that lightning went into and did not come out of
+    r = np.random.default_rng(f % 6 + 2); B = [(-7, 3), (-4, -7), (1, -11), (6, -5), (7, 4), (2, 10), (-4, 9)]; P = [(x + a * s, y + b * s) for a, b in B]; c.tex = 'stone'; c.poly(P, COPPER[:4], base=.55); c.tex = None; c.poly([(x - 3 * s, y + 5 * s), (x - 2 * s, y - 5 * s), (x + 2 * s, y - 7 * s), (x + 4 * s, y + 2 * s), (x + 1 * s, y + 7 * s)], VOLT[2:5], base=.6); c.tube([(x + a * s, y + b * s) for a, b in ((1, -6), (-1, -1), (2, 0), (0, 6))], [.8 * s, 1.0 * s, 1.0 * s, .4], SPARK, True)
+    for _ in range(2 if s > .8 else 1): g = r.uniform(0, 6.28); p = np.array([x + cos(g) * 7 * s, y + sin(g) * 8 * s]); bolt(c, zig(p, p + np.array([cos(g), sin(g)]) * 7 * s, 3, 2 * s, r), .7 * s, VOLT, SPARK)
+def pearl(c, x, y, s, f): # black, and it is looking at you
+    a = f * pi / 3; [wisp(c, (x + z * 5 * s, y - 2 * s), -pi / 2 + z * .3, 14 * s, 2.6 * s, a + z * 2, DARK[1:4]) for z in (-1, 0, 1)]; c.ball((x, y + 1 * s), 8.4 * s, 8.4 * s, DARK[3:], base=.6); c.ball((x + .7 * s, y + 1.6 * s), 7.3 * s, 7.3 * s, DARK[:3], base=.5); c.ball((x - 3 * s, y - 2.4 * s), 1.5 * s, 1.2 * s, GLOAM, True); c.tube([(x + (1 + 4.6 * cos(q)) * s, y + (2 + 4.6 * sin(q)) * s) for q in np.linspace(.2 + a * .5, 1.8 + a * .5, 7)], [.3, .6, .8, .8, .6, .4, .3], GLOAM, True)
+KIND = (ember, tear, seed, feather, cell, pearl)
 
 def hold(e, full):
     c = Canvas(72, 60); r = np.random.default_rng(3 + e); g = 57.
@@ -54,7 +60,7 @@ def hold(e, full):
     c.finish(); return c
 
 if __name__ == '__main__':
-    A = Image.new('RGBA', (320, 160)); B = Image.new('RGBA', (144, 240))
+    A = Image.new('RGBA', (320, 240)); B = Image.new('RGBA', (144, 360))
     for e, fn in enumerate(KIND):
         for f in range(8): c = Canvas(40, 40); fn(c, 20, 22, 1.0 if f < 6 else .56, f if f < 6 else (f - 6) * 3); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (f * 40, e * 40))
         for k in (0, 1): c = hold(e, k == 0); im = c.image(); im.alpha_composite(c.glow_image()); B.paste(im, (k * 72, e * 60))

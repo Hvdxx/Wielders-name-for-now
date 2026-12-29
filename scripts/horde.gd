@@ -40,6 +40,9 @@ var t := 0.0
 var gap := 1.4           ## a breath between waves
 var next_ := 0.0
 var done := false
+var wide := WIDE         ## a room of a run is a little smaller
+var hard := false        ## and some of them are worse
+var land := ""
 var chief: Foe = null    ## who leads the last of them
 
 func begin(g: Game, d: Dictionary) -> Horde:
@@ -53,11 +56,12 @@ func tick(dt: float) -> void:
 	if killed >= W.n:
 		wave += 1; sent = 0; killed = 0; gap = 1.8
 		if wave >= waves.size(): done = true
-		else: game.sfx.hit("roar", -2, 1.2); game.hud.shout("WAVE %d" % (wave + 1), elem); game.heal(0.12)
+		else: game.sfx.hit("roar", -2, 1.2); game.hud.shout("WAVE %d" % (wave + 1), elem); game.heal(0.12 if land == "" else 0.05)
 func _send(W: Dictionary) -> void:
-	next_ = 0.09; sent += 1; var side := 1.0 if randf() < 0.5 else -1.0; var x: float = clampf(game.hero.position.x + side * randf_range(130, 300), at - WIDE + 24, at + WIDE - 24); if absf(x - game.hero.position.x) < 110: x = clampf(game.hero.position.x - side * randf_range(130, 300), at - WIDE + 24, at + WIDE - 24)
-	var e: String = elem if randf() < [0.75, 0.4, 0.3][mini(wave, 2)] and elem != "wind" else Elements.BASE.pick_random()
-	if wave == waves.size() - 1 and sent == W.n: chief = game.spawn("brute", e, x, level + 1); chief.embolden(1.7); game.sfx.hit("roar", 1, 0.9); game.hud.shout("THEIR CHIEF", e); return
+	next_ = 0.09; sent += 1; var side := 1.0 if randf() < 0.5 else -1.0; var x: float = clampf(game.hero.position.x + side * randf_range(130, 300), at - wide + 24, at + wide - 24); if absf(x - game.hero.position.x) < 110: x = clampf(game.hero.position.x - side * randf_range(130, 300), at - wide + 24, at + wide - 24)
+	var e: String = elem if randf() < [0.75, 0.5, 0.4][mini(wave, 2)] else (Elements.BASE if land not in ["spire", "sky"] else ["fire", "water", "grass", "wind", "volt", "dark"]).pick_random(); if e not in Elements.FOES: e = Elements.BASE.pick_random()
+	if hard and sent in [3, 8, 13] and wave < 2: var r2 := game.spawn("reaver", e, x, level); game.sfx.hit("roar", -4, 1.5); game.tip_guard(); r2.rest = 0.8; return
+	if wave == waves.size() - 1 and sent == W.n and (land == "" or hard or waves.size() > 2): chief = game.spawn("brute", e, x, level + 1); chief.embolden(1.7); game.sfx.hit("roar", 1, 0.9); game.hud.shout("THEIR CHIEF", e); return
 	if sent in REAVERS[mini(wave, 2)] and level > 2: var r_ := game.spawn("reaver", e, x, level); game.sfx.hit("roar", -4, 1.5); game.tip_guard(); r_.rest = 1.2; return
 	game.spawn(who(level, randf()), e, x, level).thin(MOB)
 func fell(_f: Foe) -> void: killed += 1
@@ -66,6 +70,6 @@ func _draw() -> void: # the ways out, shut
 	if game == null: return
 	var C: Array = Elements.COLORS[elem]; var up := clampf(t * 2.4, 0, 1)
 	for s in [-1, 1]:
-		var x: float = at + s * WIDE; if absf(x - game.cam.x - 320) > 380: continue
+		var x: float = at + s * wide; if absf(x - game.cam.x - 320) > 380: continue
 		var y := float(game.world.ground(x)); draw_texture_rect(Game.haze, Rect2(x - 60, y - 190, 120, 220), false, Color(C[2], 0.35 * up))
 		for i in 11: var h := (150.0 + 34 * sin(i * 2.3 + t * 3)) * up; var q: float = x + (i - 5) * 4.0; for l in 3: var hh: float = h * [1.0, 0.72, 0.4][l]; draw_primitive(PackedVector2Array([Vector2(q - 5 + l, y + 4), Vector2(q + 3 * sin(t * 5 + i), y - hh), Vector2(q + 5 - l, y + 4)]), PackedColorArray([Color(C[l], 0.85), Color(C[l + 1], 0.5), Color(C[l], 0.85)]), PackedVector2Array())

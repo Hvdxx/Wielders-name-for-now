@@ -1,6 +1,7 @@
 class_name Sfx
 extends Node
 ## Every sound by name: sfx.hit("fire"). Music crosses over by itself: sfx.music("boss").
+const VOICE := {"fire": "fire", "water": "splash", "grass": "leaf", "wind": "gust", "volt": "zap", "dark": "gloom"}  ## the sound each element makes
 var pool: Array[AudioStreamPlayer] = []
 var tracks := {}
 var now := ""

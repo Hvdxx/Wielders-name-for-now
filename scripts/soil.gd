@@ -7,7 +7,7 @@ func _process(_dt: float) -> void: queue_redraw()
 func _draw() -> void:
 	if game == null: return
 	var o := Vector2.ZERO
-	for p in game.patches + game.world.wild: if p.t > 0 and absf(p.p.x - game.cam.x - 320) < 360: _ground(p, o, Elements.color({"burning": "fire", "wet": "water", "rooted": "grass", "swept": "wind"}[p.kind], 2))
+	for p in game.patches + game.world.wild: if p.t > 0 and absf(p.p.x - game.cam.x - 320) < 360: _ground(p, o, Elements.color(Game.of_(p.kind), 2))
 
 func _ground(p: Dictionary, o: Vector2, c: Color) -> void:
 	if p.has("deep"): _deep(p, o); return
@@ -28,5 +28,9 @@ func _deep(p: Dictionary, o: Vector2) -> void:
 				var w := sin(x * 0.16 + t * 3.2) * 1.4; var h := (5 * minf(1, u * 3) + w) * k; draw_rect(Rect2(X, Y - h, 3, h + 3), Color(C[0], 0.8)); draw_rect(Rect2(X, Y - h, 3, h * 0.6), Color(C[1], 0.8)); draw_rect(Rect2(X, Y - h, 3, 1), C[3] if n > 0.4 else C[2]); if n > 0.86: draw_rect(Rect2(X, Y - h - 4 - 14 * fmod(t * 0.7 + n * 9, 1.0), 2, 2), C[2])
 			"swept": # nothing on it will lie still
 				var q := fmod(t * 1.3 + n * 7, 1.0); var a := t * 7 + x * 0.21; draw_rect(Rect2(X, Y - 1, 3, 2), Color(C[1], 0.7)); draw_rect(Rect2(X + cos(a) * 5, Y - 2 - q * 24 * u * k, 4, 1), Color(C[3 if i % 3 else 2], (1 - q) * k)); if n > 0.8: draw_rect(Rect2(X + cos(a) * 9, Y - 6 - 6 * sin(a), 5, 2), C[2])
+			"shocked": # it runs about in the ground looking for a way out
+				draw_rect(Rect2(X, Y - 1, 3, 3), Color(C[0], 0.8 * k)); var z := floorf(t * 12); var a := Aura.h(floorf(x / 9) + z); if a > 0.55: var y0 := Y - 2 - 9 * Aura.h(x + z) * u; draw_rect(Rect2(X, y0, 3, 2), C[2]); draw_rect(Rect2(X + 1, y0, 1, 2), C[3])
+			"cursed": # the light does not reach it
+				draw_rect(Rect2(X, Y - 2, 3, d + 4), Color(0.03, 0.01, 0.07, 0.92 * k)); var h := (4 + 12 * n) * u * (0.6 + 0.4 * sin(t * 2.4 + x * 0.3)) * k; draw_rect(Rect2(X, Y - h, 3, h), Color(C[0], 0.85)); draw_rect(Rect2(X + 1, Y - h, 1, h * 0.6), C[1]); if n > 0.84: draw_rect(Rect2(X, Y - h - 3 - 10 * fmod(t * 0.4 + n * 7, 1.0), 2, 2), C[2])
 			_: # grass to the knee, and flowers in it
 				var h := (3 + 8 * n) * minf(1, u * 2.4) * k; var b := roundf(sin(t * 1.6 + x * 0.12) * 1.6); draw_rect(Rect2(X, Y - h, 2, h + 1), Color("4c5a30") if i % 2 else Color("76803a")); draw_rect(Rect2(X + b, Y - h - 1, 2, 3), Color("a4a452")); if n > 0.72: draw_rect(Rect2(X + b - 2, Y - h - 3, 6, 3), Color("f4b4c4")); draw_rect(Rect2(X + b - 1, Y - h - 4, 4, 5), Color("ffe4e8")); draw_rect(Rect2(X + b, Y - h - 2, 2, 1), Color("ffd86a"))

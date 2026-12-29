@@ -17,6 +17,7 @@ const ALL := {
 	"roc_b": {"say": "GALE", "do": "get behind it", "at": 0.2},
 	"roc_c": {"say": "FEATHERS", "do": "stand in a gap", "at": 0.5},
 	"swipeR": {"say": "SWEEP", "do": "back away", "at": 0.42, "box": [0, 112, 0, 112]}, "smash": {"say": "SMASH", "do": "back away", "at": 0.6, "box": [-14, 108, 0, 60]},
+	"sky": {"say": "FROM THE SKY", "do": "keep moving, between the marks", "at": 0.4}, "graves": {"say": "HANDS", "do": "do not stand still", "at": 0.4},
 	"orbs": {"say": "ORBS", "do": "find a gap", "at": 0.42}, "rain": {"say": "RAIN", "do": "stay off the red marks", "at": 0.42}, "leap": {"say": "LEAP", "do": "move, then jump the wave", "at": 0.6},
 	"vents": {"say": "THE GROUND OPENS", "do": "stand between the red marks", "at": 0.12}, "closing": {"say": "IT CLOSES IN", "do": "get out before it meets", "at": 0.2}, "cage": {"say": "IT CLOSES IN", "do": "get out before it meets", "at": 0.2}, "gap": {"say": "EVERYWHERE", "do": "stand in the gold light", "at": 0.12},
 	"feed": {"say": "IT CALLS ITS YOUNG", "do": "kill them, they heal it", "at": 0.56}, "dark": {"say": "LIGHTS OUT", "do": "watch for its lantern", "at": 0.3}, "pull": {"say": "UNDERTOW", "do": "run the other way", "at": 0.1}, "coals": {"say": "THREE BLOWS", "do": "jump each wave", "at": 0.4, "box": [-40, 130, 0, 90]}, "storm": {"say": "WHIRLWINDS", "do": "jump them", "at": 0.15},

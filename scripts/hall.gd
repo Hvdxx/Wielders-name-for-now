@@ -27,7 +27,7 @@ var quiet := 10.0         ## how much longer you are left alone with the riddle
 var due := 0              ## how many are still to come in
 var keeper: Foe = null
 var index := 0            ## which shrine this is
-func lv() -> int: return maxi(1, mini(Save.run.level, game.world.foe_level(back_to) + 2 + int(Save.run.depth.get(str(data.at), 0))))
+func lv() -> int: return Trip.foes(int(Save.run.trip.n)) if game.trip != null else maxi(1, mini(Save.run.level, game.world.foe_level(back_to) + 2 + int(Save.run.depth.get(str(data.at), 0))))
 ## Somebody in here wants a fight.
 func busy() -> bool: return won_t < 0 if duel else due > 0 or game.foes.any(func(q): return q.state != "dead")
 var rival: Rival = null
@@ -81,17 +81,21 @@ func strike() -> void:
 ## Two people, one room. When it is over there is a third set of footprints on the way out.
 func _duel(dt: float) -> void:
 	t += dt; game.world.extra = []; queue_redraw(); if won_t >= 0: won_t += dt
-	if rival == null and won_t < 0 and t > 0.5: rival = Rival.new(); rival.z_index = 2; game.stage.add_child(rival); rival.setup(game, data.who, "", X + 430, maxi(Kit.RIVALS[data.who].lv, mini(Save.run.level, Kit.RIVALS[data.who].lv + 5))); game.foes.append(rival); game.boss = rival; game.sfx.music("boss")
+	if rival == null and won_t < 0 and t > 0.5: rival = Rival.new(); rival.z_index = 2; game.stage.add_child(rival); rival.setup(game, data.who, "", X + 430, maxi(Kit.RIVALS[data.who].lv, mini(Save.run.level, Kit.RIVALS[data.who].lv + 5)) if game.trip == null else lv()); game.foes.append(rival); game.boss = rival; game.sfx.music("boss")
 	if rival and rival.state == "dead" and won_t < 0:
-		won_t = 0.0; game.boss = null; Save.run.allies.append(data.who); game.hero.join(data.who); game.refresh(); game._heal_all(); Save.write(); game.sfx.music("field"); game.sfx.hit("win", 2); game.flash(0.5, Elements.color(data.elem, 2)); game.shots = []; game.warns = []; game.rollers = []
-		game.hud.prize = {"b": {"gift": data.name, "elem": data.elem, "name": "", "gives": "\"%s\"" % Kit.RIVALS[data.who].won, "more": "%s walks with you. Q and E to trade places" % data.name.capitalize()}, "t": -1.0}
+		won_t = 0.0; game.boss = null; _beaten(); game.refresh(); game._heal_all(); Save.write(); game.sfx.music("field"); game.sfx.hit("win", 2); game.flash(0.5, Elements.color(data.elem, 2)); game.shots = []; game.warns = []; game.rollers = []
+		game.hud.prize = {"b": {"gift": data.name, "elem": data.elem, "name": "", "gives": "\"%s\"" % Kit.RIVALS[data.who].won, "more": "%s walks with you. Q and E to trade places" % data.name.capitalize() if game.trip == null else "They leave you something of your own"}, "t": -1.0}
 	var p := game.hero.position - position; game.hud.near = "door" if won_t > 0.5 and p.x < DOOR + 34 and p.y > 110 else "" # even up on stilts, or on the wing
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
+
+func _beaten() -> void:
+	if game.trip != null: Save.run.trip.beat = true; return
+	Save.run.allies.append(data.who); game.hero.join(data.who)
 
 ## A proving: a crowd, to learn the weight of it, and then whoever had it last.
 func _prove(dt: float) -> void:
 	t += dt; rest_ -= dt; game.world.extra = []; queue_redraw(); if won_t >= 0: won_t += dt
-	var live := game.foes.filter(func(q): return q.state != "dead").size(); var e: String = data.elem; var n: int = data.arm; var foe_: String = {"fire": "water", "water": "grass", "grass": "fire", "wind": ["fire", "water", "grass"][n % 3]}[e]
+	var live := game.foes.filter(func(q): return q.state != "dead").size(); var e: String = data.elem; var n: int = data.arm; var foe_: String = {"fire": "water", "water": "grass", "grass": "fire", "wind": ["fire", "water", "grass"][n % 3], "volt": ["water", "fire", "dark"][n % 3], "dark": ["grass", "volt", "water"][n % 3]}[e]
 	if game.opts.has("reveal") and t > 1.0 and won_t < 0: won_t = 0.0; due = 0
 	if won_t < 0 and rest_ <= 0:
 		if due > 0 and live < 7: due -= 1; rest_ = 0.16; game.spawn(Horde.who(lv_(), randf()), Elements.BASE.pick_random(), position.x + clampf((game.hero.position.x - position.x) + (1 if randf() < 0.5 else -1) * randf_range(120, 330), 60, 590), lv_()).thin(Horde.MOB)
@@ -101,18 +105,22 @@ func _prove(dt: float) -> void:
 	if won_t < 0 and randf() < dt * 20: game.glow.bits.append([position.x + randf_range(0, 640), 300.0, randf_range(-10, 10), randf_range(-70, -20), 2.6, 2.6, 2.0, e, -6.0, 0.2])
 	var p := game.hero.position - position; game.hud.near = "door" if won_t > 3.0 and p.x < DOOR + 34 and p.y > 110 else ""
 	if game.hud.near == "door" and game.input.get("use", false): game.leave_hall()
-func lv_() -> int: return maxi(1, Save.run.level)
+func lv_() -> int: return Trip.foes(int(Save.run.trip.n)) + 1 if game.trip != null else maxi(1, Save.run.level)
 
 func _done() -> void:
 	won_t = 0.0; stage_ = "keeper"; rest_ = 3.4; due = 0; for q in game.foes: if q.state != "dead": q.die(1)
+	if game.trip != null: _riddle_done(); return
 	Save.run.boons.append(data.boon); Save.write(); game.refresh(); var B: Dictionary = Puzzle.BOONS[data.boon]; game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.prize = {"b": {"gift": B.name, "elem": data.elem, "name": "", "gives": B.gives, "more": "It works while you play %s" % Kit.HEROES[Kit.ORDER[Elements.ALL.find(data.elem)]].name.capitalize()}, "t": -0.6}
 	for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
 	game._heal_all()
 
+func _riddle_done() -> void:
+	game.sfx.hit("win", 2); game.shake(8); game.flash(0.5, Elements.color(data.elem, 2)); game.hud.shout("IT IS OPEN", data.elem); game.heal(0.3); for i in 5: game.later(i * 0.16, func(): var x := position.x + 170 + i * 80.0; game.glow.spikes(Vector2(x, Puzzle.FLOOR), data.elem, 44, 1.2); game.glow.burst(Vector2(x, 250), data.elem, 14, 200, 80))
+
 ## One thing after another. Nothing in here is given away.
 func _stages(dt: float) -> void:
 	rest_ -= dt; var live := game.foes.filter(func(q): return q.state != "dead").size(); if rest_ > 0: return
-	if due > 0 and live < 7: due -= 1; rest_ = 0.14; var x := position.x + clampf((game.hero.position.x - position.x) + (1 if randf() < 0.5 else -1) * randf_range(120, 330), 90, 600); game.spawn(Horde.who(lv(), randf()), data.elem if data.elem != "wind" and randf() < 0.6 else Elements.BASE.pick_random(), x, lv()).thin(Horde.MOB); return
+	if due > 0 and live < 7: due -= 1; rest_ = 0.14; var x := position.x + clampf((game.hero.position.x - position.x) + (1 if randf() < 0.5 else -1) * randf_range(120, 330), 90, 600); game.spawn(Horde.who(lv(), randf()), data.elem if data.elem in Elements.BASE and randf() < 0.6 else Elements.BASE.pick_random(), x, lv()).thin(Horde.MOB); return
 	match stage_:
 		"ambush": if live == 0 and due == 0: stage_ = "puzzle" if not puz.solved else "keeper"; rest_ = 1.0; if stage_ == "puzzle": game.hud.shout("NOW THE RIDDLE", data.elem); show_t = -1.2
 		"puzzle": # it does not leave you alone with it for long, except where you have to climb

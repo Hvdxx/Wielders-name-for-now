@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from pixels import ramp
 from fine import Fine as Canvas, more
+from bolts import VOLT, ARC, SPARK, SPARK_X, DARK, VOID, GLOAM, GLOAM_X, SAGE, zig, bolt, fork, wisp
 from build_calls import FIRE, CHARR, WAVE_, FOAM_, GREEN, THORN, TOOTH, PINK, bend, leaf, lick
 OUT = os.path.join(os.path.dirname(__file__), '../assets/sprites'); W, H = 72, 128; sin, cos, pi = math.sin, math.cos, math.pi
 GROW = (.42, .86, 1, .97, .8, .5)
@@ -40,7 +41,7 @@ def grass(c, i, G=GREEN, P=None): # roots, thorns first, wound round one another
     c.tex = 'moss'; c.cloud([(X - 20 + z * 6.6, Y, 4 + sin(z * 2)) for z in range(7)], G[1:], .5); c.tex = None
     if P is not None: [bloom(c, X + sin(z * 2.4) * 16, Y - h * (.2 + z * .14), 4.6 * k, P) for z in range(5)]
 
-WD, GL = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')), more(ramp('#1c1038', '#442c78', '#7a58b8', '#b498e4', '#e4d4fc', '#ffffff'))
+WD, GL = more(ramp('#6c6080', '#a498ac', '#d8c8c4', '#fbeed2', '#ffffff')), SAGE
 def wind(c, i, D=WD): # the sky, standing on one foot
     X, Y = 36, 123; k = GROW[i]; h = 110 * k; t = i * 2.1; QU = ramp('#7a5434', '#c8a070', '#f8ecd8', '#ffffff'); at = lambda u, a: (X + math.cos(a) * (5 + 23 * u ** .8), Y - u * h + math.sin(a) * (2 + 5 * u)); c.tex = 'water'
     for back in (True, False):
@@ -53,6 +54,17 @@ def wind(c, i, D=WD): # the sky, standing on one foot
     c.dim = 1; c.tex = 'feather'
     for z in range(5): a = t * 1.3 + z * 1.7; x, y = at(.2 + z * .18, a); d = np.array([cos(a + 1.4), .5 * sin(a + 1.4) - .2]) * 6; c.poly([(x - d[0], y - d[1]), (x - d[1] * .5, y + d[0] * .4), (x + d[0], y + d[1]), (x + d[1] * .5, y - d[0] * .4)], QU)
 
+def volt(c, i, F=VOLT, L=SPARK): # it has already happened: a tree of it, standing on its head
+    X, Y = 36, 123; k = GROW[i]; r = np.random.default_rng(11 + i * 5); h = 118 if i < 4 else 118 * k
+    if i == 5: [bolt(c, zig((X + z * 9 - 14, Y - z * 26), (X + z * 9 - 8, Y - z * 26 - 16), 3, 3, r), 1.1, F, L) for z in range(4)]; return
+    for s, w, a in ((-1, 1.6, 9), (1, 1.6, 9)): fork(c, (X + s * 15, Y - h * .8 * (.7 + .3 * r.random())), (X + s * 4, Y), w, r, F, L, a, 7, 2)
+    fork(c, (X + r.uniform(-6, 6), Y - h), (X, Y + 1), 4.2 if i < 3 else 2.6, r, F, L, 11, 8, 4); [bolt(c, zig((X, Y), (X + s * r.uniform(20, 32), Y - r.uniform(3, 12)), 5, 4, r), 1.5, F, L) for s in (-1, 1)]; c.ball((X, Y - 3), 6 * k, 5 * k, L, True)
+def dark(c, i, D=DARK, L=GLOAM): # it stands up out of the floor, and it has hands
+    X, Y = 36, 123; k = GROW[i]; h = 100 * k; t = i * .9; c.tex = 'cloth'; c.tube([(X + 3 * sin(t + z * .8) * z / 5, Y + 1 - h * z / 9) for z in range(10)], np.interp(range(10), [0, 1, 6, 9], [17, 11, 8, 1]), D[:3], base=.5); c.tex = None
+    for z in range(7): s = 1 if z % 2 else -1; wisp(c, (X + s * (3 + z), Y - h * (.02 + .1 * z)), -pi / 2 + s * .22, h * (.62 - .03 * z), 5.4 - .4 * z, t * 1.6 + z * 2, D[z % 3:3 + z % 3], .9)
+    for s, u, L_ in ((-1, .66, 24), (1, .82, 22), (1, .42, 18)): # reaching
+        a = np.array([X + s * 3, Y - h * u]); e = a + np.array([s * L_ * .7, -8 * k]); w = e + np.array([s * L_ * .4, -10 * k + 3 * sin(t + u)]); c.tube([a, e, w], [4, 2.8, 1.8], D[1:4], base=.56); [c.tube([w, w + np.array([s * (4 + abs(f)), -5 + f * 3.4]) * k, w + np.array([s * (9 - abs(f)), -7 + f * 5.4]) * k], [1.3, 1.0, .3], D[2:5], base=.62) for f in (-1, 0, 1, 2)]
+    c.tube([(X - 9 + z * 3 + 2 * sin(t * 2 + z), Y - h * (.1 + .12 * z)) for z in range(7)], [.5, .9, 1.1, 1.1, .9, .7, .3], L, True); c.cloud([(X - 22 + z * 7, Y, 4 + 1.6 * sin(z * 2 + t)) for z in range(7)], D[:3], .45)
 def bloom(c, x, y, r, P): p = np.array([x, y]); c.tex = None; [c.ball(p + np.array([cos(a), sin(a)]) * r * .62, r * .55, r * .5, P, base=.5 + .16 * cos(a + 2)) for a in np.arange(5) * 1.2566 + x]; c.ball(p, r * .32, r * .3, ramp('#c88a3a', '#ffe09a'))
 
 # ---- low down: the ground itself breaking open
@@ -95,6 +107,15 @@ def b_wind(c, i, D=WD): # a small one, with a temper
     for n in range(6): u = n / 6 + .06; R_ = 4 + 20 * u; a = t + n * 2.1; q = [(X + cos(a + z * .34) * R_, Y - u * h + sin(a + z * .34) * 3.4) for z in range(13)]; c.dim = .8 if n % 2 else 1; c.tube(q, np.interp(range(13), [0, 8, 12], [.5, 2.6 + u, .6]), D[n % 2:], base=.58)
     c.dim = 1; c.tex = None; [c.poly([(X + 26 * sin(z * 2 + t) - 4, Y - 8 - z * 9), (X + 26 * sin(z * 2 + t), Y - 11 - z * 9), (X + 26 * sin(z * 2 + t) + 5, Y - 9 - z * 9), (X + 26 * sin(z * 2 + t), Y - 7 - z * 9)], ramp('#a07850', '#f0dcc0', '#ffffff')) for z in range(4)]
 
+def b_volt(c, i, F=VOLT, L=SPARK):
+    X, Y = 36, 60; k = POP[i]; r = np.random.default_rng(21 + i * 3)
+    for z in range(7): a = -pi / 2 + (z - 3) * .42 + r.uniform(-.1, .1); l = (52 - 8 * abs(z - 3)) * k * r.uniform(.75, 1); fork(c, (X, Y - 2), (X + cos(a) * l * .9, Y + sin(a) * l), 2.6 - .3 * abs(z - 3), r, F, L, 4.5, 5, 1)
+    c.ball((X, Y - 3), 7 * k, 6 * k, L, True)
+def b_dark(c, i, D=DARK, L=GLOAM): # a mouth
+    X, Y = 36, 60; k = POP[i]; c.tex = None; c.ball((X, Y), 27 * min(1, k), 5, D[:2]); c.ball((X, Y), 18 * min(1, k), 2.6, L, True)
+    for z in range(9): u = z / 8 * 2 - 1; s = 1 if u > 0 else -1; b = (X + u * 27, Y + 1); h = (40 - 14 * abs(u)) * k; q = bend([b, (b[0] + s * 3, Y - h * .6), (X + u * 11, Y - h)], 6); c.tube(q, np.linspace(5 - 1.4 * abs(u), .4, len(q)), D[z % 2:3 + z % 2], base=.56); c.tube(q[4:], np.linspace(.9, .3, len(q) - 4), L, True) if z % 2 == 0 else None
+    [wisp(c, (X + z * 11, Y - 6), -pi / 2 + z * .2, 40 * k, 3, i + z * 2, D[:3]) for z in (-2, 0, 2)]
+
 def tree(c, n): # an old cherry, twisted, with its blossom in heavy clusters
     X, Y = 72, 133; r = np.random.default_rng(40 + n); B = more(ramp('#241614', '#46302a', '#6c4a38', '#94704e', '#c0a078')); P = more(ramp('#5c2c44', '#94506c', '#cc7c98', '#f0b0c0', '#fff0ee')); s = 1 if n % 2 else -1; L = GREEN[:5]
     J = lambda u, v: (X + s * u, Y - v); trunk = bend([J(-2, 0), J(10, 30), J(-9, 52), J(3, 82)], 8); arms = [bend([J(0, 40), J(-20, 58), J(-40, 74)], 6), bend([J(0, 52), J(20, 66), J(42, 80)], 6), bend([J(2, 74), J(-10, 92), J(-20, 108)], 5), bend([J(2, 74), J(18, 94), J(24, 106)], 5)]
@@ -109,12 +130,12 @@ def tree(c, n): # an old cherry, twisted, with its blossom in heavy clusters
 
 if __name__ == '__main__':
     AB, FM = more(ramp('#04101e', '#0a2c44', '#125c74', '#249ca4', '#6ce4e0', '#c4fffa')), more(ramp('#58c8cc', '#a4f8f4', '#ffffff')); PK = more(PINK)
-    R = (fire, water, grass, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: water(c, i, AB, FM), lambda c, i: grass(c, i, GREEN, PK), wind, lambda c, i: wind(c, i, GL)); A = Image.new('RGBA', (W * 6, H * len(R)))
+    R = (fire, water, grass, lambda c, i: fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: water(c, i, AB, FM), lambda c, i: grass(c, i, GREEN, PK), wind, lambda c, i: wind(c, i, GL), volt, lambda c, i: volt(c, i, ARC, SPARK_X), dark, lambda c, i: dark(c, i, VOID, GLOAM_X)); A = Image.new('RGBA', (W * 6, H * len(R)))
     for j, fn in enumerate(R):
         for i in range(6): c = Canvas(W, H); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * W, j * H))
     A.save(f'{OUT}/rises.png', optimize=True); T = Image.new('RGBA', (144 * 4, 136))
     for n in range(4): c = Canvas(144, 136); tree(c, n); c.finish(); T.paste(c.image(), (n * 144, 0))
-    LOW = (b_fire, b_water, b_grass, lambda c, i: b_fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: b_water(c, i, AB, FM), b_elder, b_wind, lambda c, i: b_wind(c, i, GL)); L = Image.new('RGBA', (72 * 6, 64 * len(LOW)))
+    LOW = (b_fire, b_water, b_grass, lambda c, i: b_fire(c, i, FIRE[:, ::-1], CHARR[:, ::-1]), lambda c, i: b_water(c, i, AB, FM), b_elder, b_wind, lambda c, i: b_wind(c, i, GL), b_volt, lambda c, i: b_volt(c, i, ARC, SPARK_X), b_dark, lambda c, i: b_dark(c, i, VOID, GLOAM_X)); L = Image.new('RGBA', (72 * 6, 64 * len(LOW)))
     for j, fn in enumerate(LOW):
         for i in range(6): c = Canvas(72, 64); fn(c, i); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); L.paste(im, (i * 72, j * 64))
     L.save(f'{OUT}/bursts.png', optimize=True)

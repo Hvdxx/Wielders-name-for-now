@@ -4,7 +4,7 @@ extends Node2D
 ## Maren, and Linden stands on one enormous leaf. Drawn in pixel columns along the way they came,
 ## so it follows every rise, step and leap.
 
-const LIFT := {"fire": 0.0, "water": 11.0, "grass": 9.0, "wind": 6.0}  ## how far it holds their feet off the ground
+const LIFT := {"fire": 0.0, "water": 11.0, "grass": 9.0, "wind": 6.0, "volt": 2.0, "dark": 5.0}  ## how far it holds their feet off the ground
 var game: Game
 var power := 0.0       ## 0..1: rises as they set off, sinks away when they stop
 var way := []          ## where the feet have been, newest first: Vector2
@@ -58,7 +58,25 @@ func _draw() -> void:
 		"water": _water(src)
 		"grass": _loose(src)
 		"wind": _wind(src)
+		"volt": _spark(src)
+		"dark": _shade(src)
 
+## She leaves it behind her in the air, and it has not finished: one long broken line at each height, a new one every blink.
+func _spark(s: Ride) -> void:
+	var P: Vector2 = s.way[0]; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(60); var n := floorf(game.clock * 22)
+	for l in 4:
+		if (l % 2 == 0) != (under != null): continue
+		var y0 := -10.0 - l * 13.0; var last := P + Vector2(-f * 6, y0); var i := 0
+		while i < way_.size() - 1:
+			i = mini(way_.size() - 1, i + 4 + int(Aura.h(i * 3.1 + l + n) * 6)); var u := i / 60.0; var q := Vector2(P.x - f * i * 2, way_[i] + y0 * (1 - u * 0.3) + (Aura.h(i + n * 1.7 + l * 9) - 0.5) * 26 * (0.3 + u)); var w := maxf(1, (4.0 - 3.4 * u) * s.power); draw_line(last.round(), q.round(), Color(C[1], 0.8 * (1 - u)), w + 2); draw_line(last.round(), q.round(), C[3] if l % 2 else C[2], w); last = q
+	if not under: for k in 3: var a := P + Vector2((k - 1) * 11, -1); draw_line(a, a + Vector2((Aura.h(n + k) - 0.5) * 18, 5 * float(k % 2) - 2), C[3], 1)
+## He is standing on it. It pours along under his coat and closes behind him.
+func _shade(s: Ride) -> void:
+	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(76)
+	for i in range(-9, way_.size()):
+		var u := maxf(0, i) / 76.0; var y: float = way_[maxi(0, i)] if i < way_.size() else P.y; var h := (15.0 * pow(1 - u, 0.7) + 3 * sin(i * 0.31 - t * 11) + 2.4 * sin(i * 0.77 + t * 7)) * s.power * (1.0 if i > 0 else 1.0 + i / 10.0); if h < 1.5: continue
+		var x := P.x - f * i * 2; if under == null: _px(x, y - h, 2, h + 3, Color(C[0], 0.94)); _px(x, y - h, 2, maxf(1, h * 0.26), C[1]); if (i + int(t * 40)) % 9 < 5: _px(x, y - h, 2, 1, C[2])
+		elif i % 5 == 0 and i > 0: var up := h + 10 + 14 * absf(sin(i * 1.3 + t * 5)); _px(x, y - up, 2, up - h, Color(C[1], 0.7 * (1 - u))); _px(x - f, y - up - 3, 2, 3, Color(C[2], 0.7 * (1 - u)))
 ## A road of air: long torn streaks behind him at every height, and a curl under each foot.
 func _wind(s: Ride) -> void:
 	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(74)

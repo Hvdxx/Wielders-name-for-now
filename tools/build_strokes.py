@@ -4,7 +4,7 @@ A stroke is there whole in the first picture, never growing; then its tail goes,
 what it is made of: tongues of flame, drops, leaves, ribbons of air. Flat colours, hard edges, a dark twin behind.
 Usage: python tools/build_strokes.py
 """
-import math, os
+import math, os, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
@@ -14,7 +14,9 @@ PAL = { # the dark twin, deep, middle, light, the core
     'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#0a1c48', '#1448a0', '#2a86dc', '#8ce4f0', '#ffffff'),
     'grass': ('#28341e', '#56662e', '#8f9a44', '#d4d47c', '#fbf6cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
     'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
-    'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#34205e', '#7650c0', '#a88cec', '#dccaff', '#ffffff')}
+    'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'),
+    'volt': ('#4a2c08', '#c87c0c', '#ffc81e', '#fff07a', '#ffffff'), 'arc': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'),
+    'dark': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'void': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4')}
 R = np.random.default_rng(5); T = R.random((97, 97)); YY, XX = np.mgrid[0:H * F, 0:W * F].astype(np.float32); XX = (XX + .5) / F - OX; YY = (YY + .5) / F - OY
 def soft(a, b):
     i, j = np.floor(a).astype(int), np.floor(b).astype(int); u, v = a - i, b - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); t = lambda p, q: T[q % 97, p % 97]
@@ -61,6 +63,14 @@ def body(fam, p, t, k):
         for c, h, a, b, z in ((-.95, .11, .30, .80, 2), (-.52, .15, .12, .93, 3), (-.02, .13, .36, .97, 4), (.40, .12, .02, .90, 3), (.82, .25, .10, 1., 5)):
             e = (u > a) & (u < b); h = h * np.clip(np.minimum(u - a, b - u) * 9, 0, 1); s = e & (np.abs(v - c) < h); o[s] = z; m |= s
         s = (v > -.7) & (v < .82) & (u > .42) & (u < .96) & (n > .52); o[s & (o == 0)] = 1
+    elif fam == 'volt': # three lines that break instead of bending, and what jumps between them
+        saw = lambda q, z: 2 * np.abs(((q * z) % 1) * 2 - 1) - 1; m = np.zeros(XX.shape, bool)
+        for c, z, a, h, ph in ((-.62, 6.2, .22, .16, .3), (.0, 7.4, .40, .20, .0), (.62, 5.3, .26, .24, .6)):
+            mid = c + a * saw(u + ph * .1 + k * .13, z) + .12 * saw(u * 1.0 + k, z * 3.1); h = h * np.clip(np.minimum(u * 6, (1 - u) * 8), .15, 1); q = np.abs(v - mid); o[(q < h * 1.9) & (o < 2)] = 2; o[q < h * 1.25] = 3; o[(q < h * .8)] = 4; o[q < h * .42] = 5
+        for x in range(5): c = .16 + .17 * x + .03 * math.sin(k * 3 + x); q = np.abs(u - c - .03 * saw(v * .5 + x, 2.4)); s_ = (q < .006) & (np.abs(v) < .9); o[s_ & (o < 4)] = 4
+    elif fam == 'dark': # a piece cut out of the light: nothing in the middle of it, and an edge that hurts to look at
+        rag = -.55 - .85 * n * np.clip(1.25 - u, 0, 1); m = (v < 1) & (v > rag); o[m] = 1; o[m & (soft(u * 22 + k, v * 3 + 5) > .63)] = 2; o[m & (v > .30 + .3 * (n - .5))] = 2; o[m & (v > .58)] = 3; o[m & (v > .78) & (u > .08)] = 4; o[m & (v > .90) & (u > .25)] = 5
+        thread = (np.abs(v + .15 + .35 * np.sin(u * 9 + k)) < .07) & (u > .2) & (u < .9); o[thread & m] = 3
     o[~live] = 0; return o
 
 
@@ -82,6 +92,8 @@ def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
         if z < .5: continue
         if fam == 'fire': y -= go * 22 * j[2]; leaf(o, x, y, math.atan2(dy - .6 * go, dx), z * 4.2, z * .62, 2 + (j[3] > .5))
         elif fam == 'water': y += go * go * 34 * j[2]; leaf(o, x, y, math.atan2(dy + .7 * go, dx), z * 3.4, z * .55, 3 + (j[3] > .45)) # spray, not bubbles
+        elif fam == 'volt': g_ = math.atan2(dy, dx) + (j[3] - .5) * 2.2; [leaf(o, x + math.cos(g_ + q) * z * 1.6 * e, y + math.sin(g_ + q) * z * 1.6 * e, g_ + q, z * 3.0, z * .34, 4) for e, q in ((-1, .55), (1, -.55))]
+        elif fam == 'dark': y -= go * 16 * j[2]; leaf(o, x, y, math.atan2(dy - .5 * go, dx) + (j[2] - .5), z * 4.0, z * .8, 1 + (j[3] > .4)); leaf(o, x, y, math.atan2(dy - .5 * go, dx), z * 2.2, z * .2, 4)
         elif fam == 'wind': leaf(o, x + dx * 8, y, math.atan2(dy, dx), z * 6.5, z * .26, 3)
 
 
@@ -108,4 +120,4 @@ def make(elems):
     return elems, os.path.getsize(f'{OUT}/strokes_{elems[0]}.png') // 1024, 'KB', 'touches an edge:', [(KINDS[r], f) for r in range(6) for f in range(6) if (lambda q: q[0].any() or q[-1].any() or q[:, 0].any() or q[:, -1].any())(A[r * H:r * H + H, f * W:f * W + W])]
 if __name__ == '__main__':
     with Pool(4) as pool:
-        for q in pool.imap(make, (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'))): print(*q)
+        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void')) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)

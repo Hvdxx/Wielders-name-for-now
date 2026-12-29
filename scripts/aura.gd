@@ -67,6 +67,17 @@ func _draw() -> void:
 			for i in 14: var q := fmod(t * 0.22 + h(i), 1.0); if (i % 2 == 0) == front: var z := 2.0 + 2 * h(i + 3); draw_rect(Rect2(roundf((h(i + 4) - 0.5) * 60 + sin(t * 2 + i) * 4), roundf(-q * tall * 1.2), z, z), Color(C[2], sin(q * PI)), i % 3 == 0) # bubbles
 		"elder":
 			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 74 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), Color("d87c98")][i % 3], sin(q * PI))) # petals
+		"volt", "arc": # it will not stay in her
+			var n := floorf(t * (11 if elem == "volt" else 16)); var many := 3 if elem == "volt" else 8
+			for i in many:
+				var r := i * 17 + n; if h(r) > 0.45 + 0.3 * k or (i % 2 == 0) == front: continue
+				var a := Vector2((h(r + 1) - 0.5) * 40, -tall * (0.05 + 1.05 * h(r + 2))); var P := PackedVector2Array([a]); for j in 4: P.append(P[-1] + Vector2((h(r + j * 5) - 0.5) * 20, (h(r + j * 7) - 0.5) * 20))
+				draw_polyline(P, C[1], 3 if elem == "arc" else 2); draw_polyline(P, C[3], 1)
+			for i in (6 if elem == "volt" else 14): var q := fmod(t * 1.4 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 3) - 0.5) * 48, -q * tall * 1.2, 2, 2 + 3 * (1 - q), C[2 if i % 3 else 3])
+		"dark", "void": # it is thicker near him, and it goes up
+			if not front: for i in (13 if elem == "dark" else 23):
+				var x := (i - (6 if elem == "dark" else 11)) * 3.4; var u := absf(x) / 42.0; var H: float = tall * (0.5 if elem == "dark" else 1.25) * (1 - u * u) * (0.7 + 0.3 * sin(t * 3.1 + i * 1.9)) * maxf(0.4, k); var sway := sin(t * 2.2 + i) * 4; for j in 5: var v := j / 5.0; _px(x + sway * v * v, -H * (v + 0.2), 4 - 3 * v, H * 0.2 + 1, Color(C[0] if j < 3 else C[1], 0.62 * (1 - v * 0.6)))
+			for i in (7 if elem == "dark" else 15): var q := fmod(t * 0.3 + h(i), 1.0); if (i % 2 == 0) == front: var z := 1.0 + 2.4 * (1 - q); _px((h(i + 4) - 0.5) * 56 + sin(t * 1.4 + i * 2) * 6, -q * tall * 1.3, z, z, Color(C[2 if i % 3 else 3], sin(q * PI)))
 		"wind", "gale": # the air will not leave him alone
 			var many := 4 if elem == "wind" else 6
 			for r in many: # loops of it, at different heights and speeds

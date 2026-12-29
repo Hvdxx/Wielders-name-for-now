@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from pixels import ramp
+from bolts import VOLT, ARC, SPARK, SPARK_X, DARK, VOID, GLOAM, GLOAM_X, SAGE, zig, bolt
 from fine import Fine
 class Canvas(Fine):
     """The fine brush, with a grain for what each colour is made of; colours are left as they are."""
@@ -95,6 +96,16 @@ def draw(c, ch, x, y, h, way, th=None, ph=0., seed=0):
         for k, s in enumerate(S):
             n = len(s); c.tube(s, [th * (1.0 + .3 * math.sin(math.pi * i / (n - 1))) for i in range(n)], WIND, base=.6); c.tube([p + np.array([-.25, -.3]) * th for p in s[1:-1]], [max(.3, th * .24)] * (n - 2), WIND[3:], base=.8)
             for i in ((1, n // 2) if k == 0 else (n - 2,)): e = s[i]; l = th * (3.4 + .8 * math.sin(i + ph)); c.tube(bend([e, e + np.array([-l * .5, -th * .5]), e + np.array([-l, th * (.2 + .3 * math.sin(ph + i))])], 4), np.linspace(th * .5, .25, 9), WIND[2:], base=.66)
+    elif way in ('volt', 'arc'): # it does not bend, and it does not hold still
+        V, L_ = (VOLT, SPARK) if way == 'volt' else (ARC, SPARK_X); q_ = np.random.default_rng(int(ph * 10) + ord(ch))
+        for s in S:
+            k = max(2, len(s) // 4); P = [s[0]] + [s[i] + q_.uniform(-1, 1, 2) * th * (.55 if len(s) < 14 else .35) for i in range(k, len(s) - 1, k)] + [s[-1]]; c.tube(P, [th * 1.25] * len(P), V[:3], base=.5); c.tube(P, [th * .9] * len(P), V[2:5], base=.72); c.tube(P, [max(.4, th * .42)] * len(P), L_, True)
+        for _ in range(3 if big else 1): p = S[int(q_.integers(len(S)))]; p = p[int(q_.integers(1, len(p) - 1))]; g = q_.uniform(0, 6.28); bolt(c, zig(p, p + np.array([math.cos(g), math.sin(g)]) * th * 3.4, 3, th * .6, q_), th * .22, V, L_)
+    elif way in ('dark', 'void'): # a gap in the page, with something behind it
+        D_, L_ = (DARK, GLOAM) if way == 'dark' else (VOID, GLOAM_X)
+        for s in S:
+            n = len(s); [c.tube([p, p + (math.sin(i + ph) * th * .7, -th * 1.6), p + (math.sin(i * 1.7 + ph) * th * 1.8, -th * (2.6 + math.sin(i * 2.1 + ph)))], [th * .8, th * .5, .25], D_[1:4], base=.5) for i, p in enumerate(s) if i % (3 if big else 4) == 1]
+            c.tube(s, [th * 1.22] * n, np.clip(D_[3:] * 1.25 + 14, 0, 255), base=.7); c.tube([p + (.12 * th, .1 * th) for p in s], [th * .74] * n, D_[1:3], base=.45); c.tube([p + (-.5 * th, -.5 * th) for p in s[1:-1]], [max(.3, th * .18)] * (n - 2), L_, True)
     else: # cut stone, inlaid
         for s in S:
             s = [s[0], *s[4:-1:4], s[-1]] if len(s) > 12 else [s[0], s[-1]]
@@ -121,12 +132,12 @@ def powered(way): # the same letters in the colours of what an element becomes
     global RED, GOLD, HOT, SEA, FOAM, LEAF
     if way == 'azure': RED, GOLD, HOT = ramp('#1a1c78', '#2c3cc8', '#3f6cff', '#7cb0ff'), ramp('#5c94ff', '#7cb0ff', '#a4d0ff'), ramp('#c0e0ff', '#f0f8ff', '#ffffff'); return 'fire'
     if way == 'abyss': SEA, FOAM = ramp('#06142c', '#0c3450', '#157088', '#2fb0b8', '#8cf0ec'), ramp('#a4f8f4', '#e8ffff', '#ffffff'); return 'water'
-    if way == 'gale': WIND[:] = ramp('#2c1c50', '#5c3c98', '#9070cc', '#c8b0f0', '#f4ecff'); return 'wind'
+    if way == 'gale': WIND[:] = ramp('#24424c', '#4e8890', '#8cc4c0', '#d0f0e8', '#ffffff'); return 'wind'
     if way == 'elder': LEAF = ramp('#6a3048', '#a85070', '#dc88a4', '#f8c0cc', '#fff0f0'); return 'grass'
     return way
 def runes():
     info = {'high': 18, 'cell': [36, 44], 'at': [8, 16], 'order': ''.join(ABC), 'wide': {k: round(v[0] * 18, 1) for k, v in ABC.items()}}
-    for way in ('root', 'fire', 'water', 'grass', 'stone', 'azure', 'abyss', 'elder', 'wind', 'gale'):
+    for way in ('root', 'fire', 'water', 'grass', 'stone', 'azure', 'abyss', 'elder', 'wind', 'gale', 'volt', 'arc', 'dark', 'void'):
         kind = powered(way)
         A = Image.new('RGBA', (36 * 12, 44 * 4))
         for i, ch in enumerate(ABC): c = Canvas(36, 44); draw(c, ch, 8, 16, 18, kind, 1.7); A.paste(edge(flat(c)), (i % 12 * 36, i // 12 * 44))
@@ -134,7 +145,7 @@ def runes():
     json.dump(info, open(f'{OUT}/runes.json', 'w'))
 def title():
     A = Image.new('RGBA', (400, 116 * 4)); 
-    for f in range(4): c = Canvas(400, 116); word(c, 'WIELDERS', 18, 36, 54, ('root', 'fire', 'water', 'grass', 'wind', 'fire', 'water', 'grass'), 9, th=4.6, ph=f * math.pi / 2); A.paste(edge(flat(c), n=2), (0, f * 116))
+    for f in range(4): c = Canvas(400, 116); word(c, 'WIELDERS', 18, 36, 54, ('root', 'fire', 'water', 'grass', 'wind', 'volt', 'dark', 'grass'), 9, th=4.6, ph=f * math.pi / 2); A.paste(edge(flat(c), n=2), (0, f * 116))
     A.save(f'{OUT}/title.png', optimize=True)
 
 
@@ -186,8 +197,8 @@ ICON = dict(root='..XX.XX..|.XXXXXXX.|.XXXXXXX.|.XXXXXXX.|..XXXXX..|...XXX...|..
 CELL = 46
 def nodes():
     """Rows: fire, water, grass, then their greater forms. Columns: not yet, within reach, yours; small and large. Then the pictures, one a column."""
-    A = Image.new('RGBA', (CELL * 6, CELL * 8))
-    for j, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder', 'wind', 'gale')):
+    A = Image.new('RGBA', (CELL * 6, CELL * 12))
+    for j, e in enumerate(('fire', 'water', 'grass', 'azure', 'abyss', 'elder', 'wind', 'gale', 'volt', 'arc', 'dark', 'void')):
         for i in range(6):
             st, z = i % 3, 1.0 if i < 3 else 1.32; c = Canvas(CELL, CELL); X, Y = CELL / 2, CELL / 2 + 1; P = lambda *q: [(X + a * z, Y + b * z) for a, b in q]
             from crests import crest

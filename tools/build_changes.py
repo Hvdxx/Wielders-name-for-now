@@ -4,7 +4,7 @@ What closes round a hero who stops holding back: assets/sprites/change_<element>
 of the whole of it; 13-16 it breaks. The first ones are used in the hero's own colours, the rest in those of the form.
 Built out of the strokes (build_strokes.py). Usage: python tools/build_changes.py
 """
-import math, os
+import math, os, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
@@ -21,7 +21,7 @@ def ribbon(o, fam, p, t, k, go=0):
     return lay(o, q)
 
 def shell(fam, y): # how wide it is, y 0 at the ground to 1 at the top
-    return {'fire': 40 * math.sin(math.pi * min(1, (y * .94 + .06)) ** .62) ** .8 * (1 - .25 * y), 'water': 46 * math.sqrt(max(.02, 1 - (2 * y - 1) ** 2)), 'grass': 38 * math.sin(math.pi * (.10 + .86 * y)) ** .7, 'wind': 14 + 42 * y ** 1.1}[fam]
+    return {'fire': 40 * math.sin(math.pi * min(1, (y * .94 + .06)) ** .62) ** .8 * (1 - .25 * y), 'water': 46 * math.sqrt(max(.02, 1 - (2 * y - 1) ** 2)), 'grass': 38 * math.sin(math.pi * (.10 + .86 * y)) ** .7, 'wind': 14 + 42 * y ** 1.1, 'volt': 30 + 14 * abs(((y * 3.0) % 1) * 2 - 1), 'dark': 44 * math.sin(math.pi * (.16 + .8 * y)) ** .6}[fam]
 
 def picture(a):
     fam, f = a; o = np.zeros(XX.shape, np.uint8); TOP = -66.; FOOT = 38.
@@ -57,7 +57,7 @@ def picture(a):
     c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); return np.where(c[1:].sum(0) * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
 
 if __name__ == '__main__':
-    fams = [('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale')]
+    fams = [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void')) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]
     with Pool(4) as pool: P = pool.map(picture, [(e[0], f) for e in fams for f in range(17)], 3)
     for n, elems in enumerate(fams):
         A = np.hstack(P[n * 17:n * 17 + 17])

@@ -95,3 +95,10 @@ def ring_(n, s, k=5): return mix(*[np.sin(2 * np.pi * N(n) * m * T(s)) * env(s, 
 def late(x, s): return np.concatenate([np.zeros(int(R * s)), x])
 save('treasure', verb(mix(band(noise(.5), 3000, 11000) * env(.5, .001, 9) * .5, *[late(ring_(n, 1.5, 3.2), .10 + i * .085) for i, n in enumerate((67, 72, 76, 79, 84, 88))], *[late(pad(N(n), 1.5) * .35, .62) for n in (60, 64, 67, 72)]), .7, .3), .85)
 print(sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB', len(os.listdir(OUT)), 'sounds')
+# ---- lightning and the dark
+buzz = lambda d, f: np.sign(np.sin(2 * np.pi * f * T(d) + 2 * np.sin(2 * np.pi * 31 * T(d))))
+save('rush_volt', loop(mix(band(buzz(2.25, 118) * .5, 200, 3800) * w(2.25, 9, .5), band(noise(2.25) * (rng.random(int(R * 2.25)) > .988), 1500, 9000) * 5)), .5)
+save('rush_dark', loop(mix(band(noise(2.25), 40, 260) * w(2.25, 2, .5) * 1.6, np.sin(2 * np.pi * 58 * T(2.25) + 1.6 * np.sin(2 * np.pi * 2 / 2.25 * T(2.25))) * .5)), .7)
+save('zap', mix(band(buzz(.22, 210), 500, 7000) * env(.22, .001, 16) * .8, band(noise(.12), 2000, 11000) * env(.12, .0005, 34)), .6)
+save('gloom', verb(mix(sweep(.5, 170, 46) * env(.5, .03, 6), band(noise(.6)[::-1], 80, 900) * (T(.6) / .6) ** 2 * .8), .6, .35), .75)
+save('nightfall', verb(mix(sweep(1.5, 200, 28, .5) * env(1.5, .05, 2.2) * 1.2, band(noise(1.4), 40, 300) * env(1.4, .1, 2.4) * 1.8, bell(98, 1.6, 2) * .5), 1.0, .4), .9)

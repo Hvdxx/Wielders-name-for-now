@@ -10,6 +10,8 @@ const KINDS := {
 	"water": {"one": "Frozen Tear", "many": "Frozen Tears"},
 	"grass": {"one": "Heartseed", "many": "Heartseeds"},
 	"wind": {"one": "Forbidden Feather", "many": "Forbidden Feathers"},
+	"volt": {"one": "Thunderstone", "many": "Thunderstones"},
+	"dark": {"one": "Black Pearl", "many": "Black Pearls"},
 }
 const DROPS := {"imp": 1, "moth": 1, "spitter": 1, "drifter": 1, "toad": 2, "shell": 2, "brute": 4, "reaver": 6}
 const EACH := 0.01       ## how much stronger each one you carry makes you
@@ -50,6 +52,16 @@ const TEMPERS := {
 	"quills": {"elem": "wind", "does": "burst", "name": "Loose Quills", "gives": "Whatever you kill bursts into blades"},
 	"slip": {"elem": "wind", "does": "dash", "name": "Slip Past", "gives": "Dash through foes to sweep them up"},
 	"said": {"elem": "wind", "does": "echo", "name": "Said Twice", "gives": "Heavy blows strike again a moment later"},
+	"livewire": {"elem": "volt", "does": "dash", "name": "Live Wire", "gives": "Dash through foes to shock them"},
+	"fuse": {"elem": "volt", "does": "burst", "name": "Blown Fuse", "gives": "Whatever you kill bursts into sparks"},
+	"thunderclap": {"elem": "volt", "does": "echo", "name": "Thunder After", "gives": "Heavy blows strike again a moment later"},
+	"charge": {"elem": "volt", "does": "quick", "name": "Trickle Charge", "gives": "Your form fills half as fast again"},
+	"ground": {"elem": "volt", "does": "patch", "name": "Bad Earth", "gives": "Heavy blows leave the ground live"},
+	"grave": {"elem": "dark", "does": "patch", "name": "Open Grave", "gives": "Heavy blows leave a dark place behind"},
+	"gravity": {"elem": "dark", "does": "pull", "name": "Everything Falls In", "gives": "Heavy blows drag foes in to you"},
+	"through": {"elem": "dark", "does": "dash", "name": "Through and Through", "gives": "Dash through foes to curse them"},
+	"twofold": {"elem": "dark", "does": "echo", "name": "Your Shadow Too", "gives": "Heavy blows strike again a moment later"},
+	"feeds": {"elem": "dark", "does": "leech", "name": "It Feeds", "gives": "Every kill heals you a little"},
 	"eyewall": {"elem": "wind", "does": "pull", "name": "Eye Wall", "gives": "Heavy blows drag foes in to you"},
 }
 static func owned(e: String, have: Array) -> Array: return have.filter(func(id): return TEMPERS.has(id) and TEMPERS[id].elem == e)
@@ -65,7 +77,7 @@ static func offers(e: String, have: Array, turn: int) -> Array:
 # ------------------------------------------------------------------ the great finds
 ## One in every shrine for each element, and each of them only once: beat what comes round the shrine, solve it, beat what it sends,
 ## and it is yours to break open. What it gives is given for good.
-const GREAT := {"fire": "Undying Ember", "water": "Frozen Heart", "grass": "First Seed", "wind": "Forbidden Wind"}
+const GREAT := {"fire": "Undying Ember", "water": "Frozen Heart", "grass": "First Seed", "wind": "Forbidden Wind", "volt": "Bottled Storm", "dark": "Missing Moon"}
 const HEARTS := 8        ## one in every shrine, for each element
 const BLOWS := 3         ## how many it takes
 const LIFE := 10.0       ## health from each
@@ -87,7 +99,7 @@ static func hunts(w: World, seen: Array, level: int, e: String, turn: int) -> Ar
 		match kind:
 			"marked": h.name = NAMES[who][r.randi_range(0, 1)]; h.task = "Bring down %s" % h.name; h.pay += 6
 			"nest": h.n = 7 + mini(5, hard / 2); h.name = "A nest"; h.task = "Clear the nest"
-			"seek": h.n = 9 + mini(9, hard); h.name = "Lost things"; h.task = "Find %d %s" % [h.n, called(e, h.n) if e != "wind" else "Feathers"]; h.pay -= 4
+			"seek": h.n = 9 + mini(9, hard); h.name = "Lost things"; h.task = "Find %d %s" % [h.n, called(e, h.n).get_slice(" ", called(e, h.n).get_slice_count(" ") - 1)]; h.pay -= 4
 		out.append(h)
 	return out
 ## Level ground, clear of fires, shrines and anything asleep.
@@ -141,6 +153,7 @@ func tick(dt: float) -> void:
 	if held.size(): held.t += dt; if held.t > 2.6: held = {}
 	if stone.size(): stone.t += dt
 	var best := 9999.0; if game.hall == null: for i in Puzzle.HALLS.size(): if i not in Save.run.finds[e]: best = minf(best, absf(Puzzle.HALLS[i].at - h.position.x))
+	if game.trip != null: best = 9999.0 # nothing of the open world calls to you in a run
 	game.sfx.hum(clampf(1 - best / 420.0, 0, 1) if game.hall == null and game.horde == null else 0.8 if stone.size() else 0.0)
 	if best < 300 and not told and game.horde == null: told = true; game.hud.note("Something in this shrine is humming")
 	if best > 700: told = false
@@ -150,20 +163,20 @@ func _draw() -> void:
 	if game == null: return
 	var t := game.clock; var mid := game.cam.x + 320
 	if stone.size(): # it comes down out of the dark, and waits
-		var k: String = stone.e; var kr := 3 if k == "wind" else Elements.BASE.find(k); var c := Elements.color(k, 2); var u := 1 - pow(1 - clampf(stone.t / 1.2, 0, 1), 3); var sh: float = maxf(0, 1 - (t - jolt.get("it", -9.0)) * 5); var p: Vector2 = stone.p + Vector2(sin(t * 90) * 3 * sh, 2.0 * sin(t * 1.7) - 220 * (1 - u)); var beat := 0.5 + 0.5 * sin(t * 2.4); draw_texture_rect_region(stones, Rect2((stone.p + Vector2(-32, -36)).round(), Vector2(64, 72)), Rect2(256, kr * 72, 64, 72), Color(1, 1, 1, u))
+		var k: String = stone.e; var kr := Elements.ALL.find(k); var c := Elements.color(k, 2); var u := 1 - pow(1 - clampf(stone.t / 1.2, 0, 1), 3); var sh: float = maxf(0, 1 - (t - jolt.get("it", -9.0)) * 5); var p: Vector2 = stone.p + Vector2(sin(t * 90) * 3 * sh, 2.0 * sin(t * 1.7) - 220 * (1 - u)); var beat := 0.5 + 0.5 * sin(t * 2.4); draw_texture_rect_region(stones, Rect2((stone.p + Vector2(-32, -36)).round(), Vector2(64, 72)), Rect2(256, kr * 72, 64, 72), Color(1, 1, 1, u))
 		for q in 9: var a := q * TAU / 9 + t * 0.25; var L := 60.0 + 18 * sin(t * 1.9 + q * 2.1); draw_primitive(PackedVector2Array([p, p + Vector2(cos(a - 0.09), sin(a - 0.09)) * L, p + Vector2(cos(a + 0.09), sin(a + 0.09)) * L]), PackedColorArray([Color(c, 0.42), Color(c, 0), Color(c, 0)]), PackedVector2Array())
 		draw_texture_rect(Game.haze, Rect2(p - Vector2(74, 74), Vector2(148, 148)), false, Color(c, 0.34 + 0.2 * beat))
 		for q in 6: var u_ := fmod(t * 0.4 + q / 6.0, 1.0); var a := q * 2.4 + t * 0.7; draw_rect(Rect2((p + Vector2(cos(a), sin(a) * 0.8) * (62 * (1 - u_) + 14)).round(), Vector2(2, 2)), Color(Elements.color(k, 3), sin(u_ * PI)))
 		var n: int = cracks.get("it", 0); draw_texture_rect_region(stones, Rect2((p - Vector2(32, 31)).round(), Vector2(64, 72)), Rect2((0 if n == 0 and fmod(t, 1.7) > 0.22 else 3 if n == 0 else 1 if n < 2 else 2) * 64, kr * 72, 64, 72))
 	if game.hall == null: for d in Puzzle.HALLS: if absf(d.at - mid) < 400 and d.at not in Save.run.open: _bands(Vector2(d.at, game.world.ground(d.at) - 34), Elements.COLORS[d.elem], 0.9) # shut
 	if held.size(): # held up for everyone to see
-		var kr := 3 if held.e == "wind" else Elements.BASE.find(held.e); var c := Elements.color(held.e, 2); var u := clampf(held.t * 3.2, 0, 1); u = 1 - pow(1 - u, 3); var a_ := minf(1, (2.6 - held.t) * 2.5); var p: Vector2 = held.from.lerp(game.hero.position + Vector2(0, -game.hero.kit.tall - 40 - 3 * sin(t * 4)), u); var z := 1.0 if held.t < 2.2 else maxf(0.05, 1 - (held.t - 2.2) * 2.5)
+		var kr := Elements.ALL.find(held.e); var c := Elements.color(held.e, 2); var u := clampf(held.t * 3.2, 0, 1); u = 1 - pow(1 - u, 3); var a_ := minf(1, (2.6 - held.t) * 2.5); var p: Vector2 = held.from.lerp(game.hero.position + Vector2(0, -game.hero.kit.tall - 40 - 3 * sin(t * 4)), u); var z := 1.0 if held.t < 2.2 else maxf(0.05, 1 - (held.t - 2.2) * 2.5)
 		draw_texture_rect(Game.haze, Rect2(p - Vector2(120, 120), Vector2(240, 240)), false, Color(c, 0.7 * a_))
 		for q in 12: var a := q * TAU / 12 + t * 0.6; var L := (120.0 if q % 2 else 74.0) * (0.8 + 0.2 * sin(t * 5 + q)); draw_primitive(PackedVector2Array([p, p + Vector2(cos(a - 0.11), sin(a - 0.11)) * L, p + Vector2(cos(a + 0.11), sin(a + 0.11)) * L]), PackedColorArray([Color(Elements.color(held.e, 3), 0.75 * a_), Color(c, 0), Color(c, 0)]), PackedVector2Array())
 		draw_set_transform(p.round(), 0, Vector2(z, z)); draw_texture_rect_region(stones, Rect2(-32, -31, 64, 72), Rect2(192, kr * 72, 64, 72)); draw_set_transform(Vector2.ZERO)
 	if game.hall == null and Save.run.lost.size() and absf(Save.run.lost.x - mid) < 370: # it burns where you fell, so that you can see it from far off
 		var p := Vector2(Save.run.lost.x, game.world.ground(Save.run.lost.x)); var k: String = Elements.BASE[0]; for c in Save.run.lost.purse: if Save.run.lost.purse[c] > Save.run.lost.purse.get(k, 0): k = c
 		for i in 9: var w := 9.0 - i; draw_rect(Rect2(p.x - w / 2, p.y - 130, w, 130), Color(Elements.color(k, 2), 0.05 + 0.02 * sin(t * 4)))
-		draw_texture_rect(Game.haze, Rect2(p + Vector2(-34, -44), Vector2(68, 60)), false, Color(Elements.color(k, 2), 0.6)); for i in 3: _one(p + Vector2((i - 1) * 11, -8 - 3 * sin(t * 3 + i)), 3 if k == "wind" else Elements.BASE.find(k), 6 + (i + int(t * 4)) % 2)
-	for q in loose: if q.t >= 0: _one(q.p, 3 if q.e == "wind" else Elements.BASE.find(q.e), 6 + int(t * 9) % 2)
+		draw_texture_rect(Game.haze, Rect2(p + Vector2(-34, -44), Vector2(68, 60)), false, Color(Elements.color(k, 2), 0.6)); for i in 3: _one(p + Vector2((i - 1) * 11, -8 - 3 * sin(t * 3 + i)), Elements.ALL.find(k), 6 + (i + int(t * 4)) % 2)
+	for q in loose: if q.t >= 0: _one(q.p, Elements.ALL.find(q.e), 6 + int(t * 9) % 2)
 func _one(p: Vector2, row: int, f: int) -> void: draw_texture_rect_region(pics, Rect2((p - Vector2(20, 22)).round(), Vector2(40, 40)), Rect2(f * 40, row * 40, 40, 40))

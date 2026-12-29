@@ -16,7 +16,7 @@ var game: Game
 ## Whatever is large is drawn behind the fighters. Only sparks and the blow itself pass in front.
 func _back() -> Fx: return game.grove if game != null and self == game.glow else self
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
-	if elem is String and hot(elem): n = ceili(n * 0.5)
+	if elem is String and bright(elem): n = ceili(n * 0.5)
 	if game != null and game.busy > 0: n = ceili(n * (1.0 - 0.65 * game.busy))
 	for i in n:
 		var a := randf() * TAU; var v := speed * randf_range(0.25, 1.0); var L := life * randf_range(0.5, 1.2)
@@ -24,7 +24,7 @@ func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, l
 	if bits.size() > 900: bits = bits.slice(bits.size() - 900)
 
 func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, grav := 60.0) -> void:
-	if elem is String and hot(elem): n = ceili(n * 0.5)
+	if elem is String and bright(elem): n = ceili(n * 0.5)
 	if game != null and game.busy > 0: n = ceili(n * (1.0 - 0.65 * game.busy))
 	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); (self if i % 3 == 0 else _back()).bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
 
@@ -38,10 +38,12 @@ func number(p: Vector2, words: String, c: Color, size := 16) -> void: game.tally
 ## One of the wide blows (painted by tools/build_sweeps.py), whichever form of it the element has.
 const SWEEPS := ["wings", "claws", "nova", "koi", "kraken", "frond", "briars", "wings_azure", "claws_azure", "nova_azure", "koi_abyss", "briars_elder", "gust", "cyclone", "gust_gale", "cyclone_gale"]
 ## One of the great arts (painted by tools/build_greats.py). go: how far it moves, all at once, at the moment it strikes.
+## What is painted in the pale colours of the wind, in someone else's.
+const OTHER := {"gale": Color(0.68, 1.02, 0.98), "volt": Color(1.3, 1.0, 0.3), "arc": Color(1.1, 1.0, 0.7), "dark": Color(0.5, 0.3, 0.9), "void": Color(0.85, 0.2, 0.45)}
 const GREATS := ["sphere", "front", "leviathan", "hand", "twister", "falcon"]
 func great(row: String, p: Vector2, face: int, elem: String, z: float, secs: float, go := 0.0) -> void: (self if row == "front" else _back()).shapes.append({"kind": "great", "row": GREATS.find(row), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "go": go})
 func _great(s: Dictionary) -> void:
-	var c := Color.WHITE if s.elem not in ["abyss", "elder", "gale"] else Color(0.75, 1.2, 1.15) if s.elem == "abyss" else Color(0.84, 0.7, 1.25) if s.elem == "gale" else Color(1.25, 1.05, 1.1); var i := 0; var u: float = s.t; if s.row == 4 and hot(s.elem): c = Color(1.25, 0.56, 0.2) # a wind with fire in it
+	var c: Color = Color.WHITE if s.elem not in ["abyss", "elder", "gale", "volt", "arc", "dark", "void"] else Color(0.75, 1.2, 1.15) if s.elem == "abyss" else OTHER[s.elem] if OTHER.has(s.elem) else Color(1.25, 1.05, 1.1); var i := 0; var u: float = s.t; if s.row == 4 and hot(s.elem): c = Color(1.25, 0.56, 0.2) # a wind with fire in it
 	if s.row < 2: # it swells, turns, and is gone
 		i = int(u * s.len * 11) % 6; var z: float = s.z * (1 - pow(1 - minf(1, u * 3.2), 3)) * (1 + 0.03 * sin(u * 40)); c.a = (0.62 if s.row == 0 else 0.95) * minf(1, (1 - u) * 8); draw_set_transform(s.p.round(), 0, Vector2(z, z)); draw_texture_rect_region(sheet("greats"), Rect2(-88, -88, 176, 176), Rect2(i * 176, s.row * 176, 176, 176), c); draw_set_transform(Vector2.ZERO); return
 	if s.row == 5: # out of the top of the picture, and into the ground
@@ -61,7 +63,7 @@ func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs :=
 func _stroke(s: Dictionary) -> void:
 	var i := 0; for q in STROKE_AT: if s.t >= q: i += 1
 	if s.part == 1: # what it throws on the air behind, and the far side of a turn
-		if i < 4: var h: float = 150.0 * s.z; draw_texture_rect(Game.haze, Rect2(s.p + Vector2(s.face * 34 * s.z - h, -h * 0.8), Vector2(h * 2, h * 1.6)), false, Color(Elements.color(s.elem, 1), [0.5, 0.42, 0.26, 0.12][i] * (0.45 if hot(s.elem) else 1.0)))
+		if i < 4: var h: float = 150.0 * s.z; draw_texture_rect(Game.haze, Rect2(s.p + Vector2(s.face * 34 * s.z - h, -h * 0.8), Vector2(h * 2, h * 1.6)), false, Color(Elements.color(s.elem, 1), [0.5, 0.42, 0.26, 0.12][i] * (0.45 if hot(s.elem) else 0.22 if bright(s.elem) else 1.0)))
 		if s.row != 3: return
 	var cut := Rect2(0, 0, 240, 176)
 	if s.row == 3: cut = Rect2(0, 0, 240, 95) if s.part == 1 else Rect2(0, 95, 240, 81)
@@ -194,8 +196,10 @@ func _draw() -> void:
 			"bolt":
 				var c := hue(s.elem, 1.0 - s.t * 0.7)
 				if fmod(s.t * 5, 1.0) < 0.75:
-					for w in [[5.0, Color(Elements.color(s.elem, 1), 0.5)], [3.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
+					for w in [[4.0, Color(Elements.color(s.elem, 0), 0.7)], [2.0, Elements.color(s.elem, 2)], [1.0, c]]: draw_polyline(PackedVector2Array(s.pts), w[1], w[0])
 			"tree": _tree(s)
+			"orb": # a ball of it, that does not keep its shape
+				var C: Array = Elements.COLORS[s.elem]; var rr: float = s.r * (0.9 + 0.2 * sin(game.clock * 40)); draw_circle(s.p.round(), rr + 3, Color(C[1], 0.5)); draw_circle(s.p.round(), rr, C[2]); draw_circle(s.p.round(), rr * 0.6, C[3])
 			"spike" when SHEET.has(s.elem): # the ground breaks open: lava, a splash, briars
 				var i := 0 if s.t < 0.07 else 1 if s.t < 0.16 else 5 if s.t > 0.9 else 4 if s.t > 0.78 else 2 + int(s.t * s.len * 9) % 2; var z: float = clampf(s.h / 44.0, 0.5, 1.3) * (FIRE_Z if hot(s.elem) else 1.0); _planted(sheet("bursts"), Rect2(i * 72, SHEET.find(s.elem) * 64, 72, 64), s.p, Vector2(z, z), s.s < 0, _calm(s.elem, 0.62 if hot(s.elem) else 1.0))
 			"spike":
@@ -250,6 +254,8 @@ func _foot(x: float, y: float) -> float:
 ## Fire is bright and there is a great deal of it: it is kept low, thin and behind, so that you can see who you are fighting.
 const FIRE_Z := 0.58
 const FIRE_A := 0.5
+## Lightning too: it lights the place, but you still have to see who it is hitting.
+static func bright(e: String) -> bool: return Elements.FAMILY.get(e, "") in ["fire", "volt"]
 static func hot(e: String) -> bool: return Elements.FAMILY.get(e, "") == "fire"
 func _calm(e: String, a: float) -> Color: return Color(0.8, 0.68, 0.66, a) if Elements.FAMILY.get(e, "") == "fire" else Color(0.9, 0.9, 0.9, a)
 func _planted(tex: Texture2D, src: Rect2, p: Vector2, z: Vector2, flip: bool, c: Color, rigid := false) -> void:
@@ -273,11 +279,13 @@ func _mote(p: Vector2, e: String, z: float, a: float, k: float) -> void:
 		"fire": _tri(p - Vector2(z * 0.5, 0), p + Vector2(0, -z * 1.5), p + Vector2(z * 0.5, 0), hue(e, k * 0.7)); _tri(p - Vector2(z * 0.25, 0), p + Vector2(0, -z * 0.8), p + Vector2(z * 0.25, 0), hue(e, 0.9))
 		"water": draw_circle(p.round(), maxf(1, z * 0.42), hue(e, k * 0.8)); draw_rect(Rect2(p.round() - Vector2(z * 0.3, z * 0.3), Vector2(maxf(1, z * 0.3), maxf(1, z * 0.3))), Elements.color(e, 3))
 		"grass": _tri(p - d * z * 0.8, p + d * z, p + o * z * 0.42, hue(e, k * 0.5)); _tri(p - d * z * 0.8, p + d * z, p - o * z * 0.42, hue(e, 0.72))
+		"volt": # a splinter of it, broken once
+			_tri(p - d * z, p + o * z * 0.5, p + d * z * 0.2, hue(e, k)); _tri(p + d * z, p - o * z * 0.5, p - d * z * 0.2, hue(e, 1.0))
 		"wind": # a quill
 			_tri(p - d * z, p + d * z * 1.1, p + o * z * 0.34, hue(e, k * 0.6)); _tri(p - d * z, p + d * z * 1.1, p - o * z * 0.34, hue(e, 0.9))
 		_: draw_rect(Rect2((p - Vector2(z, z) / 2).round(), Vector2(z, z)), hue(e, k))
 
-const SHEET := ["fire", "water", "grass", "azure", "abyss", "elder", "wind", "gale"]  ## the rows of rises.png
+const SHEET := ["fire", "water", "grass", "azure", "abyss", "elder", "wind", "gale", "volt", "arc", "dark", "void"]  ## the rows of rises.png
 static var sheets := {}
 static func sheet(n: String) -> Texture2D:
 	if not sheets.has(n): sheets[n] = load("res://assets/sprites/%s.png" % n)

@@ -26,7 +26,7 @@ func _init() -> void:
 			else: ok(r != "" and r == Elements.reaction(Elements.MARK[b], a), "%s then %s = %s then %s" % [a, b, b, a])
 	for k in Elements.REACTIONS: ok(Elements.REACTION.has(Elements.REACTIONS[k]), "has rules: " + k)
 	for e in Elements.EVOLVED.values(): ok(Elements.COLORS.has(e), "has colours: " + e)
-	_more()
+	_more(); _trips()
 	print("%d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 func fr_() -> Dictionary: return Save.FRESH
 func _more() -> void:
@@ -41,7 +41,7 @@ func _more() -> void:
 		var best: float = F.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(); ok(best > 1.5 * k.combo.map(func(c): return c.dmg * c.get("multi", 1)).max(), h + " hits far harder in the form")
 		for a in ["low", "high", "ally", "rush", "ward"]: ok(info[h].moves.has(Kit.ARTS[h][a].move) and info[h + "_x"].moves.has(Kit.ARTS[h][a].move) and Kit.ARTS[h][a].cd > 4, h + " can use " + Kit.ARTS[h][a].name)
 		ok(info[h].moves.has(k.rush_hit.move) and k.rush > k.speed * 1.6 and Ride.LIFT.has(k.elem) and ResourceLoader.exists("res://assets/audio/rush_%s.wav" % k.elem), "sprints on their element: " + h)
-		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"], "kestrel": ["soar"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
+		for m in ["turn", "dive"] + {"ashka": ["fly", "hover"], "maren": ["carve"], "linden": ["perch", "glide"], "kestrel": ["soar"], "juno": ["fly", "hover"], "morrow": ["hover"]}[h]: ok(info[h].moves.has(m), h + " in the air: " + m)
 		for c in k.air: ok(info[h].moves.has(c.move) and c.at > 0 and c.at < 1, h + " air string: " + c.move)
 		var seen := {}; for c in k.combo: seen[c.move] = 1
 		ok(k.combo.size() >= 6 and seen.size() >= 4, h + " has a long, varied string")
@@ -108,11 +108,11 @@ func _more() -> void:
 	for e_ in Elements.BASE + ["wind"]:
 		ok(info.has("reaver_" + e_) and ["idle", "run", "swipeR", "smash", "spit", "hurt", "stunned", "fall"].all(func(q): return info["reaver_" + e_].moves.has(q)), "the reaver is drawn: " + e_)
 	for id in Kit.ORDER: for sh_ in [id, id + "_x", id + "_2", id + "_3"]: ok(info[sh_].moves.has("guard"), "can hold their ground: " + sh_)
-	ok(Hero.WALLS.size() == 8 and Kit.HEROES.values().all(func(h_): return h_.elem in Hero.WALLS and Elements.EVOLVED[h_.elem] in Hero.WALLS), "a wall of their own for every element")
+	ok(Hero.WALLS.size() == Elements.ALL.size() * 2 and Kit.HEROES.values().all(func(h_): return h_.elem in Hero.WALLS and Elements.EVOLVED[h_.elem] in Hero.WALLS), "a wall of their own for every element")
 	ok(Horde.REAVERS[0].is_empty() and Horde.REAVERS[2].size() >= Horde.REAVERS[1].size() and Kit.FOES.reaver.hp > Kit.FOES.imp.hp * 4, "the hard ones come later, and are hard")
 	ok(Elements.feeds("burning", "wind") and Elements.feeds("burning", "gale") and Elements.feeds("swept", "fire") and Elements.feeds("swept", "azure") and not Elements.feeds("wet", "fire") and not Elements.feeds("burning", "fire"), "fire and wind feed each other, both ways")
 	ok(Elements.reaction("burning", "wind") == "firestorm" and Elements.reaction("swept", "fire") == "flashover", "a tornado one way, a chain of explosions the other")
-	ok(Spoils.life("fire", {"fire": [0, 3]}) == 20.0 and Spoils.whole({"fire": [1.0]}) == {"fire": [1], "water": [], "grass": [], "wind": []}, "what they give adds up, and old saves have none")
+	ok(Spoils.life("fire", {"fire": [0, 3]}) == 20.0 and Spoils.whole({"fire": [1.0]}) == {"fire": [1], "water": [], "grass": [], "wind": [], "volt": [], "dark": []}, "what they give adds up, and old saves have none")
 	for turn in 60:
 		var lv_: int = 1 + turn % 14; var H_ := Spoils.hunts(w_, ["gloam", "hollow", "cinder", "spire", "sky"], lv_, "fire", turn)
 		ok(H_.size() == 3 and H_.map(func(q): return q.kind) == ["marked", "nest", "seek"] and H_.all(func(q): return w_.region(q.at).lv <= lv_ and q.pay > 0 and q.n > 0 and Spoils.spot(w_, q.at)), "three hunts, none that would kill you to reach (turn %d)" % turn)
@@ -139,7 +139,7 @@ func _more() -> void:
 		var one := {"hp": 0}; ok(Trees.points(5, ["root"]) == 4 + Trees.extra, "points count the beasts")
 	ok(Elements.matchup("fire", "wind") == 1.0 and Elements.matchup("wind", "fire") == 1.0, "the sky's own element has no strong side")
 	for e in Hud.SHOTS: ok(Elements.COLORS.has(e), "is thrown in its own colours: " + e)
-	for f in Kit.FOES: for e in Elements.ALL: if f != "warden" or e != "wind": ok(info.has(f + "_" + e), "painted in every element: " + f)
+	for f in Kit.FOES: for e in Elements.ALL: if f != "warden" or e in Elements.BASE: ok(info.has(f + "_" + e), "painted in every element: " + f)
 	for l in World.REGIONS:
 		for p in ["sky", "far", "mid", "near", "slab", "fore", "mist"]: ok(ResourceLoader.exists("res://assets/scenery/%s_%s.png" % [l.land, p]), l.land + " has " + p)
 		ok(l.lv <= l.foes[0] and l.foes[0] <= l.foes[1], "asks for no more than its foes: " + l.name); ok(ResourceLoader.exists("res://assets/type/logo_%s.png" % l.land), "has a sign of its own: " + l.name); for ch in l.name: ok(ch == " " or Hud.RUNES.order.contains(ch), "can be written: " + l.name)
@@ -147,7 +147,7 @@ func _more() -> void:
 	for a in World.ALTARS:
 		for e in Elements.ALL + Elements.EVOLVED.values():
 			var r := Elements.shrine(a[1], e); ok(r == "" or Elements.REACTION.has(r), "shrine of %s and %s" % [a[1], e])
-		for e in Elements.ALL + Elements.EVOLVED.values(): ok((Elements.shrine(a[1], e) == "") == (a[1] == Elements.FAMILY[e]), "shrine of %s answers %s" % [a[1], e])
+		for e in Elements.ALL + Elements.EVOLVED.values(): ok((Elements.shrine(a[1], e) == "") == (a[1] == Elements.FAMILY[e] or Elements.answers(Elements.FAMILY[e], a[1]) == ""), "shrine of %s answers %s" % [a[1], e])
 	ok(Kit.FOES.values().filter(func(f): return f.has("fly")).size() >= 2, "some foes fly")
 	var g := Foe.new(); g.cfg = Kit.FOES.shell; g.state = "move"; g.position = Vector2(0, 300); g.spr.face = 1
 	ok(g.blocks(Vector2(40, 280)) and not g.blocks(Vector2(-40, 280)) and not g.blocks(Vector2(40, 200)), "a shell blocks its front, not its back or its top"); g.held = 1; ok(not g.blocks(Vector2(40, 280)), "nor while it is stunned"); g.spr.free(); g.free()
@@ -191,3 +191,33 @@ func _more() -> void:
 	w.free()
 	ok(Lens.usable(true, 0) and not Lens.usable(false, 0) and not Lens.usable(true, 2.4), "lens effects switch off by choice or on a slow device")
 	for n in ["camp", "flame"]: ok(ResourceLoader.exists("res://assets/scenery/%s.png" % n), "campfire has its " + n)
+
+## Runs: rooms, doors, gifts, and turning an attack on whoever sent it.
+func _trips() -> void:
+	for a in Elements.ALL:
+		var L := Elements.ALL.filter(func(b): return Elements.answers(a, b) != ""); ok(L.size() >= 3 and a not in L, "answers at least three others, and never its own: " + a)
+		for b in L: ok(Elements.answers(b, a) != "" and Elements.REACTION.has(Elements.answers(a, b)), "%s and %s answer each other" % [a, b])
+		var G: Dictionary = Gifts.ALL[a]; ok(G.size() == 11 and Gifts.ALL.size() == Elements.ALL.size(), "eleven gifts: " + a); var names := G.values().map(func(g): return g.name); ok(names.all(func(q): return names.count(q) == 1), "each with a name of its own: " + a)
+		for id in G:
+			ok(Screens.AT.has(G[id].does) and G[id].v.size() == Gifts.RANKS and G[id].v[2] > G[id].v[1] and G[id].v[1] > G[id].v[0], "drawn, and better each time: " + id); if G[id].has("k"): ok(Trees.NONE.has(G[id].k), "adds to something: " + id)
+			for r_ in [1, 2, 3]: ok("#" not in Gifts.say(a, id, r_) and Fx.cut(12).get_multiline_string_size(Gifts.say(a, id, r_), HORIZONTAL_ALIGNMENT_CENTER, 158, Fx.fit(12)).y < 62, "fits its card: %s %d" % [id, r_])
+		for id in Trees.WORDS[a]: ok(Fx.cut(12).get_multiline_string_size(Trees.WORDS[a][id][1], HORIZONTAL_ALIGNMENT_CENTER, 158, Fx.fit(12)).y < 76, "fits its card: %s %s" % [a, id])
+		var r := RandomNumberGenerator.new(); r.seed = 5; for i in 30: var o := Gifts.offer(a, {G.keys()[0]: 3, G.keys()[1]: 1}, r); ok(o.size() == 3 and G.keys()[0] not in o and o.all(func(q): return o.count(q) == 1), "three to choose from, none finished: " + a)
+		ok(Gifts.raise(a, {G.keys()[0]: 3, G.keys()[1]: 1}, r) == [G.keys()[1]] and Gifts.offer(a, {}, r, 99).size() == 11, "only what can be better is made better: " + a)
+		ok(Gifts.arts(["root"], r, 0, 99).all(func(id): return Trees.SHAPE[id].from == "root") and Gifts.arts(Trees.SHAPE.keys(), r, 30).is_empty(), "moves come in order: " + a)
+	ok(Gifts.much("fire", "echo", {"twice": 2}) == 60 and Gifts.has("fire", "patch", {"heel": 1}) and not Gifts.has("fire", "patch", {}), "a gift does what its rank says")
+	var T := Trip.fresh("fire", 9, Save.META); var seen := {}
+	for n_ in Trip.total() + 1:
+		T.n = n_; var D := Trip.doors(n_, T, Trip.dice(T, 9)); ok(D == Trip.doors(n_, T, Trip.dice(T, 9)), "the same doors if you come back: %d" % n_)
+		if n_ == Trip.total(): ok(D.is_empty(), "nothing after the last"); continue
+		ok(D == ["boss"] if Trip.is_boss(n_) else D.size() >= 2 and "boss" not in D and D.all(func(k): return D.count(k) == 1), "doors into room %d: %s" % [n_, D]); if n_ % Trip.ROOMS == 3: ok("fire" in D, "a fire before whoever owns the land: %d" % n_)
+		for k in D: ok(Trip.DOORS.has(k) and Screens.AT.has(k), "a door with a sign: " + k); seen[k] = 1
+		for hard in [false, true] if n_ > 2 else [false]: ok(Trip.plan(n_, hard).all(func(w): return w.n >= 5 and w.live <= 20), "a room with somebody in it: %d" % n_)
+		if n_: ok(Trip.level(n_) >= Trip.level(n_ - 1) and Trip.foes(n_) >= Trip.foes(n_ - 1), "nobody gets weaker: %d" % n_)
+	ok(Trip.level(Trip.total() - 1) <= Trees.TOP and Trip.BOSS.keys() == Trip.LANDS, "and it ends where it should")
+	var w := World.new(); w.build(); for land in Trip.LANDS: for i in 8: T.seed = i * 31; var at := Trip.place(w, land, Trip.dice(T)); ok(w.region(at - Trip.HALF).land == land and w.region(at + Trip.HALF).land == land and w.ground(at - Trip.HALF) > 200 and w.ground(at + Trip.HALF) > 200, "a room lies inside its land: %s %d" % [land, at])
+	w.free()
+	var kept := Save.whole(JSON.parse_string(JSON.stringify({"hero": "juno", "level": 4, "trip": Trip.fresh("volt", 3, Save.META)}))); ok(kept.trip.n is int and kept.trip.rolls is int and kept.hero == "juno" and Save.whole({}).is_empty(), "a run comes back as it was")
+	var M := Save.META.duplicate(true); M.hearth = {"volt": {"luck": 2, "last": 1}}; var q := Trip.fresh("volt", 3, M); ok(q.rolls == 3 and q.lives == 1 and Trip.fresh("fire", 3, M).rolls == 1, "the Hearth is for the element that paid for it")
+	for id in Gifts.HEARTH: ok(Gifts.price(id, 0) > 0 and Gifts.price(id, 99) == -1, "has a price, and an end: " + id)
+	for e in Elements.FOES: for k in ["imp", "spitter", "brute", "moth", "drifter", "toad", "shell", "reaver"]: ok(PixelSprite.INFO.has(k + "_" + e), "is drawn: %s_%s" % [k, e])

@@ -107,7 +107,13 @@ def slabs(): # stone to stand on (96 x 30), a leaf to stand on (96 x 30, stem an
     c = Canvas(48, 150); c.tex = 'iron'; [c.poly([(4, a), (44, a), (40, b), (8, b)], BRASS, base=.56) for a, b in ((4, 12), (146, 136))]; [c.tube([(x, 10), (x, 138)], [2, 2], BRASS) for x in (8, 40)]; [c.tube([(8, y), (14, y)], [1, 1], BRASS) for y in (42, 73, 104)]; c.finish(); A.paste(c.image(), (192, 0)); return A
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1: [room(e) for e in sys.argv[1:]]
+    if sys.argv[1:] == ['new']: # two rooms with the same stones in them, in another light, and with another sign over the way
+        from bolts import VOLT, DARK
+        from crests import crest
+        for e, of, dark_, mid, lit in (('volt', 'wind', (30, 20, 14), (150, 104, 52), (255, 226, 130)), ('dark', 'fire', (9, 5, 18), (72, 44, 112), (196, 150, 240))):
+            q = np.asarray(Image.open(f'{OUT}/hall_{of}.png').convert('RGB')).astype(float); l = q.mean(-1) / 255; l = np.clip((l - l.min()) / (np.percentile(l, 99.5) - l.min()), 0, 1)[..., None]; a, b, c_ = (np.array(v, float) for v in (dark_, mid, lit)); im = Image.fromarray(np.where(l < .5, a + (b - a) * l * 2, b + (c_ - b) * (l * 2 - 1)).clip(0, 255).astype('u1')).convert('RGBA')
+            z = Canvas(150, 150); z.tex = None; z.ball((75, 75), 58, 58, (VOLT if e == 'volt' else DARK)[:2], base=.4); crest(z, e, 75, 75, 46); z.finish(); im.alpha_composite(z.image(), (255, 40)); im.alpha_composite(z.glow_image(), (255, 40)); im.save(f'{OUT}/hall_{e}.png', optimize=True)
+    elif len(sys.argv) > 1: [room(e) for e in sys.argv[1:]]
     else:
         A = Image.new('RGBA', (72 * len(CELLS), 72))
         for i, fn in enumerate(CELLS): c = Canvas(72, 72); fn(c); c.finish(); im = c.image(); im.alpha_composite(c.glow_image()); A.paste(im, (i * 72, 0))

@@ -3,10 +3,18 @@
 **Fantasy.** You do not cast magic, you are the element. Four people share one road; the one you
 need is a button away; and each can take their own element further than anyone has.
 
-**Heroes now** (ten planned): Ashka, fire, fists. Maren, water, currents she holds by the hand. Linden, grass, a staff and what grows from it. Kestrel, wind, one long blade.
+**The game is a run** (`scripts/trip.gd`, `scripts/gifts.gd`, `scripts/screens.gd`). You choose one element and go as far as it takes you: five lands (the Gloamwood, the Drowned Hollow, the Cinder Waste, the High Aerie, the Heartspire), five rooms each, the last of them whoever owns the land. A room is a stretch of the land with its ways out shut (`Horde`). Clear it, take one of three cards, choose the next door by its sign: a gift, a new move, a hard fight, a fire (always before a boss), a shrine, a proving, another wielder. Fall and it is over. Nothing about a run depends on another hero. The open world is still there from the title, with a save of its own (`Save.slot`).
+
+- **Gifts** belong to one element and only make sense for it: eleven each, three ranks, three rarities. Fire wants foes burning, water wants them wet and itself moving, grass wants to stand still and hold, wind wants everything off the ground, electricity wants them close together, the dark wants a price paid. What they do is in `Trip` (`harder`, `landed`, `killed`, `softer`) and `Game._tempers`.
+- **Moves** (the old skill tree) are cards too, in the same order as the tree. A run begins with the skill and the great art.
+- **The Hearth**: what an element finds is kept however the run ends, and buys five things for that element for good.
+
+**Answers** (`Elements.answers`, `Game.answer`). Any two elements that react answer each other. Strike a foe with one while it is attacking with the other, before its blow lands, and it goes off in its own hands: 1.8 times the damage, the reaction round it, and it is held. The same for whatever it throws: hit it out of the air and it goes back. Its rim shines in your colour while you can. A foe can be answered once every 1.2 seconds, a great one every 5.
+
+**Heroes now** (ten to twelve planned): Ashka, fire, fists. Maren, water, currents she holds by the hand. Linden, grass, a staff and what grows from it. Kestrel, wind, one long blade, pale and sea-green. Juno, electricity, two forks of copper, and it jumps from one to the next. Morrow, the dark, one arm that is not his. They are painted 1.18 times larger than they are described (`Tall` in `tools/build_sprites.py`): worked out again, not stretched.
 
 **Evolved elements.** An evolved form is always more of the same element, never another one: ice,
-lightning, crystal, metal and the rest are kept for the heroes still to come. Nobody turns into a
+crystal, metal and the rest are kept for the heroes still to come. Nobody turns into a
 giant: they stay themselves with nothing held back. Fire > Azure Flame: red is only where a fire
 begins. Water > Abyss: the sea keeps its oldest strength at the bottom. Grass > Full Bloom: a forest
 is one seed that never stopped. In the form (13 s, `Kit.FORM`) they are faster, have a string of their
@@ -26,6 +34,13 @@ way. Each element leaves a mark; a different element on a marked foe reacts and 
 | fire + water | Steam Burst | damage around, stuns |
 | fire + grass | Wildfire | spreads burning |
 | water + grass | Overgrowth | holds foes, heals you |
+| electricity + water | Electrocute | jumps between everyone near |
+| electricity + fire | Plasma Burst | a hard blast, burns |
+| electricity + wind | Thunderhead | bolts from above, throws them up |
+| electricity + dark | Eclipse | jumps, stuns |
+| dark + fire | Black Flame | burns, and the ground is cursed |
+| dark + water | Drowned Light | drags them in |
+| dark + grass | Blight | holds foes, heals you |
 
 Skills leave ground burning, wet or rooted, and the ground reacts too. All numbers: `scripts/kit.gd`.
 

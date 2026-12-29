@@ -7,7 +7,7 @@ extends Node2D
 
 const ROWS := ["jaw", "fist", "bird", "blue", "manta", "sapling", "serpent", "blow", "lion", "wyrm", "shark", "tentacle", "breaker", "hedge", "falcon"]
 const W := 132; const H := 92
-const LIFE := {"jaw": 0.72, "fist": 0.62, "bird": 11.0, "blue": 11.0, "falcon": 12.0, "manta": 13.0, "sapling": 15.0, "serpent": 0.95, "lion": 0.55, "wyrm": 1.05, "shark": 0.72, "tentacle": 0.72, "breaker": 1.35, "hedge": 8.0, "storm": 2.8, "embers": 10.0, "bubble": 9.0}
+const LIFE := {"jaw": 0.72, "fist": 0.62, "bird": 11.0, "blue": 11.0, "falcon": 12.0, "manta": 13.0, "sapling": 15.0, "serpent": 0.95, "lion": 0.55, "wyrm": 1.05, "shark": 0.72, "tentacle": 0.72, "breaker": 1.35, "hedge": 8.0, "storm": 2.8, "embers": 10.0, "bubble": 9.0, "spark": 13.0}
 var game: Game
 var kind := ""
 var elem := ""
@@ -32,7 +32,7 @@ static func _apart(how: String) -> Shader: var s := Shader.new(); s.code = APART
 const FOOT := ["jaw", "fist", "sapling", "shark", "tentacle", "breaker", "hedge"]  ## these stand on the ground
 
 ## Whether it keeps someone company, rather than striking once.
-func stays() -> bool: return kind in ["bird", "blue", "falcon", "manta", "sapling", "embers", "bubble", "hedge"]
+func stays() -> bool: return kind in ["bird", "blue", "falcon", "manta", "sapling", "embers", "bubble", "hedge", "spark"]
 func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	game = g; kind = k; position = p; from = p; face = f; dmg = d; elem = e; row = ROWS.find(k); z_index = 3 if stays() else 1 # what strikes comes up behind them, so that you can see who is being struck
 	var bare := row < 0; var hot := e == "azure" and k in ["lion", "wyrm"]
@@ -45,8 +45,9 @@ func begin(g: Game, k: String, p: Vector2, f: int, d: float, e: String) -> Call:
 	if not bare and not stays():
 		for i in 2: var am := ShaderMaterial.new(); am.shader = aparts[i]; parts[i].material = am; apart.append(am)
 		g.blaze(p + Vector2(0, -30), e, 1.3)
-	if e in ["azure", "abyss", "elder", "gale"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0), "gale": Color(0.86, 0.74, 1.25)}[e]
+	if e in ["azure", "abyss", "elder", "gale", "volt", "arc", "dark", "void"] and k not in ["blue", "lion", "wyrm"]: parts[0].self_modulate = {"azure": Color(0.7, 0.8, 1.3), "abyss": Color(0.7, 1.1, 1.1), "elder": Color(1.25, 1.1, 1.0), "gale": Color(0.7, 1.05, 1.0), "volt": Color(1.3, 1.0, 0.35), "arc": Color(1.1, 1.0, 0.7), "dark": Color(0.42, 0.28, 0.72), "void": Color(0.8, 0.2, 0.42)}[e]
 	else: parts[0].self_modulate = Color(0.98, 0.98, 1.0)
+	if e in ["dark", "void", "volt", "arc"]: parts[1].self_modulate = parts[0].self_modulate # nothing pale about them
 	if bare: material = m
 	if k in ["bird", "blue", "falcon"]: size = 0.72
 	if not stays() and Elements.FAMILY.get(e, e) == "fire": modulate = Color(0.86, 0.78, 0.76, 0.82); size *= 0.74
@@ -94,6 +95,9 @@ func tick(dt: float) -> void:
 				if not f.cfg.has("boss"): f.position.x += face * 120 * dt
 				if beat <= 0: game.hurt(f, dmg, elem, 60, false, position.x - face * 10)
 			if beat <= 0: beat = 0.45
+		"spark": # a small loose piece of her that stays close, and bites
+			var hp_ := game.hero.position + Vector2(cos(t * 2.4) * 40, -64 + sin(t * 3.7) * 12); position = position.lerp(hp_, 1 - exp(-6 * dt)); if randf() < dt * 14: var a := randf() * TAU; game.glow.bolt(position, position + Vector2(cos(a), sin(a)) * randf_range(10, 20), elem, 0.1)
+			if beat <= 0: var q := _foe(230.0); beat = 0.62; if q != null: game.glow.bolt(position, q.mid, elem, 0.24); game.glow.burst(q.mid, elem, 8, 180, 20, 3, 0.35); game.sfx.hit("zap", -8, 1.3); game.hurt(q, dmg, elem, 20, false, position.x)
 		"storm": # a whirl of blades that walks
 			position.x += face * 96 * dt; position.y = lerpf(position.y, float(game.world.ground(position.x)), 1 - exp(-12 * dt)); game.sfx.rush(Elements.FAMILY[elem]) if t < life - 0.2 else game.sfx.rush("")
 			for f in game.foes: if not f.nap and f.state not in ["dead", "in"] and not f.cfg.has("boss") and absf(f.position.x - position.x) < 78 and f.position.y > position.y - 130: f.position.x = move_toward(f.position.x, position.x, dt * (70 if f.cfg.has("heavy") else 150))
@@ -156,6 +160,7 @@ func _draw() -> void:
 				var u := fmod(i * 0.618 + t * 0.35, 1.0); var a := t * (9 + 3 * u) + i * 2.4; var R := (10 + 34 * pow(u, 0.8)) * fade; var p := Vector2(cos(a) * R, -u * 112 + sin(a) * R * 0.2); var back := sin(a) < 0; draw_set_transform(p.round(), 0.3 * sin(a), Vector2(-signf(sin(a)) * (0.5 + 0.4 * u), 0.5 + 0.4 * u)); draw_texture_rect_region(S, Rect2(-24, -14, 48, 28), Rect2((i + int(t * 16)) % 4 * 48, r_, 48, 28), Color(0.55, 0.55, 0.6, fade) if back else Color(1, 1, 1, fade))
 			draw_set_transform(Vector2.ZERO)
 			for i in 9: var u := i / 9.0; var R := (12 + 34 * u) * fade; var a := t * 12 + i; draw_arc(Vector2(0, -u * 110), R, a, a + 2.2, 10, Color(C[3], 0.35 * fade), 1)
+		"spark": var z := 7.0 + 1.6 * sin(t * 30); draw_texture_rect(Game.haze, Rect2(-26, -26, 52, 52), false, Color(C[2], 0.5 * fade)); draw_circle(Vector2.ZERO, z + 2, C[1]); draw_circle(Vector2.ZERO, z, C[2]); draw_circle(Vector2.ZERO, z * 0.55, C[3])
 		"embers":
 			for i in 5: var a := t * 3.6 + TAU * i / 5; var p := _orbit(i) - position; draw_set_transform(p.round(), Vector2(-sin(a) * 46, cos(a) * 17).angle(), Vector2.ONE * (0.52 + 0.1 * sin(a)) * fade); draw_texture_rect_region(S, Rect2(-34, -14, 48, 28), Rect2((int(t * 14) + i) % 4 * 48, r_, 48, 28), Color(1, 1, 1, 1) if sin(a) > 0 else Color(0.7, 0.62, 0.7))
 			draw_set_transform(Vector2.ZERO)

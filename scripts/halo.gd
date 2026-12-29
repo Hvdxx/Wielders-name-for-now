@@ -14,7 +14,7 @@ func _draw() -> void:
 	_beams(); var t := game.clock
 	for c in World.CAMPS: if absf(c - game.cam.x - 320) < 480: var y := game.world.ground(c); spot(Vector2(c, y - 24), 78 + 5 * sin(t * 9 + c), Color("ff8a3a"), 0.34 + 0.05 * sin(t * 13)); spot(Vector2(c, y - 2), 120, Color("ff7a30"), 0.16, 0.16)
 	for s in game.glow.shapes + game.grove.shapes:
-		var k: float = 1 - s.t
+		var k: float = (1 - s.t) * (0.16 if s.get("elem") is String and Fx.bright(s.elem) and not Fx.hot(s.elem) else 1.0)
 		match s.kind:
 			"slash": var a: float = lerpf(s.a0, s.a1, minf(1, s.t * 2)); spot(s.p + Vector2(cos(a), sin(a) * 0.8) * s.r * 0.8, s.r * 0.9, _hue(s.elem), k * 0.55)
 			"ring": spot(s.p, s.r * (0.6 + s.t * 0.5), _hue(s.elem), k * 0.3, s.flat if s.flat > 0.5 else 0.5)

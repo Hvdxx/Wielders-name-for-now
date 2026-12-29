@@ -4,9 +4,9 @@ A 2D side-view pixel-art action game in **Godot 4.7.2** (GDScript, `gl_compatibi
 
 ## Working on it
 - Art, lettering, ground and sound are made by the Python tools in `tools/`, never edited by hand. If the shape of the land changes, run `tools/heights.gd` and then `tools/build_ground.py`.
-- Numbers live in `scripts/kit.gd`, `scripts/trees.gd` and `scripts/elements.gd`.
+- Numbers live in `scripts/kit.gd`, `scripts/trees.gd`, `scripts/gifts.gd` and `scripts/elements.gd`. Screens of the run: `scripts/screens.gd`.
 - Rule tests: `godot --headless --path . -s tests/run.gd`. New rules get a test.
-- Anything a player can see is run and looked at before it is called done. The bot plays a whole game: `godot --headless --path . --fixed-fps 60 -- hero=ashka bot seed=51`.
+- Anything a player can see is run and looked at before it is called done. The bot plays a whole game: `godot --headless --path . --fixed-fps 60 -- hero=ashka bot seed=51`. A run: add `trip` (and `room=7 kind=shrine gifts=twice,heel rank=2 learned`).
 - Characters have no eyes, and nothing is bright green. All art, names and story are original.
 
 ## Skills

@@ -9,7 +9,8 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 import clips
-from pixels import ART, Canvas, auto, ramp, rgb
+from bolts import VOLT, SPARK, ARC, SPARK_X, DARK, GLOAM, VOID, GLOAM_X, COPPER, zig, bolt, wisp
+from pixels import ART, FINE, Canvas, auto, ramp, rgb
 from fine import Fine, more
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites')
@@ -98,6 +99,7 @@ def head(c, b, skin, eye, r=5.0):
 
 
 # ---------------------------------------------------------------- the heroes
+def turned(u, deg): g = math.radians(deg); return np.array([u[0] * math.cos(g) - u[1] * math.sin(g), u[0] * math.sin(g) + u[1] * math.cos(g)])
 G = ramp('#ffb84a', '#ffe08a', '#fff6cc')
 def ashka(c, b, w):
     """Fire: compact and broad, a pit fighter. Iron gauntlets as big as her head, loose trousers, a mane that is mostly flame."""
@@ -145,6 +147,8 @@ def ashka(c, b, w):
     gaunt(na); q = b.J['arm' + na]; b.far(c, 'arm' + na); c.ball(q + (0, .2), 4.0, 3.2, coat, base=.66); b.near(c)
 
 
+def palm(c, h, u, m, skin, r=1.0): # a hand: a palm, a thumb, and fingers held together
+    c.ball(h + u * .3, 1.75 * r, 1.6 * r, skin); [c.tube([h + u * .9 * r + m * k * r, h + u * 2.3 * r + m * k * .9 * r, h + u * (3.4 - abs(k - .2) * .6) * r + m * (k * .7 - .3) * r], [.72 * r, .66 * r, .45 * r], skin, base=.56 + .05 * k) for k in (-.8, 0, .8)]; c.tube([h - m * 1.0 * r, h + u * 1.3 * r - m * 1.9 * r], [.7 * r, .5 * r], skin, base=.62)
 def maren(c, b, w):
     """Water: quick and quiet, a diver of the deep places. A manta's skin for a mantle, its wings spread behind her and its tail trailing, its two horns curling over her hood; under it a close dark suit, bare arms, and bands of foam."""
     skin, hide, pale, suit, foam, aqua = auto('#7c4c34'), ramp('#0a1630', '#122a54', '#1c4478', '#2e68a0', '#5c9cc4'), ramp('#5c8ca4', '#94c0cc', '#c8e4e4', '#f0fcfa'), ramp('#0c1226', '#16203e', '#22345c', '#365480'), ramp('#7ea6b4', '#b4d2d8', '#e0f0ee', '#ffffff'), ramp('#1f7488', '#3fa6b4', '#7cd8d6', '#c8fbf2'); glow = ramp('#8df0ff', '#d4fcff', '#ffffff'); up = w.get('power', 0); arms = w.get('arms', 0)
@@ -158,9 +162,7 @@ def maren(c, b, w):
         b.far(c, 'hand' + s); a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); L = np.hypot(*(h - e)); v_ = u if L > 3 else np.array([1., 0]); m = np.array([u[1], -u[0]])
         if not up and arms == 1 and s == 'R': trident(c, h, v_, w)
         if not up and arms == 2: moon(c, h, v_, w)
-        c.tube([a, a + (e - a) * .5, e], [2.3, 2.3, 1.8], skin); c.tube([e + u * .4, h - u * .4], [1.9, 1.6], suit if not up else skin); c.ball(h, 1.7, 1.6, skin); c.tube([e + u * .6 - m * 1.9, e + u * .6 + m * 1.9], [.8, .8], foam); c.tube([h - u * 1.6 - m * 1.6, h - u * 1.6 + m * 1.6], [.6, .6], aqua)
-        c.poly([e + u * 1 - m * .2, e + u * 1.4 - m * 5.4 - u * 3.4, e + u * min(5, L * .7) - m * 1.0], aqua[:3], base=.56) # a fin at the elbow
-        if not up and arms == 0: g = math.degrees(math.atan2(-v_[0], v_[1])); strand(c, h + u * 1.4, g + 10 * math.sin(w['ph']), 7 + round(4 * blow), 2.3, 1.5, .3, aqua, 38, w['ph'] * 1.4 + (s == 'R') * 2, -40); c.ball(h + u * 1.8, 1.4, 1.4, glow, True) # what she fights with: it is only holding her hand
+        c.tube([a, a + (e - a) * .5, e], [2.3, 2.3, 1.8], skin); c.tube([e + u * .4, h - u * .4], [1.9, 1.6], suit if not up else skin); palm(c, h, v_, m, skin); c.tube([e + u * .6 - m * 1.9, e + u * .6 + m * 1.9], [.8, .8], foam); c.tube([h - u * 1.6 - m * 1.6, h - u * 1.6 + m * 1.6], [.6, .6], aqua)
         if up: [strand(c, e + (h - e) * k, 30 + w['cloth'] * .6 + o, 7, 2.3, 1.8, .4, aqua, 24, w['ph'] * 1.2 + k * 4, 20) for k, o in ((.3, 6), (.9, 14))]; c.tube([a, e, h + u * 3], [.5, .7, .4], glow, True)
         b.near(c)
     def leg(s):
@@ -185,8 +187,8 @@ def maren(c, b, w):
 
 def kestrel(c, b, w):
     """Wind: long and light, a swordsman of the high paths. A straw hat wider than his shoulders, a blank mask under it, trousers like a skirt, and a torn scarf twice his length that never comes down."""
-    skin, ink_, hak, lilac, gold = auto('#a8704c'), ramp('#14101e', '#221c34', '#362e50', '#54487a', '#7c70a4'), ramp('#5c5270', '#948aa4', '#c8bcbc', '#eee2d0', '#ffffff'), ramp('#3a1a5c', '#5c2c8c', '#8448bc', '#ac74e0', '#d8b0f8'), ramp('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e'); straw = ramp('#4a3420', '#7c5a30', '#b48a4a', '#dcb870', '#f6e0a4'); bone = ramp('#8c8494', '#c8c0c0', '#f0e8dc', '#ffffff'); steel = ramp('#5c4e90', '#9488cc', '#cfc4f0', '#f4eeff', '#ffffff'); quill = ramp('#4a3c5c', '#807090', '#b8a8b4', '#ece0d4', '#ffffff'); up = w.get('power', 0); arms = w.get('arms', 0); lume = ramp('#b89cff', '#e4d8ff', '#ffffff')
-    if up: ink_ = ramp('#1c0c44', '#321870', '#5030a4', '#7c58d4', '#b49cf4'); hak = ramp('#5a40a8', '#8c74dc', '#c4b4f8', '#ece4ff', '#ffffff'); lilac = ramp('#4a28a0', '#7850dc', '#a888f8', '#d4c4ff', '#ffffff'); skin = ramp('#7050c0', '#a48cec', '#d4c8ff', '#f4f0ff', '#ffffff'); steel = ramp('#7c5cd8', '#b8a0ff', '#e4d8ff', '#ffffff', '#ffffff'); quill = ramp('#3c2478', '#6c4cb8', '#a48ce4', '#dcd0ff', '#ffffff')
+    skin, ink_, hak, lilac, gold = auto('#a8704c'), ramp('#101820', '#1c2a34', '#2e424c', '#4a646c', '#7a949a'), ramp('#5c6a70', '#94a4a4', '#c8d0c4', '#eef0de', '#ffffff'), ramp('#1c3c40', '#34686c', '#5c9c98', '#94ccc0', '#d4f0e4'), ramp('#6a3a18', '#b0702a', '#e6a83e', '#ffdc7e'); straw = ramp('#4a3420', '#7c5a30', '#b48a4a', '#dcb870', '#f6e0a4'); bone = ramp('#8c8494', '#c8c0c0', '#f0e8dc', '#ffffff'); steel = ramp('#48707c', '#84b0b8', '#c4e4e4', '#f0fffc', '#ffffff'); quill = ramp('#40545a', '#748c8c', '#acc4ba', '#e8f0e0', '#ffffff'); up = w.get('power', 0); arms = w.get('arms', 0); lume = ramp('#a8e8dc', '#e0fff6', '#ffffff')
+    if up: ink_ = ramp('#0c2c34', '#184c58', '#2c7480', '#54a4ac', '#a0dcdc'); hak = ramp('#40848c', '#78b8bc', '#b8e4e0', '#e8fffa', '#ffffff'); lilac = ramp('#28707c', '#48a4ac', '#84d4d0', '#c8f8ec', '#ffffff'); skin = ramp('#5c9ca4', '#94ccd0', '#ccf0ec', '#f0fffc', '#ffffff'); steel = ramp('#4c98a4', '#98d8dc', '#d4f8f4', '#ffffff', '#ffffff'); quill = ramp('#24545e', '#4c8c94', '#88c4c4', '#ccf0ec', '#ffffff')
     T = b.s['torso'] * b.k + 1.5; fl = lambda k, a=1.: math.sin(w['ph'] + k) * a; blow = min(1., max(0, w['cloth']) / 80.); away = b.sees('torso', 0, 1) < -.1; fa, na = b.order('hand'); ff, nf = b.order('foot')
     def feather(p, ang, L, r, ram, base=.56): # ang 0 hangs down, 90 streams back
         g = math.radians(ang); d = np.array([-math.sin(g), math.cos(g)]); n = np.array([-d[1], d[0]]); p = np.array(p, float); c.poly([p - n * r * .4, p + d * L * .4 - n * r, p + d * L * .82 - n * r * .8, p + d * L, p + d * L * .8 + n * r * .7, p + d * L * .4 + n * r, p + n * r * .4], ram, curve=True, base=base); c.tube([p, p + d * L * .86], [.4, .2], np.array([ram[1]] * 2))
@@ -251,6 +253,95 @@ def kestrel(c, b, w):
         c.loft([b.H(0, 11.0, -.8), b.H(0, 13.8, -1.2), b.H(0, 16.6, -1.7)], [b.wide('head', 7.4, 7.4) * b.s['hs'], b.wide('head', 4.6, 4.6) * b.s['hs'], .9], straw, base=.62); c.loft([b.H(0, 11.2, -.8), b.H(0, 12.4, -1.0)], [b.wide('head', 7.3, 7.3) * b.s['hs'], b.wide('head', 6.2, 6.2) * b.s['hs']], lilac[:4]); [strand(c, b.H(x, 9.0, -3), 60 + w['hair'] * .5 + k * 14, 6, 1.9, 1.0, .4, lilac, 20, w['ph'] + k * 2) for k, x in enumerate((-2.4, -1))]
     arm(na)
 
+
+def juno(c, b, w):
+    """Lightning: small, quick and never where she was. A cropped yellow jacket with its collar up, copper wound round both arms, a fork of copper in each hand, hair that points the way she is going, and a strip of dark glass where you would look for her eyes."""
+    up = w.get('power', 0); arms = w.get('arms', 0); V, L = (ARC, SPARK_X) if up else (VOLT, SPARK)
+    skin, suit, coat, cop, hair, glass = auto('#a86c46'), ramp('#12121c', '#20212e', '#343648', '#525670', '#7c829c'), ramp('#7c4808', '#c07c10', '#f0b41c', '#ffdc58', '#fff4b0'), COPPER, ramp('#a87c20', '#e0bc40', '#fff08c', '#ffffff'), ramp('#0c0c16', '#1a1c2c', '#30344c')
+    if up: skin = ramp('#1c1c64', '#3440b4', '#6c84f0', '#b4c8ff', '#f0f6ff'); suit = ramp('#0c0c30', '#181c5c', '#2c349c', '#5464dc', '#98acff'); coat = ramp('#b87c0c', '#f0bc1c', '#ffe458', '#fff8bc', '#ffffff'); hair = ramp('#5c74f0', '#a8c0ff', '#fff6a8', '#ffffff')
+    T = b.s['torso'] * b.k + 1.5; fl = lambda k, a=1.: math.sin(w['ph'] + k) * a; blow = min(1., max(0, w['cloth']) / 80.); away = b.sees('torso', 0, 1) < -.1; fa, na = b.order('hand'); ff, nf = b.order('foot'); r = np.random.default_rng(int(w['ph'] * 40) + 3)
+    def rod(h, u, near): # a tuning fork, and it is humming
+        d = turned(u, -30); n = np.array([d[1], -d[0]]); c.tube([h - d * 5, h + d * 5], [1.2, 1.2], suit[1:]); c.tube([h + d * 4.6 - n * 2.2, h + d * 4.6 + n * 2.2], [1.1, 1.1], cop); [c.tube([h + d * 5 + n * s * 2.0, h + d * 9 + n * s * 2.8, h + d * 16 + n * s * 2.2], [1.15, 1.1, .7], cop, base=.6) for s in (-1, 1)]; bolt(c, zig(h + d * 9 - n * 2, h + d * 9 + n * 2, 3, 1.0, r), .5, V, L)
+        bolt(c, zig(h + d * 14.5 - n * 2.2, h + d * 15 + n * 2.2, 3, 1.4, r), .6, V, L); c.ball(h + d * 18, 1.5, 1.5, L, True); bolt(c, zig(h + d * 18, h + d * (23 + 3 * fl(near * 2)) + n * fl(2, 3), 3, 1.8, r), .55, V, L)
+    def wire(h, u, near): # what it would rather be: loose
+        d = turned(u, -8 if near else 14); P = [h]; g = math.atan2(d[1], d[0])
+        for i in range(9): g += .42 * math.sin(w['ph'] * 1.6 + i * .9 + near) + .05; P.append(P[-1] + np.array([math.cos(g), math.sin(g)]) * 4.4 + r.uniform(-1, 1, 2) * 1.2)
+        c.tube([h - d * 3, h + d * 3], [1.5, 1.4], cop); bolt(c, P, 1.7, V, L); [bolt(c, zig(P[i], P[i] + r.uniform(-1, 1, 2) * 7, 3, 1.6, r), .6, V, L) for i in (4, 7, 9)]
+    def spear(h, u): # one bolt, caught halfway down
+        d = turned(u, -4); n = np.array([d[1], -d[0]]); P = [h - d * 26 + n, h - d * 14 - n * 2.4, h - d * 12 + n * 2, h, h + d * 13 - n * 2, h + d * 15 + n * 2.4, h + d * 27]; bolt(c, P, 2.3, V, L); c.poly([h + d * 24 - n * 3.4, h + d * 30 - n * 1.6, h + d * 40, h + d * 29 + n * 3, h + d * 24 + n * 1.4], V[2:5], base=.66); c.poly([h + d * 26 - n * 1.4, h + d * 37, h + d * 27 + n], L, True); [bolt(c, zig(h + d * k, h + d * (k + 5) + n * s * 7, 3, 1.6, r), .6, V, L) for k, s in ((24, 1), (-20, -1), (30, -1))]
+    def arm(s):
+        b.far(c, 'hand' + s); a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); K = np.hypot(*(h - e)); v_ = u if K > 3 else np.array([1., 0]); m = np.array([u[1], -u[0]])
+        if arms == 0 or up: rod(h, v_, s == 'R')
+        elif arms == 1: wire(h, v_, s == 'R')
+        elif s == 'R': spear(h, v_)
+        c.tube([e, h], [1.9, 1.6], suit if not up else skin); [c.tube([e + u * K * q - m * 2.2, e + u * K * q + m * 2.2 + u * .5], [.75, .75], cop, base=.62) for q in (.16, .36, .56, .76)]; palm(c, h, v_, m, suit[2:] if not up else skin, .95)
+        c.tube([a, a + (e - a) * .55, e + u * .6], [2.9, 3.0, 2.7], coat, base=.58); c.tube([e + u * .4 - m * 2.6, e + u * .4 + m * 2.6], [.7, .7], suit[1:]) # the sleeve, pushed up
+        if up: c.tube([a, e, h], [.5, .7, .5], L, True)
+        b.near(c)
+    def leg_(s):
+        b.far(c, 'foot' + s); a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; d = b.unit(f - k); m = np.array([d[1], -d[0]]); c.tube([a, a + (k - a) * .5, k], [3.3, 3.2, 2.3], suit); c.tube([k, k + (f - k) * .4, f], [2.2, 2.4, 1.6], suit[1:]); c.tube([k - m * 2.4, k + m * 2.4], [1.0, 1.0], coat); c.tube([k + (f - k) * .5 - m * 2.4, k + (f - k) * .56 + m * 2.4], [.7, .7], cop); shoe(c, b, s, coat, 1.8, 4.6); c.tube([a + m * 1.8, k + m * 1.6, f + m], [.4, .5, .4], L if up else V[3:5], True)
+        b.near(c)
+    def tails(): # two ends of the coat, and they do not hang, they strike
+        for q, (x, a) in enumerate(((2.6, 26), (-2.6, 42))):
+            g = math.radians(a + w['cloth'] * .72 + fl(q, 7)); d = np.array([-math.sin(g), math.cos(g)]); n = np.array([-d[1], d[0]]); o = b.T(x, 1.0, -2.6); z = 1.15 if up else 1.; P = [o - n * 2.6, o + d * 9 * z - n * 3.6, o + d * 8 * z - n * .6, o + d * 17 * z - n * 3.4, o + d * 15.5 * z - n * .4, o + d * 27 * z - n * 1.0, o + d * 17 * z + n * 3.4, o + d * 18.6 * z + n * .8, o + d * 9.6 * z + n * 4.0, o + d * 10.6 * z + n * 1.2, o + n * 2.6]; c.poly(P, coat if q else coat[:4], base=.56 if q else .44); c.tube([P[0], P[1], P[3], P[5]], [.4] * 4, V[3:5], True)
+    if not away: tails()
+    arm(fa); leg_(ff); leg_(nf); c.loft(*b.trunk([(-1.0, 3.8, 3.0, 0), (T * .3, 2.9, 2.4, .2), (T * .62, 4.2, 3.2, .4), (T * .9, 4.4, 2.8, 0), (T + .8, 2.4, 2.0, 0)]), suit); c.loft(*b.trunk([(T * .46, 4.7, 3.7, .3), (T * .7, 5.4, 4.0, .3), (T * .92, 5.4, 3.3, 0), (T + .9, 3.2, 2.4, 0)]), coat, base=.58)
+    if not away: c.poly([b.T(-1.6, T * .98, 2.6), b.T(1.6, T * .98, 2.6), b.T(.9, T * .46, 3.9), b.T(-.9, T * .46, 3.9)], suit[:4], base=.5); c.tube([b.T(-1.6, T * .98, 2.7), b.T(-.9, T * .46, 4.0)], [.5, .5], coat[3:]); c.tube([b.T(1.6, T * .98, 2.7), b.T(.9, T * .46, 4.0)], [.5, .5], coat[3:]); c.poly([b.T(.6, T * .9, 3.6), b.T(-.8, T * .66, 4.2), b.T(0, T * .66, 4.2), b.T(-.6, T * .44, 4.0), b.T(.9, T * .72, 4.2), b.T(.2, T * .72, 4.2)], L, True)
+    c.loft([b.T(0, -.6, 0), b.T(0, 1.4, 0)], [b.wide('torso', 4.0, 3.3)] * 2, cop, base=.55)
+    if away: tails()
+    face(c, b, skin); f = b.sees('head', 0, 1); c.poly([b.H(-4.6, 8.4, 1.4), b.H(-4.9, 4.6, -1.2), b.H(-3, .8, -3.4), b.H(3, .8, -3.4), b.H(4.9, 4.6, -1.2), b.H(4.6, 8.4, 1.4), b.H(0, 10.8, -1)], hair[:3], base=.56)
+    if f > -.3: c.poly([b.H(-4.7, 6.9, 2.6), b.H(0, 7.2, 5.6), b.H(4.7, 6.9, 2.6), b.H(4.5, 4.6, 3.0), b.H(0, 4.5, 5.8), b.H(-4.5, 4.6, 3.0)], glass, base=.6); c.tube([b.H(-3.6, 5.8, 4.2), b.H(0, 5.9, 6.1), b.H(3.6, 5.8, 4.2)], [.35, .55, .35], L, True) # the glass, and what it is reading
+    back_ = lambda a: math.radians(a + (96 - a) * min(1, max(0, w['hair']) / 80)); k = 1.25 if up else 1.
+    for q, (x, y, z, a, L_, r0) in enumerate(((1.8, 5.0, -2.8, 70, 19, 3.6), (-1.8, 6.4, -2.4, 86, 26, 4.2), (.8, 8.0, -1.0, 106, 29, 4.4), (-.8, 9.2, .8, 128, 23, 4.0), (0, 9.4, 2.8, 154, 13, 3.0))): # each lock of it broken once, like the thing it copies
+        g = back_(a) + fl(q, .07); d = np.array([-math.sin(g), math.cos(g)]); n = np.array([-d[1], d[0]]); o = b.H(x, y, z); l = L_ * k; c.poly([o - n * r0, o + d * l * .56 - n * r0 * .8, o + d * l * .50 - n * r0 * .1, o + d * l, o + d * l * .46 + n * r0 * 1.0, o + d * l * .54 + n * r0 * .3, o + n * r0], hair if q % 2 else hair[:3], base=.62); c.tube([o, o + d * l * .46, o + d * l * .9], [.7, .5, .2], L, True) if up or q == 2 else None
+    c.poly([b.T(-4.6, T + .2, .6), b.T(-4.4, T + 4.4, -1.4), b.T(0, T + 3.4, -3.4), b.T(4.4, T + 4.4, -1.4), b.T(4.6, T + .2, .6), b.T(2.2, T - .6, 2.8), b.T(-2.2, T - .6, 2.8)], coat, base=.6) # the collar
+    arm(na)
+    if up: [bolt(c, zig(b.T(x, T * y, 0), b.T(x, T * y, 0) + np.array([math.cos(g), math.sin(g)]) * 15, 4, 2.6, r), .8, V, L) for x, y, g in ((4, .8, -.6 + fl(0)), (-4, .4, 2.6 + fl(1)), (0, 1.3, -1.8 + fl(2)))]
+
+
+def morrow(c, b, w):
+    """The dark: tall, stooped, and in no hurry. A long coat that stops being cloth somewhere below the knee, pale hair, no face to speak of, a broken ring standing behind his head, and one arm that is not his: it is what his shadow does when nobody asks it to behave."""
+    up = w.get('power', 0); arms = w.get('arms', 0); D, L = (VOID, GLOAM_X) if up else (DARK, GLOAM)
+    coat, trim, inner, pale, ash = ramp('#100a1e', '#20143c', '#362460', '#553c8c', '#8468c4'), ramp('#5a3c94', '#9470d0', '#ccb0f4', '#f4e8ff'), ramp('#07050c', '#100a1c', '#1c1230'), ramp('#6c6484', '#a89cc0', '#dcd2ec', '#ffffff'), ramp('#2c2438', '#4c4060', '#786a90', '#a898c0')
+    if up: coat = ramp('#12040e', '#300a22', '#601238', '#a82454', '#f05c88'); trim = ramp('#a01c50', '#f0588c', '#ffa0bc', '#fff0f4'); pale = ramp('#c04470', '#ff8cac', '#ffd4e0', '#ffffff'); ash = ramp('#1c0614', '#3c0c28', '#6c1840', '#a83460')
+    T = b.s['torso'] * b.k + 1.5; fl = lambda k, a=1.: math.sin(w['ph'] + k) * a; blow = min(1., max(0, w['cloth']) / 80.); away = b.sees('torso', 0, 1) < -.1; fa, na = b.order('hand'); ff, nf = b.order('foot')
+    def claw(e, h, u, z=1.): # the arm: thick where it ought to be thin
+        m = np.array([u[1], -u[0]]); [wisp(c, e + (h - e) * q + m * s * 2, math.atan2(-u[1], -u[0]) + s * .5, 11 * z, 3.2, w['ph'] * 1.4 + q * 5 + s, D[1:4], .9) for q, s in ((.2, 1), (.5, -1), (.85, 1))]; c.tube([e - u * 1.4, e + (h - e) * .5, h + u * 1.5], [2.6 * z, 4.0 * z, 4.8 * z], D[1:4], base=.5); c.tube([e, e + (h - e) * .5 - m * 1.4, h], [.4, .8, .6], L, True)
+        for k in range(4): g = (k - 1.5) * .42; d = turned(u, math.degrees(g)); n = np.array([d[1], -d[0]]); o = h + u * 2.4 + m * (k - 1.5) * -2.0 * z; c.tube([o, o + d * 6 * z, o + d * 9.6 * z + turned(d, -34 + 8 * fl(k)) * 5 * z], [2.0 * z, 1.7 * z, .3], D[2:5], base=.6)
+    def crescent(h, u): # the moon, on one of its bad nights
+        d = turned(u, -10); n = np.array([d[1], -d[0]]); m_ = h + d * 1; A = np.linspace(-1.9, 1.9, 21); a0 = math.atan2(d[1], d[0]); R1 = 18; O = [m_ + np.array([math.cos(a0 + a), math.sin(a0 + a)]) * R1 for a in A]; I = [m_ + d * 6.5 + np.array([math.cos(a0 + a * .96), math.sin(a0 + a * .96)]) * (R1 - 7.0) for a in A[::-1]]; c.tube([h - n * 7, h + n * 7], [1.3, 1.3], ash); c.poly(O + I, D[1:5], base=.5); c.tube(O[1:-1], [.9] * 19, L, True)
+    def hound(h, u, near): # it comes off the end of his arm, and it is hungry
+        d = u; n = np.array([d[1], -d[0]]); n = n if n[1] < 0 else -n; op = .5 + .5 * fl(near * 2); q = lambda a, o: h + d * a + n * o; [wisp(c, q(-3, o), math.atan2(-d[1], -d[0]) + o * .06, 14, 3.4, w['ph'] * 1.5 + o, D[1:4], .8) for o in (-3, 0, 3)]
+        c.poly([q(-3, -4), q(-2, 5), q(3, 6.4), q(3, 11.5), q(7, 6.6), q(17, 4 + op * 2), q(18, 1.6 + op * 2), q(8, 0 + op)], D[1:5], base=.55); c.poly([q(-2, -4), q(7, -1 - op), q(15, -3 - op * 3), q(14, -5 - op * 3), q(4, -6)], D[1:4], base=.5); [c.poly([q(a, 1.4 + op * 1.6), q(a + .9, -1.8 + op * 1.6), q(a + 1.8, 1.4 + op * 1.6)], pale[2:], base=.7) for a in (9.5, 12.5, 15.4)]; [c.poly([q(a, -2.6 - op * 2.4), q(a + .8, .2 - op * 2.4), q(a + 1.6, -2.8 - op * 2.4)], pale[2:], base=.7) for a in (9, 12)]; c.tube([q(6, 4.4), q(8.4, 3.8)], [.8, .4], L, True)
+    def arm(s):
+        b.far(c, 'hand' + s); a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); K = np.hypot(*(h - e)); v_ = u if K > 3 else np.array([1., 0]); m = np.array([u[1], -u[0]]); long_ = s == 'L' and arms == 0 or up
+        if arms == 1 and s == 'R' and not up: crescent(h, v_)
+        if long_: c.tube([a, e], [3.4, 2.8], D[1:4], base=.5); claw(e, h + v_ * 3, v_, 1.0 if not up else 1.12)
+        else: c.tube([a, a + (e - a) * .5, e], [2.6, 2.6, 2.2], coat, base=.54); c.tube([e, h], [2.4, 1.7], coat[1:], base=.56); c.tube([h - v_ * 1.2 - m * 2.0, h - v_ * 1.2 + m * 2.0], [.8, .8], trim); palm(c, h, v_, m, ash)
+        if arms == 2 and not up: hound(h + v_ * 2, v_, s == 'R')
+        b.near(c)
+    def leg_(s): b.far(c, 'foot' + s); a, k, f = b.J['leg' + s], b.J['shin' + s], b.J['foot' + s]; c.tube([a, k, f], [2.9, 2.1, 1.5], inner[1:] if not up else coat[:3]); shoe(c, b, s, coat[1:4], 1.7, 4.6); b.near(c)
+    H_, Kn, F_ = b.J['hips'], (b.J['shinR'] + b.J['shinL']) / 2, (b.J['footR'] + b.J['footL']) / 2
+    def skirt(back): # it was a coat; lower down it is only the dark
+        g = math.radians(4 + w['cloth'] * .55 + fl(0, 3)); d = np.array([-math.sin(g), math.cos(g)]); n = np.array([-d[1], d[0]]); n = n if n[0] > 0 else -n; o = H_ + np.array([0, -1.5]); L_ = 31 if up else 28; z = 1. if back else .8
+        c.poly([o - n * 4.4, o + d * L_ * .5 - n * (7.5 + 5 * blow) * z, o + d * L_ * .92 - n * (9.5 + 6 * blow) * z, o + d * L_ * .98, o + d * L_ * .84 + n * 6.4 * z, o + d * L_ * .45 + n * 5.4, o + n * 4.0], coat[:4] if back else coat, curve=True, base=.42 if back else .56, tilt=(-.3, -.3))
+        for q in range(6): u_ = q / 5; p = o + d * L_ * .8 + n * (-9 + 15 * u_ - 5 * blow * (1 - u_)) * z; wisp(c, p, math.atan2(d[1], d[0]) + .25 * (u_ - .5), 15 + 5 * fl(q * 1.7) + 4 * up, 3.6, w['ph'] * 1.3 + q * 1.9, D[1:4] if q % 2 else coat[1:4], .9, .5)
+    def halo(): # a ring, broken in two places, and it keeps its distance
+        o = b.H(0, 5.5, -3.0); R0 = 13.0 if not up else 16.5; w_ = b.wide('head', R0, R0 * .42)
+        for a0, a1 in ((-2.75, -.45), (-.05, 1.25), (1.7, 3.05)): c.tube([o + np.array([math.cos(a) * w_, math.sin(a) * R0]) for a in np.linspace(a0 + fl(0, .05), a1 + fl(0, .05), 12)], np.interp(range(12), [0, 5, 11], [.5, 1.7, .4]), D[2:5], base=.62); c.tube([o + np.array([math.cos(a) * w_ * .93, math.sin(a) * R0 * .93]) for a in np.linspace(a0 + .1, a1 - .1, 10)], np.interp(range(10), [0, 4, 9], [.2, .7, .2]), L, True)
+    if not away: halo()
+    skirt(True); arm(fa); leg_(ff); leg_(nf); c.loft(*b.trunk([(-1.4, 4.2, 3.4, 0), (T * .3, 3.4, 2.8, .2), (T * .62, 5.0, 3.6, .3), (T * .88, 5.8, 3.3, 0), (T + 1.0, 3.0, 2.4, 0)]), coat, base=.54)
+    if not away: c.poly([b.T(-2.2, T * 1.0, 2.6), b.T(2.2, T * 1.0, 2.6), b.T(1.3, T * .4, 3.8), b.T(.6, -.6, 3.6), b.T(-1.0, -.6, 3.6), b.T(-1.0, T * .4, 3.8)], inner, base=.5); [c.tube([b.T(s_ * 2.3, T, 2.7), b.T(s_ * 1.3, T * .4, 3.9), b.T(s_ * .9, -.8, 3.7)], [.55, .6, .5], trim) for s_ in (-1, 1)]; c.ball(b.T(0, T * .74, 3.8), 1.3, 1.3, L, True); c.tube([b.T(0, T * .74, 3.8), b.T(0, T * .44, 4.0)], [.5, .3], L, True)
+    f0 = b.T(1.6, .4, 2.8); g = math.radians(w['cloth'] * .4 - w['front'] * .3 + fl(2, 4)); d = np.array([-math.sin(g), math.cos(g)]); m = np.array([-d[1], d[0]]); c.poly([f0 - m * 3.4, f0 + m * 3.0, f0 + d * 15 + m * 4.4, f0 + d * 23 + m * 1.4, f0 + d * 15 - m * 4.0], coat, curve=True, base=.58); wisp(c, f0 + d * 18, math.atan2(d[1], d[0]), 13, 3.4, w['ph'], D[1:4]); c.tube([f0 + m * 2.8, f0 + d * 15 + m * 4.0], [.5, .5], trim)
+    c.loft([b.T(0, -.8, 0), b.T(0, 1.4, 0)], [b.wide('torso', 4.4, 3.6)] * 2, trim[:3], base=.5)
+    face(c, b, ramp('#08060e', '#120c1e', '#1e1430', '#2c2044', '#3c2e58')); f = b.sees('head', 0, 1)
+    if f > -.2: c.tube([b.H(-2.6, 5.6, 4.6), b.H(-1.4, 5.2, 5.4)], [.3, .5], L, True) if up else None; c.tube([b.H(-.2, 4.6, 5.8), b.H(.3, 1.6, 5.2)], [.5, .3], trim[1:3]) # nothing there but the light on the edge of it
+    c.poly([b.T(-5.2, T + .4, .8), b.T(-6.0, T + 6.6, -1.8), b.T(-2.6, T + 3.6, -3.8), b.T(2.6, T + 3.6, -3.8), b.T(6.0, T + 6.6, -1.8), b.T(5.2, T + .4, .8), b.T(2.0, T - .8, 2.8), b.T(-2.0, T - .8, 2.8)], coat[1:], base=.6); c.tube([b.T(-6.0, T + 6.6, -1.8), b.T(-5.2, T + .4, .9), b.T(-2.0, T - .8, 3.0)], [.4, .7, .5], trim); c.tube([b.T(6.0, T + 6.6, -1.8), b.T(5.2, T + .4, .9), b.T(2.0, T - .8, 3.0)], [.4, .7, .5], trim)
+    c.poly([b.H(-4.7, 7.6, 2.4), b.H(-5.0, 4.0, -1.0), b.H(-3.4, .4, -3.6), b.H(3.4, .4, -3.6), b.H(5.0, 4.0, -1.0), b.H(4.7, 7.6, 2.4), b.H(2, 10.8, 1.6), b.H(-2, 10.8, 1.6)], pale, curve=True, base=.56)
+    for q, (x, y, z, a, n_, r0) in enumerate(((2.6, 8.2, -1.6, 14, 10, 2.5), (-2.6, 8.2, -1.6, 24, 12, 2.7), (0, 6.6, -4.0, 32, 13, 2.8), (-1.2, 10.2, 1.8, 40, 8, 2.0))): strand(c, b.H(x, y, z), a + w['hair'] * .8, n_ + 3 * up, 2.2, r0, .4, pale if q % 2 else pale[:3], 16, w['ph'] + q, 10)
+    if f > .1: [c.tube([b.H(x0, 9.6, 3.4), b.H(x1, 6.6, 5.4), b.H(x2, 3.4, 5.2)], [1.3, 1.1, .3], pale, base=.62) for x0, x1, x2 in ((-1.4, -3.0, -3.6), (.6, 2.0, 3.4), (-.2, -.6, -1.6))]
+    if away: halo()
+    arm(na)
 
 def linden(c, b, w):
     """Grass: tall and slow to turn, a warden the wood grew for itself. Branches like antlers out of a deep hood with nothing to be seen in it, a mantle of leaves down to his knees, plates of bark, and one shoulder that is mostly tree."""
@@ -351,7 +442,7 @@ def claws(c, h, u, k, r, L, ram, n=3, spread=1.5):
 
 
 # ---------------------------------------------------------------- foes: each kind has one shape, and each element grows its own things on it
-EL = dict(fire=(ramp('#3a1218', '#74201c', '#b83c1e', '#e8742c'), ramp('#ffb648', '#ffe08a', '#fff6cc')), water=(ramp('#10284a', '#1c4a72', '#2f7c9c', '#66b8c4'), ramp('#7ff0f0', '#c8ffff', '#ffffff')), grass=(ramp('#1e2a1a', '#38491f', '#5f702c', '#94a048'), ramp('#d8f088', '#f4ffc4', '#ffffff')),
+EL = dict(fire=(ramp('#3a1218', '#74201c', '#b83c1e', '#e8742c'), ramp('#ffb648', '#ffe08a', '#fff6cc')), water=(ramp('#10284a', '#1c4a72', '#2f7c9c', '#66b8c4'), ramp('#7ff0f0', '#c8ffff', '#ffffff')), volt=(ramp('#3a2410', '#6c4418', '#b07a24', '#ecbc4c'), ramp('#ffe254', '#fff6a8', '#ffffff')), dark=(ramp('#180e2c', '#32205a', '#563890', '#8a68c8'), ramp('#c89cff', '#ecd8ff', '#ffffff')), grass=(ramp('#1e2a1a', '#38491f', '#5f702c', '#94a048'), ramp('#d8f088', '#f4ffc4', '#ffffff')),
           wind=(ramp('#3a3050', '#6e6284', '#a898ac', '#e4d4cc'), ramp('#fff0c0', '#fff8e0', '#ffffff')))
 def imp(c, b, w, el):
     """A hunched, long-armed thief of a thing with one great horned head."""
@@ -486,6 +577,8 @@ def toad(c, b, w, el):
     c.ball(H + (7.6, -13), 3.2, 2.8, m, base=.72)
     if el == 'fire': [shard(c, H + (x, y), a, L, 2.2, g, True) for x, y, a, L in ((-8, -7, -46, 7), (-3, -11.4, -24, 9), (2.4, -12.6, -6, 7))]
     elif el == 'water': c.poly([H + (-11, -4), H + (-15, -12), H + (-8, -11), H + (-6, -18), H + (0, -13), H + (3, -18), H + (5, -12)], m, base=.86)
+    elif el == 'volt': [bolt(c, zig(H + (x, y + 1), H + (x - 4, y - L), 4, 2.4, np.random.default_rng(int(x * 7 + w['ph'] * 5) + 60)), 1.3) for x, y, L in ((-7, -6, 11), (-2, -10, 14), (4, -10, 12))]
+    elif el == 'dark': [wisp(c, H + (x, y), -math.pi / 2 - .3, L, 3.2, w['ph'] + x, DARK[1:4], .8) for x, y, L in ((-8, -5, 13), (-3, -9, 16), (2, -10, 15), (6, -8, 12))]
     elif el == 'wind': [c.poly([H + (x + 1.6, y + 1), H + (x - 1, y - 7), H + (x - 6, y - L), H + (x - 5, y - 4), H + (x - 2, y + 1)], ramp('#6e6284', '#a898ac', '#ece0d4', '#ffffff'), base=.58) for x, y, L in ((-7, -6, 11), (-3, -10, 13), (1, -12, 12), (5, -12, 9))]
     else: [(c.tube([H + (x, y), H + (x - .4, y - h_)], [1.1, .9], belly), c.poly([H + (x - r_, y - h_ + 1), H + (x - r_ * .6, y - h_ - 2.4), H + (x + r_ * .6, y - h_ - 2.4), H + (x + r_, y - h_ + 1)], ramp('#8c3a40', '#bc6050', '#e09a78'), curve=True, base=.66)) for x, y, h_, r_ in ((-8, -6, 4, 3.4), (-2, -11, 6, 4.4), (3.4, -12, 3, 2.8))]
     c.tube([H + (8, 1), H + (10, 5), (H[0] + 9 + (6 if hop else 0), k - 1 if not hop else H[1] + 7)], [2.4, 1.8, 1.3], m); hind(2, m)
@@ -495,9 +588,11 @@ def shell(c, b, w, el):
     """A walking wall. Nothing gets through the front of it; come from behind, or from above."""
     m, g = EL[el]; skin = ramp('#4a4034', '#75664e', '#a08e6a'); H = np.array(b.J['hips']) + (b.J['torso'][0] - b.J['hips'][0], 0); k = max(b.J['footR'][1], b.J['footL'][1]); s = math.sin(w['ph']); st = ramp('#1c1b25', '#34333f', '#54535e', '#807f86'); t_ = b.tup[0] * 10
     [c.tube([H + (x, 2), (H[0] + x + (s if q else -s) * 2.4, k - 1.4)], [2.8, 2.4], skin * (.72 if q else 1)) for x, q in ((-8, 1), (4, 1), (-5, 0), (8, 0))]; c.tube([H + (8, -1), H + (15 + t_, -2 + s * .4), H + (19 + t_, -1)], [3.4, 3.2, 2.2], skin); c.tube([H + (17 + t_, .8), H + (20 + t_, .4)], [.4, .4], skin[:2] * .6)
-    dome = [H + (-16, 3), H + (-15, -8), H + (-8, -17), H + (2, -19), H + (10, -14), H + (14, -5), H + (14, 3)]; c.poly(dome, {'fire': st, 'water': m, 'grass': ramp('#241a18', '#3e2c24', '#604636', '#8a6a4e'), 'wind': ramp('#4c4460', '#7c7290', '#b0a4b0', '#e4d8d0')}[el], curve=True, base=.6)
+    dome = [H + (-16, 3), H + (-15, -8), H + (-8, -17), H + (2, -19), H + (10, -14), H + (14, -5), H + (14, 3)]; c.poly(dome, {'fire': st, 'water': m, 'grass': ramp('#241a18', '#3e2c24', '#604636', '#8a6a4e'), 'wind': ramp('#4c4460', '#7c7290', '#b0a4b0', '#e4d8d0'), 'volt': COPPER[:4], 'dark': DARK[:4]}[el], curve=True, base=.6)
     if el == 'fire': [c.tube([H + p for p in P], [.9] * (len(P) - 1) + [.4], g, True) for P in (((-12, -4), (-7, -8), (-8, -14)), ((-7, -8), (0, -7), (3, -14)), ((0, -7), (5, -1)))]
     elif el == 'water': c.tube([H + (math.cos(a) * (13 - a * 1.7) - 1, -6 - math.sin(a) * (10 - a * 1.3)) for a in np.linspace(.2, 6.6, 18)], [1.0] * 17 + [.5], m[:2]); [c.tube([H + (x, y), H + (x - 1, y - 5), H + (x + 1, y - 7)], [1.3, 1.1, .8], ramp('#8c3a5a', '#c86a88', '#f0a8bc')) for x, y in ((-7, -15), (-2, -18), (3, -17))]
+    elif el == 'volt': [c.poly([H + (x - 2, y + 1), H + (x - 1, y - 9), H + (x + 3, y - 8), H + (x + 2, y + 1)], VOLT[2:5], base=.6) for x, y in ((-9, -10), (-2, -17), (6, -15))]; [bolt(c, zig(H + p, H + q, 4, 2.2, np.random.default_rng(int(w['ph'] * 5) + k)), .9) for k, (p, q) in enumerate((((-9, -18), (-2, -25)), ((-2, -25), (6, -23))))]
+    elif el == 'dark': [c.poly([H + (x + 2, y), H + (x - 1, y - 11), H + (x - 3, y)], DARK[2:5], base=.58) for x, y in ((8, -12), (2, -17), (-4, -16), (-10, -9))]; c.tube([H + (-10, -4), H + (-2, -9), H + (7, -7)], [.6, 1.2, .5], GLOAM, True)
     elif el == 'wind': [c.poly([H + (x + 2, y), H + (x - 5, y - 9), H + (x - 11, y - 11), H + (x - 5, y - 2)], ramp('#6e6284', '#a898ac', '#ece0d4', '#ffffff'), base=.56) for x, y in ((8, -12), (2, -16), (-4, -15), (-10, -9))]; c.tube([H + (-13, -2), H + (-4, -6), H + (6, -4), H + (12, -1)], [.8, 1, 1, .8], ramp('#b0702a', '#e6a83e', '#ffdc7e'))
     else: [c.tube([H + (x, -1), H + (x + .6, -9), H + (x + 2.4, -15)], [.6, .6, .4], ramp('#241a18', '#3e2c24')) for x in (-10, -4, 2)]; c.cloud([(H[0] + x, H[1] + y, r_) for x, y, r_ in ((-10, -14, 3.6), (-4, -18, 4.2), (3, -18, 3.4))], m, .62)
     c.poly([H + (11, -17), H + (17 + t_ * .5, -14), H + (19 + t_ * .5, -4), H + (17 + t_ * .5, 4), H + (12, 5), H + (13.6, -5)], st if el != 'fire' else m, curve=True, base=.7); c.tube([H + (15.4 + t_ * .5, -11), H + (17 + t_ * .5, -4), H + (15.4 + t_ * .5, 1)], [.9, 1.1, .9], g, True)
@@ -508,11 +603,15 @@ HA = dict(px=31, torso=.44, sh=.2, upper=.27, fore=.29, hip=.1, thigh=.39, shin=
 HM = dict(px=32.5, torso=.5, sh=.11, upper=.31, fore=.32, hip=.06, thigh=.5, shin=.52, foot=.05, head=.16, hs=.84, lift=1.1)    # tall, narrow
 HK = dict(px=32, torso=.46, sh=.145, upper=.27, fore=.29, hip=.07, thigh=.45, shin=.47, foot=.05, head=.16, hs=.84, lift=1.05)    # long, light
 HL = dict(px=31, torso=.5, sh=.21, upper=.29, fore=.31, hip=.1, thigh=.42, shin=.43, foot=.06, head=.16, hs=.92, lift=.9)    # tall, square in the shoulder
+HJ = dict(px=30, torso=.44, sh=.14, upper=.27, fore=.28, hip=.075, thigh=.43, shin=.45, foot=.05, head=.16, hs=.88, lift=1.0)    # small, quick
+HW = dict(px=33.5, torso=.5, sh=.18, upper=.31, fore=.33, hip=.08, thigh=.47, shin=.48, foot=.05, head=.15, hs=.84, lift=1.0)    # tall, stooped
 HERO_MOVES = lambda own: {'idle': 12, 'run': 16, 'sprint': 12, 'air': 11, 'roll': 12, 'skid': 6, 'land': 6, 'dash': 6, 'hurt': 5, 'guard': 7, 'fall': 10, 'victory': 12, 'transform': 22, **own}
 CAST = dict(
     ashka=(ashka, HA, 'ashka', (150, 130), HERO_MOVES(dict(air1=11, air2=14, air3=13, air4=16, punch1=11, punch2=11, upper=12, knee=11, backfist=13, kick=15, axe=16, dive=8, blast=15, comet=13, fly=10, hover=12, turn=9))), maren=(maren, HM, 'maren', (190, 140), HERO_MOVES(dict(air1=12, air2=15, air3=12, air4=16, whip1=12, whip2=12, lance=12, twirl=16, crash=16, spin=16, dive=8, raise_=16, carve=10, turn=10))),
     linden=(linden, HL, 'linden', (176, 150), HERO_MOVES(dict(air1=11, air2=15, air3=13, air4=16, cast1=11, sweep=12, whirl=16, slam=16, dive=8, plant=16, perch=10, glide=10, turn=10))),
     kestrel=(kestrel, HK, 'kestrel', (176, 140), HERO_MOVES(dict(air1=11, air2=14, air3=12, air4=16, fan1=11, fan2=11, gyre=16, loft=13, gale=16, dive=8, raise_=14, soar=10, turn=10))),)
+CAST['juno'] = (juno, HJ, 'juno', (176, 140), HERO_MOVES(dict(air1=11, air2=14, air3=12, air4=16, punch1=11, fan2=11, backfist=13, kick=15, upper=12, gale=16, spin=16, dive=8, raise_=14, comet=13, fly=10, hover=12, turn=9)))
+CAST['morrow'] = (morrow, HW, 'morrow', (196, 156), HERO_MOVES(dict(air1=12, air2=14, air3=13, air4=16, whip1=12, whip2=12, lance=12, sweep=12, twirl=16, crash=16, upper=12, spin=16, dive=8, raise_=14, blast=15, hover=12, turn=9)))
 IMP = dict(px=22, torso=.38, sh=.17, upper=.26, fore=.3, hip=.1, thigh=.24, shin=.24, foot=.07, head=.2); SPIT = dict(px=22, torso=.5, sh=.3, upper=.2, fore=.22, hip=.16, thigh=.22, shin=.24, foot=.06, head=.1)
 BRUTE = dict(px=30, torso=.6, sh=.3, upper=.44, fore=.46, hip=.13, thigh=.38, shin=.38, foot=.12, head=.3, view=38, neck=.12); WARD = dict(px=62, torso=.5, sh=.24, upper=.4, fore=.42, hip=.09, thigh=.44, shin=.44, foot=.06, head=.18, view=34, neck=.06, hs=.84, line=0)
 for e in EL:
@@ -533,10 +632,10 @@ for e in EL:
 
 CAST['linden'][4].update(lash=13, thorns=14)
 # ---- and with the other two things each of them can carry: <hero>_2 and <hero>_3. Whatever is left out here is taken from the plain sheet's list
-MORE = {'ashka_2': dict(whip1=12, whip2=12, twirl=16, spin=16, crash=16), 'ashka_3': dict(fan1=11, fan2=11, gyre=16, sweep=13, crash=16, gale=16, loft=13), 'maren_2': dict(loft=13, sweep=13, thorns=14), 'maren_3': dict(fan1=11, fan2=11, gyre=16, loft=13), 'linden_2': dict(crash=16, upper=12), 'linden_3': dict(gale=16, whip1=12, upper=12), 'kestrel_2': {}, 'kestrel_3': dict(lance=12, twirl=16, sweep=13)}
+MORE = {'juno_2': dict(whip1=12, whip2=12, twirl=16, crash=16), 'juno_3': dict(lance=12, sweep=12, loft=13, thorns=14), 'morrow_2': dict(gale=16, fan1=11, gyre=16, loft=13), 'morrow_3': dict(punch1=11, punch2=11, knee=11, backfist=13, axe=16), 'ashka_2': dict(whip1=12, whip2=12, twirl=16, spin=16, crash=16), 'ashka_3': dict(fan1=11, fan2=11, gyre=16, sweep=13, crash=16, gale=16, loft=13), 'maren_2': dict(loft=13, sweep=13, thorns=14), 'maren_3': dict(fan1=11, fan2=11, gyre=16, loft=13), 'linden_2': dict(crash=16, upper=12), 'linden_3': dict(gale=16, whip1=12, upper=12), 'kestrel_2': {}, 'kestrel_3': dict(lance=12, twirl=16, sweep=13)}
 for h_ in MORE: fn, sp, st_, sz, mv = CAST[h_[:-2]]; CAST[h_] = ((lambda fn, k: lambda c, b, w: fn(c, b, {**w, 'arms': k}))(fn, int(h_[-1]) - 1), sp, st_, (sz[0] + 50, sz[1] + 40), {**mv, **MORE[h_]})  # these two he can do any day
 # ---- the same four with nothing held back: no larger, only more so. Their own moves, and some they have only then
-POWER = {'ashka': dict(flurry=14, wheel=15, burst=14, meteor=17), 'maren': dict(ribbon=14, rain=15, serpent=15, undertow=17), 'linden': dict(waltz=17, oak=17), 'kestrel': {}}
+POWER = {'ashka': dict(flurry=14, wheel=15, burst=14, meteor=17), 'maren': dict(ribbon=14, rain=15, serpent=15, undertow=17), 'linden': dict(waltz=17, oak=17), 'kestrel': {}, 'juno': dict(flurry=14, wheel=15, burst=14, meteor=17), 'morrow': dict(ribbon=14, waltz=17, undertow=17, serpent=15)}
 for h_ in POWER:
     fn, sp, st_, sz, mv = CAST[h_]; CAST[h_ + '_x'] = ((lambda fn: lambda c, b, w: fn(c, b, {**w, 'power': 1}))(fn), sp, st_, (sz[0] + 64, sz[1] + 52), {**mv, **POWER[h_], 'roar': 14})
 
@@ -565,6 +664,10 @@ def sprint(who, n, i):
     if who == 'ashka':
         q = lambda v: max(0, v) ** 1.2; return dict(torso=(52, 22 * s, 0), hips=(0, -12 * s, 0), head=(-44, -12 * s, 0), legR=(-14 - 66 * s, 0, 0), legL=(-14 + 66 * s, 0, 0), shinR=(10 + 104 * q(math.cos(ph + .4)), 0, 0), shinL=(10 + 104 * q(-math.cos(ph + .4)), 0, 0),
             armR=(16 + 5 * s, 0, -16), armL=(20 - 5 * s, 0, 16), foreR=(-6, 0, 0), foreL=(-6, 0, 0), root=(0, abs(math.cos(ph + .3)) * .1 - .12, .1)), w
+    if who == 'juno': # bent almost flat, and hardly on the ground at all
+        q = lambda v: max(0, v) ** 1.2; return dict(torso=(58, 26 * s, 0), hips=(0, -14 * s, 0), head=(-48, -12 * s, 0), legR=(-18 - 70 * s, 0, 0), legL=(-18 + 70 * s, 0, 0), shinR=(12 + 104 * q(math.cos(ph + .4)), 0, 0), shinL=(12 + 104 * q(-math.cos(ph + .4)), 0, 0), armR=(62 + 6 * s, 0, -24), armL=(62 - 6 * s, 0, 24), foreR=(-8, 0, 0), foreL=(-8, 0, 0), root=(0, abs(math.cos(ph + .3)) * .1 - .1, .1)), {**w, 'cloth': 90, 'hair': 84}
+    if who == 'morrow': # he does not run; the ground is taken away behind him
+        return dict(hips=(0, -16, 0), torso=(34 + 3 * s, 14, 0), head=(-24, 0, 0), legR=(-20 - 3 * c, 0, -4), shinR=(34 + 5 * c, 0, 0), legL=(16 + 4 * c, 0, 6), shinL=(30 + 5 * c, 0, 0), armR=(34 + 6 * s, 0, -24), foreR=(-20, 0, 0), armL=(46 + 8 * c, 0, 40), foreL=(-12, 0, 0), root=(0, -.04 + .03 * s, .04)), {**w, 'cloth': 84, 'hair': 66}
     if who == 'maren':
         return dict(hips=(0, -34, 0), torso=(16 + 4 * s, 10, 0), head=(-10, 20, 0), legR=(-46 - 4 * c, 0, -10), shinR=(62 + 6 * c, 0, 0), legL=(26 + 3 * c, 0, 16), shinL=(44 + 6 * c, 0, 0), armR=(-84 + 9 * s, 0, -20), foreR=(-14 + 8 * c, 0, 0), armL=(56 + 8 * c, 0, 34), foreL=(-16, 0, 0), root=(0, -.2 + .025 * s, 0)), {**w, 'cloth': 74, 'hair': 58}
     if who == 'kestrel': # skating on it, side on, one leg trailing, both fans held back like wings
@@ -609,6 +712,11 @@ def pose(stance, move, i, n, floaty):
     return p, dict(ph=t * 6, cloth=(70 if air else 34 if move not in ('fall', 'stunned', 'windup') else 4) * (v * .7 + .3), hair=(60 if air else 22) * v, front=14 * v, swell=(.16 * min(1, t / .6) if t < .66 else -.1) if move == 'spit' else 0, staff=q[0] + (q[1] - q[0]) * min(1, t / .42) if t < .42 else q[1] + (q[2] - q[1]) * (t - .42) / .58)
 
 
+BIG = 1.18
+class Tall(Canvas):
+    """The heroes: everything they are made of, said in the old size and painted a little larger. Not a stretched picture: it is worked out again."""
+    def _grid(self, x0, y0, x1, y1): f = FINE * BIG; x0, y0, x1, y1 = (int(np.floor(v * f)) - 1 for v in (x0, y0, x1 + 1 / f * 3, y1 + 1 / f * 3)); yy, xx = np.mgrid[y0:y1, x0:x1]; return (xx + .5) / f, (yy + .5) / f, x0, y0
+def size_(who): w, h = CAST[who][3]; return (w, h, w * .44, h - 6) if who.split('_')[0] in FOES_ + ('antler', 'lure', 'kiln', 'roc') else (math.ceil(w * BIG), math.ceil(h * BIG), w * .44 * BIG, (h - 6) * BIG)
 FOES_ = ('imp', 'spitter', 'brute', 'moth', 'drifter', 'toad', 'shell', 'warden', 'keeper', 'reaver')
 class Beastly(Fine):
     """The fine brush for everything that is not a hero: it knows by a colour what a thing is made of, and lifts it out of the dark a little."""
@@ -628,7 +736,7 @@ class Beastly(Fine):
     def cloud(self, balls, ram, base=.5): ram = self._as(ram, False); self.tex = 'moss'; super().cloud(balls, ram, base)
 def paint(who, p, wind, w, h, foot=6, x=.44):
     """One picture of someone, as (lit, shining)."""
-    draw, size, *_ = CAST[who]; c = (Beastly if who.split('_')[0] in FOES_ else Canvas)(w, h); c.thin, c.wide, c.reach = size.get('thin', (1, 1, 1)); draw(c, Body(size, p, w * x, h - foot), wind); c.finish(); return c.image(), c.glow_image()
+    draw, size, *_ = CAST[who]; c = Beastly(w, h) if who.split('_')[0] in FOES_ else Tall(*size_(who)[:2]); c.thin, c.wide, c.reach = size.get('thin', (1, 1, 1)); draw(c, Body(size, p, w * x, h - foot), wind); c.finish(); return c.image(), c.glow_image()
 
 
 def pack(ims, ax, ay):
@@ -648,7 +756,7 @@ def film(who):
     for mv, cnt in moves.items():
         info[mv.rstrip('_')] = [len(A), cnt]
         for i in range(cnt): a, b = paint(who, *pose(stance, mv, i, cnt, False), w, h); A.append(a); B.append(b)
-    ax, ay = round(w * .44 * ART), (h - 6) * ART; a, fa = pack(A, ax, ay); b, fb = pack(B, ax, ay)
+    ax, ay = (round(q) for q in size_(who)[2:]); a, fa = pack(A, ax, ay); b, fb = pack(B, ax, ay)
     a.save(f'{OUT}/{who}.png', optimize=True); b.save(f'{OUT}/{who}_glow.png', optimize=True); return dict(moves=info, art=ART, lit=fa, shine=fb)
 
 
