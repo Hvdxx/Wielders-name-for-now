@@ -213,7 +213,9 @@ func _gates() -> void:
 	for i in L.size(): gates.append({"x": X[i], "kind": L[i], "t": -i * 0.16}); game.glow.pillar(Vector2(X[i], game.world.ground(X[i])), e(), 0.4, 18)
 	game.sfx.hit("gate", 0, 1.3); game.weather.left = 0
 func _rest() -> void:
-	var c := Vector2(T().at, game.world.ground(T().at) - 20); game.heal(0.5); game.sfx.hit("ready", 0, 0.8); game.glow.burst(c, e(), 40, 200, 90, 4, 0.9); game.blaze(c, e(), 1.6); deal()
+	var c := Vector2(T().at, game.world.ground(T().at) - 20); game.heal(0.5); game.sfx.hit("ready", 0, 0.8); game.glow.burst(c, e(), 40, 200, 90, 4, 0.9); game.blaze(c, e(), 1.6); game.mode = "arms"; game.hud.enter("arms"); game.hud.pick = "back"
+## Up from the fire, with whatever they chose there in their hands.
+func rested() -> void: game.mode = "play"; game.hud.enter("play"); if T().phase == "rest": deal()
 ## Out of a shrine, a proving or somebody else's company.
 func out_of_hall() -> void:
 	var q := T(); game.left = q.at - HALF - 30; game.right = q.at + HALF + 30; _settle()

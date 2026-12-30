@@ -158,6 +158,7 @@ func set_out(who := "", arm := 0) -> void:
 	if who != "" and Arms.open_(who, arm, Save.meta): Save.run.arms[who] = arm
 	_clear(); _hero(Save.run.hero); if who != "": var e_: String = hero.kit.elem; var r_ := Trip.dice(Save.run.trip, 77); for i in int(Save.meta.hearth.get(e_, {}).get("head", 0)): var g_: String = Gifts.offer(e_, Save.run.trip.gifts, r_, 1)[0]; Save.run.trip.gifts[g_] = int(Save.run.trip.gifts.get(g_, 0)) + 1
 	if opts.has("room"): Save.run.trip.n = int(opts.room); Save.run.trip.kind = opts.get("kind", "boss" if Trip.is_boss(int(opts.room)) else "gift")
+	if opts.has("arm") and who != "": Save.run.earned = [who + "1", who + "2"]; Save.run.arms[who] = int(opts.arm)
 	if opts.has("gifts"): for g in opts.gifts.split(","): Save.run.trip.gifts[g] = int(opts.get("rank", "1"))
 	if opts.has("learned"): Save.run.learned[hero.kit.elem] = Trees.SHAPE.keys()
 	world.gates = false; world.forget(); trip = Trip.new().begin(self); refresh(); var x: float = float(World.CAMPS[0]) if Save.run.trip.at == 0 else float(Save.run.trip.at); hero.position = Vector2(x, world.ground(x)); hero.visible = true; mode = "load"; load_t = 0; hud.enter("load"); _camera(0, true); Save.write()
@@ -1120,6 +1121,8 @@ func _bot_trip() -> bool:
 		if clock > hud.end_at + 1.0: print("RUN %s %s rooms=%d kills=%d time=%.0f gifts=%s answers=%d hurt=%.0f guard=%s" % [hero.id, "WON" if hud.ending.win else "fell to " + str(fall.by), hud.ending.n, hud.ending.kills, hud.ending.time, hud.ending.gifts, stats.get("answers", 0), stats.hurt, [stats.get("blocks", 0), stats.get("turned", 0)]]); get_tree().quit()
 		return true
 	if mode == "draft": if clock > hud.since + 0.7 and not opts.has("hold"): trip.choose(randi() % Save.run.trip.offers.size()); return true
+	if mode == "arms": if clock > hud.since + 0.7 and not opts.has("hold"): hud.press("arm%d" % (randi() % 3)); hud.press("back"); return true
+	if mode == "arms" and opts.has("take"): hud.press("arm" + opts.take); return true
 	if mode != "play" or hero.state in ["down", "change"] or hall != null and hall.busy(): return mode != "play"
 	if clock > float(opts.get("stop", "99999")): get_tree().quit()
 	if opts.has("log") and fmod(clock, 20.0) < 0.0167: print("  .. ", Save.run.trip.phase, " hall=", hall != null, " x=", int(hero.position.x), " near=", hud.near, " ", trip.gates.map(func(g): return [g.x, g.t]), " ", hero.state, hero.ground, " ", left, " ", right, " mode ", mode)

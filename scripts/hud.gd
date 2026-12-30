@@ -181,6 +181,11 @@ func press(id: String) -> void:
 					if id.begins_with("hunt"): var H: Dictionary = _hunts()[n]; Save.run.hunt = {} if Save.run.hunt.get("at", -1.0) == H.at and Save.run.hunt.kind == H.kind else H; Save.write(); game.sfx.hit("ready", -3)
 					elif id.begins_with("temper"): game.buy(Spoils.offers(game.hero.kit.elem, Save.run.tempers, Save.run.turn)[n])
 		"arms":
+			if game.trip != null: # beside the fire, in a run
+				if id == "back": game.trip.rested()
+				elif Arms.mine(game.hero.id, int(id.right(1)), Save.run): game.rearm(int(id.right(1)))
+				else: game.sfx.hit("select", 0, 0.6)
+				return
 			if id == "back": _back()
 			elif id.begins_with("arm"):
 				var n := int(id.right(1)); var h := game.hero; if Arms.due(h.id, n, Save.run): game.prove(n); return
@@ -405,7 +410,7 @@ func _world_hud() -> void:
 		"door": do = key + ": leave"
 		"work": do = key + ": work it"
 		"gate": do = key + ": ride the wind " + ("up" if h.position.x < World.X1 else "down")
-		"camp", "rest": do = key + ": rest"; dc = Color("f5d27a")
+		"camp", "rest": do = key + ": rest, change weapon"; dc = Color("f5d27a")
 		"way": do = key + ": " + (Trip.DOORS[way].name if way != "boss" else "face what is behind it").to_lower(); dc = Color("f5d27a")
 		"shrine": do = key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)"; dc = Color("8df0ff")
 	if near in ["way", "hall"]: hp.y = game.world.ground(h.position.x) + game.stage.position.y - (150 if near == "way" else 178)
@@ -566,15 +571,15 @@ func _sheet(n: String) -> Texture2D:
 	return racks[n]
 ## What hangs by the fire: three to each hero, and what it takes to be given the other two.
 func _arms_() -> void:
-	var h := game.hero; var e: String = h.kit.elem; var c := Elements.color(e, 2); var have: int = Save.run.finds[e].size(); dim(0.6); shade(640, 0.94); runes(Vector2(320, 40), "WEAPONS", way_(e), 1); text(Vector2(320, 60), "%s has %d %s" % [h.kit.name.capitalize(), have, "crystal" if have == 1 else "crystals"], 12, Color("d8ccb4"), 1)
+	var h := game.hero; var e: String = h.kit.elem; var c := Elements.color(e, 2); var have: int = Save.run.finds[e].size(); dim(0.6); shade(640, 0.94); runes(Vector2(320, 40), "WEAPONS", way_(e), 1); text(Vector2(320, 60), "You are rested. Take up whichever you like" if game.trip != null else "%s has %d %s" % [h.kit.name.capitalize(), have, "crystal" if have == 1 else "crystals"], 12, Color("d8ccb4"), 1)
 	for i in 3:
-		var A: Dictionary = Arms.ALL[h.id][i]; var R := Rect2(24 + i * 202, 74, 188, 236); var can := Arms.mine(h.id, i, Save.run); var due_ := Arms.due(h.id, i, Save.run); var on := h.arm == i; _card(R, "arm%d" % i, c, on); draw_texture_rect(Game.haze, Rect2(R.position + Vector2(24, 24), Vector2(140, 140)), false, Color(c, 0.3 if can else 0.2 + 0.1 * sin(game.clock * 3) if due_ else 0.06))
+		var A: Dictionary = Arms.ALL[h.id][i]; var R := Rect2(24 + i * 202, 74, 188, 236); var can := Arms.mine(h.id, i, Save.run); var due_ := game.trip == null and Arms.due(h.id, i, Save.run); var on := h.arm == i; _card(R, "arm%d" % i, c, on); draw_texture_rect(Game.haze, Rect2(R.position + Vector2(24, 24), Vector2(140, 140)), false, Color(c, 0.3 if can else 0.2 + 0.1 * sin(game.clock * 3) if due_ else 0.06))
 		var I: Dictionary = PixelSprite.INFO[Arms.sheet(h.id, i)]; var move_: String = Arms.string(h.id, i)[0].move if pick == "arm%d" % i and can else "idle"; var m: Array = I.moves[move_]; var fr := int(m[0]) + (int(game.clock * (11 if move_ == "idle" else 20)) % int(m[1])); var foot := R.position + Vector2(86, 146)
 		for q in [[_sheet(Arms.sheet(h.id, i)), I.lit[fr]], [_sheet(Arms.sheet(h.id, i) + "_glow"), I.shine[fr]]]: draw_texture_rect_region(q[0], Rect2(foot + Vector2(q[1][4], q[1][5]) * 1.0, Vector2(q[1][2], q[1][3])), Rect2(q[1][0], q[1][1], q[1][2], q[1][3]), Color.WHITE if can else Color(0.6, 0.56, 0.66) if due_ else Color(0.2, 0.18, 0.26))
-		text(R.position + Vector2(94, 172), A.name, 13, c if can else Color("8a8088"), 1); para(R.position + Vector2(10, 190), A.say if can or due_ else "%d more %s, from the shrines" % [Arms.NEEDS[i] - have, "crystal" if Arms.NEEDS[i] - have == 1 else "crystals"], 168, 12, Color("e4d8c4") if can or due_ else Color("7a7078"), HORIZONTAL_ALIGNMENT_CENTER)
+		text(R.position + Vector2(94, 172), A.name, 13, c if can else Color("8a8088"), 1); para(R.position + Vector2(10, 190), A.say if can or due_ else "Win it behind a door with a weapon on it" if game.trip != null else "%d more %s, from the shrines" % [Arms.NEEDS[i] - have, "crystal" if Arms.NEEDS[i] - have == 1 else "crystals"], 168, 12, Color("e4d8c4") if can or due_ else Color("7a7078"), HORIZONTAL_ALIGNMENT_CENTER)
 		if on: text(R.position + Vector2(94, 228), "In hand", 12, Color("f5d27a"), 1)
 		elif due_: text(R.position + Vector2(94, 228), "Earn it: the proving", 13, Color("f5d27a") if fmod(game.clock, 1.0) < 0.7 else Color("fff6dc"), 1)
-	_button("back", Rect2(280, 324, 80, 24), "Back", 14)
+	_button("back", Rect2(280, 324, 80, 24), "Go on" if game.trip != null else "Back", 14)
 func _card(R: Rect2, id: String, c: Color, on: bool) -> void:
 	buttons.append({"id": id, "r": R}); var at := pick == id; for q in 8: draw_rect(Rect2(R.position + Vector2(0, q * R.size.y / 8), Vector2(R.size.x, R.size.y / 8)), Color(c.darkened(0.72), 0.95 - q * 0.05) if at or on else Color(0.09, 0.075, 0.12, 0.95))
 	draw_rect(R, c if at or on else Color("3a3442"), false, 2 if at else 1); if at or on: for g in [R.position, R.position + Vector2(R.size.x, 0), R.end, R.position + Vector2(0, R.size.y)]: _gem(g, c)

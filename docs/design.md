@@ -249,3 +249,4 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 - **Weapons in a run.** Won at a proving; from then on E / Q or the pause screen changes between them, and every run after can begin with them (`Save.meta.arms`). The form keeps whatever is in their hands: `<hero>_2_x`, `<hero>_3_x`, and `Hero._loosed` for what they do with it.
 - **The Cold Lantern** is swung on its chain (`SWING` in build_sprites.py), leaves small flames where it went (`souls` in build_strokes.py), and lets go of what is in it at the end of a heavy blow.
 - **The Lure** dives: a pool opens, it goes in, the wake crosses the floor, and it comes out of another. Nothing of it is drawn below the ground (`PixelSprite.floor_`).
+- **A fire in a run** heals, then lays out the weapons; whatever is chosen is in their hands when they get up, and the gift comes after.
