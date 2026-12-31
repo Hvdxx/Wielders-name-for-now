@@ -99,7 +99,7 @@ func _ready() -> void:
 	soil.z_index = 1; soil.material = PixelSprite.plain_
 	stream.material = PixelSprite.plain_; halo.game = self; stage.add_child(halo); halo.z_index = 7; lens.game = self; add_child(lens)
 	var c := CanvasLayer.new(); c.layer = 2; add_child(c); tally = Tally.new(); tally.game = self; c.add_child(tally); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
-	_hero("ashka"); to_title()
+	_hero("ashka"); to_title(); var rest_ := Rest.new(); rest_.game = self; add_child(rest_)
 	if opts.has("hero"): 
 		if opts.has("trip"): set_out(opts.hero)
 		else: start(opts.hero, int(opts.get("level", "1")))
@@ -182,6 +182,8 @@ func _braid() -> void:
 
 ## Asked for something you have yet to learn.
 func unlearned(id: String) -> void: hud.note("%s: %s" % [Trees.WORDS[hero.kit.elem][id][0], "learn it in the skill tree (T)" if not touch.on else "learn it in the skill tree"]); sfx.hit("select", 0, 0.6)
+## The last of the pictures have come: whoever is out there takes up what they should have had in their hands.
+func sheets_here() -> void: if hero != null and hero.state in ["free", "attack"]: hero.take_up()
 ## Another of the weapons they have. In a run, whenever they like.
 func rearm(n: int) -> void:
 	if trip == null or hero.trying > 0 or not Arms.mine(hero.id, n, Save.run) or Arms.held(hero.id, Save.run) == n: return

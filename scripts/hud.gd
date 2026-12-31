@@ -3,7 +3,7 @@ extends Control
 ## Everything flat on the screen: health and levels while you play, and every menu.
 ## A menu is a list of buttons, laid out again each frame; keys, mouse, pad and touch all use it.
 
-const LOADING := 2.2       ## seconds the loading picture stays, at least
+const LOADING := 1.6       ## seconds the loading picture stays, at least
 var game: Game
 var runes_ := {}           ## the painted letters, by the way they are made
 var page := "title"
@@ -116,7 +116,11 @@ func click(p: Vector2) -> void:
 		if page == "options" and b.id in ["music", "sound", "shake"]: Save.options[b.id] = snappedf(clampf((p.x - b.r.position.x - 150) / 150.0, 0, 1), 0.1); game.sfx.hit("select")
 		elif again: press(b.id)
 		return
-	if page == "title": for who in stands: if stands[who].has_point(p): touched = who; touched_t = game.clock; chosen = Kit.ORDER.find(who); game.sfx.hit(Sfx.VOICE.get(Kit.HEROES[who].elem, "fire"))
+	if page == "title":
+		for who in stands:
+			if not stands[who].has_point(p): continue
+			touched = who; touched_t = game.clock; if chosen != Kit.ORDER.find(who): turned_ = game.clock
+			chosen = Kit.ORDER.find(who); game.sfx.hit(Sfx.VOICE.get(Kit.HEROES[who].elem, "fire")); return
 
 func press(id: String) -> void:
 	if id == "": return
@@ -574,8 +578,8 @@ func _arms_() -> void:
 	var h := game.hero; var e: String = h.kit.elem; var c := Elements.color(e, 2); var have: int = Save.run.finds[e].size(); dim(0.6); shade(640, 0.94); runes(Vector2(320, 40), "WEAPONS", way_(e), 1); text(Vector2(320, 60), "You are rested. Take up whichever you like" if game.trip != null else "%s has %d %s" % [h.kit.name.capitalize(), have, "crystal" if have == 1 else "crystals"], 12, Color("d8ccb4"), 1)
 	for i in 3:
 		var A: Dictionary = Arms.ALL[h.id][i]; var R := Rect2(24 + i * 202, 74, 188, 236); var can := Arms.mine(h.id, i, Save.run); var due_ := game.trip == null and Arms.due(h.id, i, Save.run); var on := h.arm == i; _card(R, "arm%d" % i, c, on); draw_texture_rect(Game.haze, Rect2(R.position + Vector2(24, 24), Vector2(140, 140)), false, Color(c, 0.3 if can else 0.2 + 0.1 * sin(game.clock * 3) if due_ else 0.06))
-		var I: Dictionary = PixelSprite.INFO[Arms.sheet(h.id, i)]; var move_: String = Arms.string(h.id, i)[0].move if pick == "arm%d" % i and can else "idle"; var m: Array = I.moves[move_]; var fr := int(m[0]) + (int(game.clock * (11 if move_ == "idle" else 20)) % int(m[1])); var foot := R.position + Vector2(86, 146)
-		for q in [[_sheet(Arms.sheet(h.id, i)), I.lit[fr]], [_sheet(Arms.sheet(h.id, i) + "_glow"), I.shine[fr]]]: draw_texture_rect_region(q[0], Rect2(foot + Vector2(q[1][4], q[1][5]) * 1.0, Vector2(q[1][2], q[1][3])), Rect2(q[1][0], q[1][1], q[1][2], q[1][3]), Color.WHITE if can else Color(0.6, 0.56, 0.66) if due_ else Color(0.2, 0.18, 0.26))
+		var I: Dictionary = PixelSprite.INFO[PixelSprite.have(Arms.sheet(h.id, i))]; var move_: String = Arms.string(h.id, i)[0].move if pick == "arm%d" % i and can else "idle"; var m: Array = I.moves.get(move_, I.moves.idle); var fr := int(m[0]) + (int(game.clock * (11 if move_ == "idle" else 20)) % int(m[1])); var foot := R.position + Vector2(86, 146)
+		for q in [[_sheet(PixelSprite.have(Arms.sheet(h.id, i))), I.lit[fr]], [_sheet(PixelSprite.have(Arms.sheet(h.id, i)) + "_glow"), I.shine[fr]]]: draw_texture_rect_region(q[0], Rect2(foot + Vector2(q[1][4], q[1][5]) * 1.0, Vector2(q[1][2], q[1][3])), Rect2(q[1][0], q[1][1], q[1][2], q[1][3]), Color.WHITE if can else Color(0.6, 0.56, 0.66) if due_ else Color(0.2, 0.18, 0.26))
 		text(R.position + Vector2(94, 172), A.name, 13, c if can else Color("8a8088"), 1); para(R.position + Vector2(10, 190), A.say if can or due_ else "Win it behind a door with a weapon on it" if game.trip != null else "%d more %s, from the shrines" % [Arms.NEEDS[i] - have, "crystal" if Arms.NEEDS[i] - have == 1 else "crystals"], 168, 12, Color("e4d8c4") if can or due_ else Color("7a7078"), HORIZONTAL_ALIGNMENT_CENTER)
 		if on: text(R.position + Vector2(94, 228), "In hand", 12, Color("f5d27a"), 1)
 		elif due_: text(R.position + Vector2(94, 228), "Earn it: the proving", 13, Color("f5d27a") if fmod(game.clock, 1.0) < 0.7 else Color("fff6dc"), 1)

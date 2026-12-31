@@ -68,10 +68,7 @@ func _spark(s: Ride) -> void:
 	if under: return
 	var h := game.hero; var P: Vector2 = s.way[0] - Vector2(0, h.bound); var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var n := int(game.clock * 15); var a := s.plant; var d := absf(P.x - a.x); var k := s.power
 	if a != Vector2.ZERO and d < 260 and d > 10:
-		var left := clampf(1.25 - d / 200.0, 0, 1) * k; Arc.draw(self, Arc.make(a, P + Vector2(-f * 16, -12), n, 3, 0.10), C, left, 3.0, false); if left > 0.4: Arc.draw(self, Arc.make(a + Vector2(-f * 8, 0), P + Vector2(-f * 24, -40), n + 77, 2, 0.12), C, left * 0.7, 2.0, false)
-		for i in 3: var g := i * 2.1 + n * 0.7; Arc.draw(self, Arc.make(a, a + Vector2(cos(g) * (14 + 12 * Aura.h(n + i)), -absf(sin(g)) * 9), n * 3 + i, 0, 0.2), C, left, 1.5, false)
-	for i in 2: # and off his heels and hands, short ones
-		var y := -10.0 - i * 30; var o := P + Vector2(-f * (14 + 6 * i), y); Arc.draw(self, Arc.make(o, o + Vector2(-f * (26 + 20 * Aura.h(n + i * 5)), 14 * (Aura.h(n * 1.3 + i) - 0.5)), n * 5 + i, 1, 0.16), C, 0.9 * k, 2.0, false)
+		var left := clampf(1.0 - d / 130.0, 0, 1) * k; if left > 0.05: Arc.draw(self, Arc.make(a, P + Vector2(-f * 12, -8), n, 2, 0.10), C, left * 0.8, 2.0, false) # one, and only while he is leaving the ground
 ## He is standing on it. It pours along under his coat and closes behind him.
 func _shade(s: Ride) -> void:
 	var P: Vector2 = s.way[0]; var t := game.clock; var C: Array = Elements.COLORS[s.hue]; var f := s.dir; var way_ := s._trail(76)

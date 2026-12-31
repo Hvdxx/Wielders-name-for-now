@@ -12,11 +12,16 @@ static func _crisp(n: int) -> Font: # hard pixels, no smoothing (cut by tools/bu
 ## The cut of the font for a size, and the nearest size at which it lands exactly on the pixels.
 static func cut(s: int) -> Font: return small if s <= 17 or s > 26 and s <= 36 else tall
 var game: Game
+## How much of all this there may be, 0..1. A plain blow is quiet, the end of a string less so, and only what has been earned (skills, arts, the form) is let off
+## the leash. Hero._land sets it; everything that belongs to the blow asks here.
+var loud := 1.0
+func _loud() -> float: return game.glow.loud if game != null and game.glow != null else 1.0
 
 ## Whatever is large is drawn behind the fighters. Only sparks and the blow itself pass in front.
 func _back() -> Fx: return game.grove if game != null and self == game.glow else self
 func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, life := 0.5, grav := 260.0) -> void:
 	if elem is String and bright(elem): n = ceili(n * 0.5)
+	n = ceili(n * _loud())
 	if game != null and game.busy > 0: n = ceili(n * (1.0 - 0.65 * game.busy))
 	for i in n:
 		var a := randf() * TAU; var v := speed * randf_range(0.25, 1.0); var L := life * randf_range(0.5, 1.2)
@@ -25,6 +30,7 @@ func burst(p: Vector2, elem, n := 14, speed := 120.0, up := 40.0, size := 3.0, l
 
 func jet(p: Vector2, dir: Vector2, elem, n := 8, speed := 160.0, spread := 0.5, grav := 60.0) -> void:
 	if elem is String and bright(elem): n = ceili(n * 0.5)
+	n = ceili(n * _loud())
 	if game != null and game.busy > 0: n = ceili(n * (1.0 - 0.65 * game.busy))
 	for i in n: var d := dir.rotated(randf_range(-spread, spread)) * speed * randf_range(0.4, 1.1); var L := randf_range(0.25, 0.6); (self if i % 3 == 0 else _back()).bits.append([p.x, p.y, d.x, d.y, L, L, randf_range(1, 4), elem, grav, 2.0])
 
@@ -53,14 +59,18 @@ func _great(s: Dictionary) -> void:
 	else: i = 0 if u < 0.09 else 1 if u < 0.18 else 2 if u < 0.44 else 3 if u < 0.5 else 4 if u < 0.86 else 5
 	c.a = minf(1, (1 - u) * 9); var k: float = clampf((u - 0.44) / 0.07, 0, 1); _planted(sheet("greats"), Rect2(i * 176, s.row * 176, 176, 176), s.p + Vector2(s.go * k * k, 0), Vector2(s.z, s.z), s.face < 0, c, true)
 ## The mark a blow leaves (painted by tools/build_strokes.py): there whole at once, then it comes apart. p: the chest of whoever strikes.
+## The mark of each of the other weapons (tools/build_strokes.py), in the order they are carried.
+const MARKS := {"ashka": ["chain", "wing"], "maren": ["prong", "whirl"], "linden": ["bark", "rose"], "kestrel": ["fan", "drill"], "juno": ["fletch", "sky"], "morrow": ["reap", "soul"]}
 const STROKES := ["over", "under", "thrust", "turn", "rise", "fall"]
 const STROKE_AT := [0.1, 0.34, 0.52, 0.69, 0.85] ## when each picture gives way to the next
 func stroke(kind: String, p: Vector2, face: int, elem: String, z := 1.0, secs := 0.32, rot := 0.0, go := Vector2.ZERO) -> void:
-	z = minf(z, 0.92 if hot(elem) else 1.2) # however long the weapon, there has to be room to see who it is hitting
+	var q_ := _loud(); z *= lerpf(0.8, 1.0, q_); secs *= lerpf(0.8, 1.0, q_); z = minf(z, 0.92 if hot(elem) else 1.2) # however long the weapon, there has to be room to see who it is hitting
 	var s := {"kind": "stroke", "row": STROKES.find(kind), "p": p, "face": face, "elem": elem, "z": z, "t": 0.0, "len": secs, "rot": rot, "go": go, "part": 0}
-	if Elements.FAMILY.get(elem, "") == "dark" and game != null and game.hero.kin == "dark" and game.hero.arm > 0: s.look = ["", "reap", "soul"][game.hero.arm] + ("x" if elem == "void" else "") # a scythe is one long edge, and the lantern leaves a cold fire behind it
+	if game != null and Elements.FAMILY.get(elem, "") == game.hero.kin and game.hero.arm > 0: s.look = MARKS[game.hero.id][game.hero.arm - 1] + ("" if elem == game.hero.kin else "x") # what is in their hands says what it leaves behind
+	if elem == "volt" and q_ < 0.6 and not s.has("look"): s.look = "lite" # a plain swing of a baton is one clean line
 	if game == null: shapes.append(s); return
-	game.grove.shapes.append(s); var b := s.duplicate(); b.part = 1; game.grove.shapes.append(b); game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z))
+	game.grove.shapes.append(s); var b := s.duplicate(); b.part = 1; if q_ > 0.6 or kind == "turn": game.grove.shapes.append(b)
+	game.blaze(p + Vector2(face * 40 * z, 0), elem, minf(1.6, 0.5 + 0.6 * z) * q_)
 func _stroke(s: Dictionary) -> void:
 	var i := 0; for q in STROKE_AT: if s.t >= q: i += 1
 	if s.part == 1: # what it throws on the air behind, and the far side of a turn
@@ -112,8 +122,8 @@ func _stream(s: Dictionary) -> void:
 func whip(p: Vector2, q: Vector2, elem: String, secs := 0.32, over := 1.0) -> void: shapes.append({"kind": "whip", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "over": over})
 ## Where a blow lands: a star that is gone almost before you see it.
 func impact(p: Vector2, elem, dir: float, big: bool) -> void:
-	shapes.append({"kind": "hit", "p": p + Vector2(randf_range(-4, 4), randf_range(-5, 5)), "elem": elem, "dir": dir, "r": 34.0 if big else 21.0, "a": randf() * TAU, "t": 0.0, "len": 0.17 if big else 0.13})
-	for i in 7 if big else 4: var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
+	shapes.append({"kind": "hit", "p": p + Vector2(randf_range(-4, 4), randf_range(-5, 5)), "elem": elem, "dir": dir, "r": (34.0 if big else 21.0) * lerpf(0.75, 1.0, _loud()), "a": randf() * TAU, "t": 0.0, "len": 0.17 if big else 0.13})
+	for i in ceili((7 if big else 4) * _loud()): var a := randf_range(-0.7, 0.7); var v := randf_range(160, 340); bits.append([p.x, p.y, dir * cos(a) * v, sin(a) * v - 30, 0.3, 0.3, 3.0, elem, 120.0, 4.0])
 func spikes(p: Vector2, elem: String, h := 40.0, secs := 0.9, wide := 9.0) -> void: _back().shapes.append({"kind": "spike", "p": p, "elem": elem, "h": h, "w": wide, "t": 0.0, "len": secs, "s": randf_range(-0.35, 0.35)})
 ## A small tree in flower, up out of the ground and gone again.
 func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: game.grove.shapes.append({"kind": "tree", "p": p, "elem": "elder", "h": h, "t": 0.0, "len": secs, "s": randf_range(-0.2, 0.2), "n": randi() % 97})
@@ -121,7 +131,7 @@ func tree(p: Vector2, h := 60.0, secs := 1.6) -> void: game.grove.shapes.append(
 func vine(p: Vector2, q: Vector2, secs := 0.34, elem := "grass", wide := 5.0) -> void: shapes.append({"kind": "vine", "p": p, "q": q, "elem": elem, "t": 0.0, "len": secs, "w": wide, "s": randf_range(-1, 1)})
 func pillar(p: Vector2, elem: String, secs := 0.7, wide := 26.0) -> void: _back().shapes.append({"kind": "pillar", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs, "s": randi()})
 func bolt(a: Vector2, b: Vector2, elem := "sun", secs := 0.26) -> void:
-	var A := [Arc.make(a, b), Arc.make(a, b)]; shapes.append({"kind": "bolt", "pts": A[0].main, "arcs": A, "elem": elem, "t": 0.0, "len": secs * 1.25, "w": clampf(a.distance_to(b) / 60.0, 1.4, 4.2)})
+	var A := [Arc.make(a, b), Arc.make(a, b)]; shapes.append({"kind": "bolt", "pts": A[0].main, "arcs": A, "elem": elem, "t": 0.0, "len": secs * 1.25, "w": clampf(a.distance_to(b) / 60.0, 1.2, 4.2) * lerpf(0.55, 1.0, _loud())})
 ## Water where there was ground: it opens, something goes in or comes out, and it closes over it.
 func pool(p: Vector2, elem: String, wide := 74.0, secs := 1.1) -> void: _back().shapes.append({"kind": "pool", "p": p, "elem": elem, "w": wide, "t": 0.0, "len": secs})
 func ghost(s: PixelSprite, elem: String) -> void: _back().shapes.append({"kind": "ghost", "tex": s.body.texture, "rect": s.body.region_rect, "p": to_local(s.global_position), "off": s.body.offset, "face": s.face, "elem": elem, "t": 0.0, "len": 0.26})

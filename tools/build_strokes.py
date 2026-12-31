@@ -11,12 +11,18 @@ from PIL import Image
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sprites'); W, H, OX, OY, F = 240, 176, 104, 104, 3
 KINDS = ['over', 'under', 'thrust', 'turn', 'rise', 'fall']
 PAL = { # the dark twin, deep, middle, light, the core
-    'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#0a1c48', '#1448a0', '#2a86dc', '#8ce4f0', '#ffffff'),
+    'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#0c2a44', '#1d5c86', '#3a90b6', '#9ad6de', '#f4fbf8'),
     'grass': ('#28341e', '#56662e', '#8f9a44', '#d4d47c', '#fbf6cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
-    'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#0a2050', '#146c98', '#2cc4d4', '#a0fcf4', '#ffffff'),
+    'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#08304a', '#14748c', '#34b8c2', '#a8f4ec', '#ffffff'),
     'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'),
     'volt': ('#4a2c08', '#c87c0c', '#ffc81e', '#fff07a', '#ffffff'), 'arc': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'),
     'soul': ('#1a0e3c', '#4a2ca8', '#8a78f0', '#c0f0ec', '#ffffff'), 'soulx': ('#2c0420', '#a01c6c', '#ff6ca8', '#ffd0a0', '#ffffff'), 'reapx': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4'),
+    'lite': ('#5a3408', '#d8901a', '#ffd23c', '#fff6a8', '#ffffff'),
+    'chain': ('#5a1518', '#b83420', '#f0802a', '#ffc860', '#fff6d8'), 'chainx': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'wing': ('#6a1a18', '#d04a1e', '#ff9a34', '#ffd880', '#fff6d8'), 'wingx': ('#1c2280', '#3f6cff', '#8cb8ff', '#ffb048', '#fff0c8'),
+    'prong': ('#0c2a44', '#1d5c86', '#3a90b6', '#9ad6de', '#f4fbf8'), 'prongx': ('#08304a', '#14748c', '#34b8c2', '#a8f4ec', '#ffffff'), 'whirl': ('#0c2a44', '#1d5c86', '#3a90b6', '#9ad6de', '#f4fbf8'), 'whirlx': ('#08304a', '#14748c', '#34b8c2', '#a8f4ec', '#ffffff'),
+    'bark': ('#241a14', '#5a4028', '#96703e', '#d0a868', '#f4e4b8'), 'barkx': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'rose': ('#4a1828', '#a83c58', '#e07c90', '#f8c0c4', '#fff4ec'), 'rosex': ('#5a2030', '#c85870', '#f098a8', '#ffd8dc', '#ffffff'),
+    'fan': ('#2c4a54', '#4c8c8c', '#84c4bc', '#d0ece0', '#ffffff'), 'fanx': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'), 'drill': ('#4a4660', '#8880a0', '#c4bccc', '#ece4e4', '#ffffff'), 'drillx': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'),
+    'sky': ('#4a2c08', '#c87c0c', '#ffc81e', '#fff07a', '#ffffff'), 'skyx': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'), 'fletch': ('#5a3408', '#d8901a', '#ffd23c', '#fff6a8', '#ffffff'), 'fletchx': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'),
     'reap': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'dark': ('#120a22', '#3c1c70', '#7c44c8', '#c89af8', '#f8ecff'), 'void': ('#12040e', '#5c0e34', '#c42c68', '#ff86ac', '#ffeef4')}
 R = np.random.default_rng(5); T = R.random((97, 97)); YY, XX = np.mgrid[0:H * F, 0:W * F].astype(np.float32); XX = (XX + .5) / F - OX; YY = (YY + .5) / F - OY
 def soft(a, b):
@@ -41,6 +47,26 @@ def arc(a0, a1, rx, ry, cx=0, cy=0, lean=0.):
     def f(u): a = math.radians(a0 + (a1 - a0) * u); x, y = math.cos(a) * rx, math.sin(a) * ry; return cx + x * c - y * s, cy + x * s + y * c
     return f
 def line(a, b, bow=0): return lambda u: (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + bow * math.sin(u * math.pi))
+def way(*Q): # a line through these points, bent, never broken
+    Q = np.array(Q, float); n = len(Q) - 1; E = np.vstack([2 * Q[0] - Q[1], Q, 2 * Q[-1] - Q[-2]])
+    def f(u):
+        i = min(n - 1, int(u * n)); t = u * n - i; a, b, c, d = E[i:i + 4]; p = .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3); return float(p[0]), float(p[1])
+    return f
+twist = lambda s, w0=9, w1=17: (lambda u: (24 + s * math.sin(u * math.pi * 2.5) * (w1 + (w0 - w1) * u), 62 - 156 * u))
+# Nobody's blows have anybody else's shape. The four waves one above the other are Maren's alone (SHAPES below is hers); what is left out here is not swung
+OWN = {
+    'fire': { # short and fat: a fist with a fire on it. Up, it is one torch; down, it lands and goes out sideways
+        'over': [(way((-30, -50), (22, -62), (66, -26), (74, 20)), 30, .34, 1, 1.5), (way((-6, -34), (30, -36), (52, -8)), 10, .6)], 'under': [(way((-30, 44), (24, 56), (68, 18), (72, -34)), 29, .34, -1, 1.5), (way((-4, 30), (28, 30), (50, 4)), 10, .6, -1)],
+        'thrust': [(line((-16, 2), (112, -2), -3), 25, .34, 1, 1.7)], 'turn': [(way((-92, 12), (-40, 36), (30, 38), (94, 8)), 22, .4, -1, 1.2), (way((84, -16), (30, -34), (-34, -30)), 10, .7)],
+        'rise': [(way((-14, 60), (22, 34), (18, -14), (46, -58), (40, -100)), 31, .9, -1, .62), (way((34, 54), (54, 18), (50, -22), (70, -50)), 13, .9, -1, .7)], 'fall': [(way((4, -100), (34, -62), (40, -8), (50, 50)), 30, .3, 1, 1.4), (way((46, 52), (80, 46), (116, 56)), 10, 1.0, -1, .5), (way((40, 52), (14, 46), (-22, 58)), 9, 1.0, 1, .5)]},
+    'grass': { # a vine: it bends twice, and it is always longer than you thought. Up, two of them wind round each other
+        'over': [(way((-74, -20), (-34, -66), (10, -40), (52, -62), (100, -14), (92, 30)), 13, .5, 1, .8)], 'under': [(way((-70, 28), (-30, 58), (14, 30), (56, 48), (98, 4), (88, -46)), 13, .5, -1, .8)], 'thrust': [(way((-18, 6), (24, -8), (68, 8), (126, -4)), 13, .7, 1, .6)],
+        'turn': [(way((-96, 4), (-62, 32), (-22, 20), (22, 38), (66, 18), (100, -6)), 13, .6, -1, .8), (way((88, -20), (44, -36), (2, -22), (-44, -34)), 8, .7)], 'rise': [(twist(1), 12, .7, 1, .5), (twist(-1), 12, .7, -1, .5)], 'fall': [(way((-60, -36), (-22, -84), (32, -80), (62, -36), (52, 12), (76, 58)), 15, .5, 1, .8)]},
+    'wind': { # drawn with one breath, and it curls in at the end
+        'over': [(way((-88, -34), (-20, -70), (62, -52), (96, 2), (68, 40), (38, 18), (56, -4)), 13, .8, 1, .9), (way((-60, -12), (4, -38), (58, -16)), 5, .9)], 'under': [(way((-84, 34), (-14, 62), (66, 40), (96, -14), (66, -50), (38, -26), (58, -6)), 13, .8, -1, .9), (way((-54, 14), (6, 34), (56, 14)), 5, .9, -1)],
+        'thrust': [(line((-30, 0), (126, -2), -2), 8, .9, 1, .8), (line((-6, 14), (104, 10), 3), 4, 1., -1, .8), (line((-6, -14), (104, -12), -3), 4, 1., 1, .8)], 'turn': [(way((-98, -4), (-50, 30), (34, 34), (98, 6), (74, -26), (10, -34), (-46, -22)), 11, .8, -1, .8)],
+        'rise': [(way((-58, 46), (-4, 58), (46, 26), (56, -34), (34, -78), (4, -62), (14, -34), (32, -44)), 14, .8, -1, .9), (way((-20, 34), (18, 24), (30, -10)), 5, .9, -1)], 'fall': [(way((-54, -58), (4, -94), (62, -66), (80, -6), (52, 44), (18, 34), (30, 8)), 14, .8, 1, .9)]},
+    'reap': {'rise': [(arc(124, -78, 54, 66, 16, 0), 19, .4, -1)]}, 'lite': {'rise': [(arc(124, -76, 48, 66, 18, 0), 12, .5, -1)]}}
 SHAPES = { # (path, how thick, blunt or sharp at the head)
     'over': [(arc(-168, 38, 82, 72, 6, 4), 18, .4)],
     'under': [(arc(150, -62, 80, 58, 8, -8), 17, .4, -1)],
@@ -54,11 +80,10 @@ def body(fam, p, t, k):
     """The stuff of it, as tones 1..5. t: how much of it has gone."""
     u, v = p.u, p.v; o = np.zeros(XX.shape, np.uint8); n = soft(u * 13 + k * 7, v * 2.6 + 20 + k); live = (.62 * u + .38 * n > t * 1.02) if t > 0 else np.ones(XX.shape, bool)
     if fam == 'fire': # long tongues on the side it came from, hot where it is going
-        saw = (u * 7.5 + v * .9 + .7 * soft(u * 5, v * 0 + k)) % 1; tooth = -.30 - 1.15 * np.power(saw, 1.3); m = (v < 1) & (v > tooth); q = v + (n - .5) * .5; o[m] = 2; o[m & (q > -.42)] = 3; o[m & (q > .1)] = 4; o[m & (q > .5) & (u > .3)] = 5
-    elif fam == 'water': # three currents wound side by side with the dark showing between them, and claws of foam reaching off the edge that leads
-        m = np.zeros(XX.shape, bool); wob = .16 * np.sin(u * 15 + k) * np.clip(u * 2, 0, 1)
-        for c, h, a, z in ((-.70, .24, .10, 2), (-.16, .27, .03, 3), (.46, .36, .0, 3)): q = np.abs(v - c - wob * (1 if z == 2 else .6)); s_ = (q < h * np.clip((u - a) * 7, 0, 1) * np.clip((1 - u) * 9, .3, 1)); o[s_] = z; o[s_ & (q < h * .34) & (np.sin(u * 40 + v * 6 + k) > -.35)] = z + 1; m |= s_
-        saw = (u * 8.5 - (v - .8) * .62 + .3 * soft(u * 6 + k, v * 0)) % 1; claw = .80 + .95 * np.power(saw, 1.7) * np.clip((u - .22) * 3.4, 0, 1) * np.clip((1.02 - u) * 7, 0, 1); f_ = (v > .60) & (v < claw); o[f_] = 5; o[f_ & (v < .72)] = 4; edge = (v >= claw) & (v < claw + .16) & (u > .2) & (u < .97); o[edge & (o == 0)] = 1; gap = (np.abs(v) < .74) & (o == 0) & (u > .12) & (u < .94); o[gap] = 1
+        saw = (u * 7.5 + v * .9 + .7 * soft(u * 5, v * 0 + k)) % 1; tooth = -.30 - 1.15 * np.power(saw, 1.3); m = (v < 1) & (v > tooth); q = v + (n - .5) * .5; o[m] = 2; o[m & (q > -.42)] = 3; o[m & (q > .34)] = 4; o[m & (q > .74) & (u > .3)] = 5; lick = soft(u * 5.5 + k * 3 + v * .8, v * 6.5 + 40); o[(lick > .56 + .10 * (v > .5)) & (v < .82)] = 0; o[(lick > .47) & (o > 2) & (v < .7)] -= 1 # torn along the way it goes: you see through between the tongues
+    elif fam == 'water': # a sheet of it: deep at the back, clear toward the edge that leads, light lying along it in long soft lines, and round foam where it breaks
+        swell = .10 * np.sin(u * 9 + k) + .16 * (soft(u * 5 + k * 3, v * 0) - .5); q = v + swell; m = (np.abs(q) < .86) & (u < .985); o[m] = 2; o[m & (q > -.30)] = 3; line = np.sin(q * 7.5 + np.sin(u * 7 + k) * 1.1 + u * 2.0); o[m & (line > .86) & (soft(u * 8 + k, q * 1.5) > .34)] = 4; o[m & (q < -.62)] = 1
+        saw = (u * 11 + 1.3 * soft(u * 4 + k, v * 0)) % 1; lump = np.sqrt(np.clip(1 - (2 * saw - 1) ** 2, 0, 1)) * (.20 + .34 * soft(np.floor(u * 11 + 1.3 * soft(u * 4 + k, v * 0)) * 1.7 + k, v * 0)); go_ = np.clip((u - .16) * 3, 0, 1) * np.clip((1.0 - u) * 9, 0, 1); f_ = (q > .60) & (q < .74 + lump * go_); o[f_] = 5; o[f_ & (q < .72)] = 4
     elif fam == 'wind': # threads of it, side by side, none as long as the next
         m = np.zeros(XX.shape, bool)
         for c, h, a, b, z in ((-.95, .11, .30, .80, 2), (-.52, .15, .12, .93, 3), (-.02, .13, .36, .97, 4), (.40, .12, .02, .90, 3), (.82, .25, .10, 1., 5)):
@@ -92,7 +117,7 @@ def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
         u = .3 + .7 * r.random(); (x, y), (dx, dy) = p.at(u); w = float(p.thick(np.array(u))); s = (r.random() * 2 - 1) * w; j = r.random(4); d = 6 + 26 * go * (.4 + j[0]); x += dy * s + dx * d; y += -dx * s + dy * d; z = (1.2 - go) * (2.2 + 4.6 * j[1] ** 2)
         if z < .5: continue
         if fam == 'fire': y -= go * 22 * j[2]; leaf(o, x, y, math.atan2(dy - .6 * go, dx), z * 4.2, z * .62, 2 + (j[3] > .5))
-        elif fam == 'water': y += go * go * 34 * j[2]; leaf(o, x, y, math.atan2(dy + .7 * go, dx), z * 3.4, z * .55, 3 + (j[3] > .45)) # spray, not bubbles
+        elif fam == 'water': y += go * go * 34 * j[2]; leaf(o, x, y, math.atan2(dy + .7 * go, dx), z * 1.9, z * .85, 3 + (j[3] > .45)) # drops, round, and falling
         elif fam == 'volt': g_ = math.atan2(dy, dx) + (j[3] - .5) * 2.2; [leaf(o, x + math.cos(g_ + q) * z * 1.6 * e, y + math.sin(g_ + q) * z * 1.6 * e, g_ + q, z * 3.0, z * .34, 4) for e, q in ((-1, .55), (1, -.55))]
         elif fam == 'dark': y -= go * 16 * j[2]; leaf(o, x, y, math.atan2(dy - .5 * go, dx) + (j[2] - .5), z * 4.0, z * .8, 1 + (j[3] > .4)); leaf(o, x, y, math.atan2(dy - .5 * go, dx), z * 2.2, z * .2, 4)
         elif fam == 'wind': leaf(o, x + dx * 8, y, math.atan2(dy, dx), z * 6.5, z * .26, 3)
@@ -155,10 +180,61 @@ def souls(kind, f): # the way it swung, and everybody who fell out of it: small 
         for z, a, top in ((1, 0, 1), (2, .14, .94), (3, .32, .74), (4, .56, .44), (5, .76, .18)): m = (k > a) & (v < top) & (o < z); o[m] = z
     if f == 0: o = np.where(o > 0, np.where(o >= 3, 5, 4), 0)
     return o
-def picture(fam, kind, f):
+# ---- and what each of the other weapons leaves in the air. The way it went is SWUNG; what it is made of is the weapon's own
+def along(kind, n, a=0., b=1.): # n points on the way, each with the way it is going there
+    fn = SWUNG[kind]; out = []
+    for u in np.linspace(a, b, n): p, q = np.array(fn(max(0, u - .01)), float), np.array(fn(min(1, u + .01)), float); d = (q - p) / (np.hypot(*(q - p)) or 1); out.append((u, np.array(fn(u), float), d, np.array([-d[1], d[0]])))
+    return out
+def ring(o, c, r, w, tone, flat=1.): k = np.abs(np.hypot(XX - c[0], (YY - c[1]) / flat) - r); m = k < w; o[m] = np.maximum(o[m], tone)
+def blob(o, c, rx, ry, tone): m = ((XX - c[0]) / max(rx, .1)) ** 2 + ((YY - c[1]) / max(ry, .1)) ** 2 < 1; o[m] = tone
+def held(look, kind, f):
+    seg = lambda o, P, w0, w1, t: globals()['seg'](o, P, w0 * 1.7 + .3, w1 * 1.7 + .3, t)
+    o = np.zeros(XX.shape, np.uint8); r = np.random.default_rng(KINDS.index(kind) * 13 + 7); go = (0, .06, .26, .48, .72, .9)[f]; L = 1 - go; tail = go * .9; C = np.array([10., 2.])
+    if look == 'chain': # links, every one of them hot, and the hook at the end of it
+        P = along(kind, 13, tail)
+        for i, (u, p, d, n) in enumerate(P[:-1]): p = p + n * math.sin(i * 1.9 + f) * 3 * go; seg(o, [p - d * 4.0, p + d * 4.0], 1.0, 1.0, 3) if i % 2 else ring(o, p, 5.0, 1.7, 3 if u < .6 else 4)
+        _, p, d, n = P[-1]; [seg(o, [p + d * a - n * b, p + d * c + n * e], w, .5, 5) for a, b, c, e, w in ((-6, 9, 15, 0, 3.0), (15, 0, 4, 19, 2.6))]
+    elif look == 'wing': # feathers, laid side by side, all of them pulling the same way
+        for i, (u, p, d, n) in enumerate(along(kind, 15, tail * .8)): z = (16 + 22 * math.sin(math.pi * min(1, u * .92))) * (.6 + .4 * L); s_ = -1 if kind in ('under', 'rise') else 1; a = math.atan2(d[1] * .55 - n[1] * .8 * s_, d[0] * .55 - n[0] * .8 * s_); leaf(o, *(p + d * go * 14 + n * go * 10 * (r.random() - .5)), a, z * 1.12, 5.2 * L + 1, 2 + i % 2)
+    elif look == 'prong': # three points, never one
+        for k in (-1, 0, 1):
+            P = [p + n * k * 14 * (1 - .35 * u) for u, p, d, n in along(kind, 20, tail + .08 * abs(k), 1 - .12 * abs(k))]; seg(o, P, .5, 3.0 * L + .4, 4 if k else 5); d = P[-1] - P[-3]; d = d / (np.hypot(*d) or 1); n = np.array([-d[1], d[0]]); [seg(o, [P[-1] + d * 9, P[-1] - d * 2 + n * s * 6], 1.8 * L, .5, 5) for s in (-1, 1)]
+    elif look == 'whirl': # a thing that is turning, and the line it came along
+        P = along(kind, 16, tail); seg(o, [p for _, p, _, _ in P], .4, 1.6, 2); _, p, d, n = P[-1]; R_ = 30 * (.8 + .5 * go); c = p - d * 6
+        for a in range(3): Q = [c + np.array([math.cos(a * 2.09 + q * 3.4 + f), math.sin(a * 2.09 + q * 3.4 + f)]) * R_ * q for q in np.linspace(.15 + .5 * go, 1, 14)]; seg(o, Q, .6, 2.6 * L + .3, 4 if a else 5)
+        [blob(o, c + np.array([math.cos(g), math.sin(g)]) * R_ * 1.12, 2.6, 2.6, 5) for g in np.arange(7) * .9 + f]
+    elif look == 'bark': # splinters as long as your hand, and the dust that was in them
+        for i, (u, p, d, n) in enumerate(along(kind, 13, tail * .6)):
+            z = (7 + 9 * u) * (.5 + .5 * L); q = p + n * (r.random() - .5) * 20 * (.4 + go) + d * go * 16; a = math.atan2(d[1], d[0]) + (r.random() - .5) * 1.0; seg(o, [q - np.array([math.cos(a), math.sin(a)]) * z, q + np.array([math.cos(a), math.sin(a)]) * z], 3.6 * L * (.5 + u * .6), 1.0, 3 if i % 3 else 4)
+        _, p, d, n = along(kind, 3)[-1]; [seg(o, [p, p + np.array([math.cos(g), math.sin(g)]) * (13 + 12 * go)], 2.4 * L, .4, 4) for g in np.arange(8) * .785 + .2]
+    elif look == 'rose': # one line, as thin as a thorn is, and the petals come down after it
+        seg(o, [p for _, p, _, _ in along(kind, 24, tail)], .4, 2.0 * L, 5)
+        for i, (u, p, d, n) in enumerate(along(kind, 9, .15)): q = p + n * (5 + 9 * r.random()) * (1 if i % 2 else -1) + np.array([0, go * go * 30 * (.5 + r.random())]); leaf(o, *q, r.random() * 6 + go * 3, 14, 4.6, 2 + i % 2)
+    elif look == 'fan': # the ribs of it, opened
+        P = along(kind, 11, tail * .5); c = C + (np.array([-6., 0]) if kind != 'thrust' else np.array([10., 0]))
+        for u, p, d, n in P: v = p - c; seg(o, [c + v * (.50 + .4 * go), c + v * (1. + .1 * go)], .5, 1.5 * L + .3, 4)
+        seg(o, [p for _, p, _, _ in P], 1.2 * L, 1.2 * L, 5); seg(o, [c + (p - c) * .74 for _, p, _, _ in P], .6, .6, 2)
+    elif look == 'drill': # coils round the way it went, closing to a point
+        P = along(kind, 60, tail); Q = [p + n * math.sin(i * .62 + f) * 19 * (1 - u) ** .7 + d * math.cos(i * .62 + f) * 4 * (1 - u) for i, (u, p, d, n) in enumerate(P)]; seg(o, Q, 1.0, 1.7 * L + .3, 4); seg(o, [P[-1][1], P[-1][1] + P[-1][2] * 11], 2.4 * L, .4, 5)
+    elif look == 'sky': # a javelin of it: straight, broken twice, and an end you can see
+        P = along(kind, 9, tail); Q = [p + n * (5.5 if i % 2 else -5.5) * (1 if 0 < i < len(P) - 1 else 0) for i, (u, p, d, n) in enumerate(P)]; seg(o, Q, .8, 2.7 * L + .3, 5); _, p, d, n = P[-1]; [seg(o, [p + d * 12, p - d * 3 + n * s * 7], 2.0 * L, .4, 5) for s in (-1, 1)]
+    elif look == 'fletch': # two lines close together and the barbs between them
+        P = along(kind, 14, tail); [seg(o, [p + n * s * 5 for _, p, _, n in P], .4, 1.0, 4) for s in (-1, 1)]; [seg(o, [p + d * 5, p - d * 2 + n * s * 11], 1.4 * L, .4, 5) for i, (u, p, d, n) in enumerate(P) if i % 3 == 1 for s in (-1, 1)]
+    return np.where(o > 0, np.where(o >= 3, 5, 4), 0).astype(np.uint8) if f == 0 else o
+HELD = ('chain', 'wing', 'prong', 'whirl', 'bark', 'rose', 'fan', 'drill', 'sky', 'fletch')
+G2 = np.random.default_rng(21).random((256, 256))
+def broken(a, f, thin=False, fire=False): # as rough as whoever made it, and thin enough to see them through: the inside is bitten into, only the edge that leads is whole
+    h, w = a.shape; y, x = np.mgrid[0:h, 0:w]; o = a.copy(); s = np.pad(a > 0, 1); rim = (a > 0) & ~(s[:-2, 1:-1] & s[2:, 1:-1] & s[1:-1, :-2] & s[1:-1, 2:]); big = G2[(y // 2 + f * 17) % 256, (x // 2 + f * 5) % 256]; fine_ = G2[(y // 2 + 90) % 256, (x // 3 + f * 31) % 256]
+    if fire: o[rim & (big > .66)] = 0; return o
+    o[(a > 0) & (a <= 3) & (big < (.30 if not thin else .12))] = 0; o[(a == 4) & (big < (.14 if not thin else .06))] = 0; o[rim & (big > .72) & (a < 5)] = 0; o[rim & (big > .90)] = 0
+    m = (o > 1) & (fine_ < .20); o[m] -= 1; m = (o > 0) & (o < 5) & (fine_ > .86); o[m] += 1; return o
+ALPHA = bytes([0, 70, 105, 140, 190, 235])
+def picture(fam, kind, f): return broken(whole_(fam, kind, f), f, fam in HELD, fam == 'fire')
+def whole_(fam, kind, f):
+    if fam in HELD: o = held(fam, kind, f); c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
     if fam in ('volt', 'dark', 'soul'): o = struck(kind, f) if fam == 'volt' else souls(kind, f) if fam == 'soul' else raked(kind, f); c = np.stack([(o == k).reshape(H, F, W, F).sum((1, 3)) for k in range(6)]); full = c[1:].sum(0); return np.where(full * 2 >= F * F, c[1:].argmax(0) + 1, 0).astype(np.uint8)
-    fam = {'reap': 'dark'}.get(fam, fam) # what burns in the lantern is a fire too, only not a warm one
-    o = np.zeros(XX.shape, np.uint8); P = PATHS[kind]; t = (0, 0, .26, .50, .73, 2)[f]; go = (0, 0, .10, .32, .58, .86)[f]
+    who = fam; fam = {'reap': 'dark', 'lite': 'wind'}.get(fam, fam) # what burns in the lantern is a fire too, only not a warm one
+    o = np.zeros(XX.shape, np.uint8); P = MINE.get((who, kind)) or PATHS[kind]; t = (0, 0, .26, .50, .73, 2)[f]; go = (0, 0, .10, .32, .58, .86)[f]
     if f in (1, 2, 3) and fam != 'wind': # the twin: a little behind, a little further out
         for k, p in enumerate(P):
             m = (np.abs(p.v) < 1.0) & (p.u < .93) & (.62 * p.u + .38 * soft(p.u * 13 + k * 7, p.v * 2.6 + 9) > .08 + t * 1.25); s = int(3.2 * F); d = np.zeros_like(o); d[m] = 1; o = np.maximum(o, np.roll(np.roll(d, -s, 1), s if kind != 'under' else -s, 0))
@@ -172,12 +248,13 @@ def picture(fam, kind, f):
 
 
 PATHS = {k: [Path(*q) for q in v] for k, v in SHAPES.items()} if __name__ == "__main__" else {}
+MINE = {(e, k): [Path(*q) for q in v] for e, d in OWN.items() for k, v in d.items() if len(sys.argv) < 2 or e in sys.argv[1:]} if __name__ == "__main__" else {}
 def make(elems):
     A = np.zeros((H * len(KINDS), W * 6), np.uint8)
     for r, k in enumerate(KINDS):
         for f in range(6): A[r * H:r * H + H, f * W:f * W + W] = picture(elems[0], k, f)
-    for e in elems: im = Image.fromarray(A, 'P'); im.putpalette([0, 0, 0] + [int(h[i:i + 2], 16) for h in PAL[e] for i in (1, 3, 5)]); im.save(f'{OUT}/strokes_{e}.png', transparency=0, optimize=True)
+    for e in elems: im = Image.fromarray(A, 'P'); im.putpalette([0, 0, 0] + [int(h[i:i + 2], 16) for h in PAL[e] for i in (1, 3, 5)]); im.save(f'{OUT}/strokes_{e}.png', transparency=ALPHA if elems[0] not in ('fire', 'chain', 'wing') else bytes([0, 50, 175, 205, 220, 235]), optimize=True)
     return elems, os.path.getsize(f'{OUT}/strokes_{elems[0]}.png') // 1024, 'KB', 'touches an edge:', [(KINDS[r], f) for r in range(6) for f in range(6) if (lambda q: q[0].any() or q[-1].any() or q[:, 0].any() or q[:, -1].any())(A[r * H:r * H + H, f * W:f * W + W])]
 if __name__ == '__main__':
     with Pool(4) as pool:
-        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void'), ('reap', 'reapx'), ('soul', 'soulx')) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)
+        for q in pool.imap(make, [q for q in (('fire', 'azure'), ('water', 'abyss'), ('grass', 'elder'), ('wind', 'gale'), ('volt', 'arc'), ('dark', 'void'), ('reap', 'reapx'), ('lite', 'lite'), ('soul', 'soulx'), *((h, h + 'x') for h in HELD)) if len(sys.argv) < 2 or q[0] in sys.argv[1:]]): print(*q)

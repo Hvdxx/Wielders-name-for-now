@@ -250,3 +250,13 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 - **The Cold Lantern** is swung on its chain (`SWING` in build_sprites.py), leaves small flames where it went (`souls` in build_strokes.py), and lets go of what is in it at the end of a heavy blow.
 - **The Lure** dives: a pool opens, it goes in, the wake crosses the floor, and it comes out of another. Nothing of it is drawn below the ground (`PixelSprite.floor_`).
 - **A fire in a run** heals, then lays out the weapons; whatever is chosen is in their hands when they get up, and the gift comes after.
+
+## WIELDERS-45: bodies, feet, and quiet
+- **Weight.** Everybody is built about as solidly as Kestrel (`fat` in their skeletons, build_sprites.py). Ashka is the largest of them. Juno has a baton in each hand and nothing hanging off him; Maren is a person, with wet hair and a wrapped tunic, and her water is water: a sheet of it with round foam, no teeth.
+- **A blow** (`blow`, `stand`): hips first, then trunk, arm, hand; each runs a little past and settles. On the ground the feet are placed and stay there, or take a step; the hips go as low as the feet need. A shoe is flat on the ground and points in the air. Four more pictures to every blow.
+- **Foes** (`STATURE`): small things are small, the husk and the acolyte come to a hero's shoulder, the bulwark, the brute and the reaver look them in the face. `Kit.FOES[k].h` is what is struck.
+- **Quiet** (`Fx.loud`, `Hero.volume`): 0.35 for a plain blow, 0.7 for the end of a string, all of it for skills, arts and the form. New effects belonging to a blow go through `burst`, `jet`, `stroke`, `bolt` or ask `_loud()`.
+- **The web page** fetches the game without the sheets for other weapons and the form (`rest.pck`, `tools/pack.gd`), starts, and brings those in while you choose (`Rest`). Until then `PixelSprite.have` keeps people in their own.
+- **The title** shows one of them at a time, close to. The loading picture on the page is six runners cut from their own sheets (`tools/build_loading.py`, after the sprites).
+- **Every weapon is its own.** Two blows and an end that nobody else has (`cin`, `wng`, `tri`, `mae`, `stu`, `ros`, `fnn`, `ndl`, `sky`, `scy` in clips.py; the bow draws, the lantern swings), the first two again with nothing underfoot (`air_...`), and a mark of its own in the air (`Fx.MARKS`, `held` in build_strokes.py). Four waves one above the other belong to water alone.
+- **Marks are rough and thin**: bitten into like the people who make them, half clear inside, whole only along the edge that leads (`broken`). You must be able to see who is behind one.

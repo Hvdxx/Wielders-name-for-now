@@ -49,9 +49,9 @@ func _draw() -> void:
 		"azure": # it stands all round her, taller than she is, and never still
 			if not front:
 				for i in 25:
-					var x := (i - 12) * 2.0; var u := absf(x) / 25.0; var H: float = tall * 1.34 * pow(1 - u * u, 0.62) * (0.8 + 0.2 * sin(t * 17 + i * 1.9) + 0.14 * sin(t * 29 - i * 2.7)) * k; if H < 3: continue
+					var x := (i - 12) * 2.0; var u := absf(x) / 25.0; var H: float = tall * 1.12 * pow(1 - u * u, 0.62) * (0.8 + 0.2 * sin(t * 17 + i * 1.9) + 0.14 * sin(t * 29 - i * 2.7)) * k; if H < 3: continue
 					var sway := sin(t * 9 + i) * 2; var low := 0.0 if down else (1 - u * u) * 11.0 - 9.0 * u - 3.0 * h(i + floorf(t * 11)) # off the ground it closes to a point under him
-					_px(x + sway - 1, -H, 3, H + low, Color(C[0], 0.42)); _px(x + sway * 0.6 - 1, -H * 0.8, 3, H * 0.8 + low * 0.8, Color(C[1], 0.5)); if u < 0.6: _px(x - 1, -H * 0.5, 3, H * 0.5 + low * 0.5, Color(C[2], 0.42))
+					_px(x + sway - 1, -H, 3, H + low, Color(C[0], 0.32)); _px(x + sway * 0.6 - 1, -H * 0.8, 3, H * 0.8 + low * 0.8, Color(C[1], 0.34)); if u < 0.6: _px(x - 1, -H * 0.5, 3, H * 0.5 + low * 0.5, Color(C[2], 0.26))
 			for i in 7: # sparks that jump off her
 				var n := floorf(t * 9) + i * 31; if h(n) > 0.5 or (i % 2 == 0) == front: continue
 				var a := Vector2((h(n + 1) - 0.5) * 44, -tall * h(n + 2)); var P := PackedVector2Array([a]); for j in 3: P.append(P[-1] + Vector2((h(n + j * 5) - 0.5) * 16, (h(n + j * 7) - 0.5) * 16))
@@ -68,12 +68,12 @@ func _draw() -> void:
 		"elder":
 			for i in 16: var q := fmod(t * 0.16 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 4) - 0.5) * 74 + sin(t * 1.3 + i * 2) * 12, -tall * 1.15 + q * tall * 1.15, 4 if sin(t * 4 + i) > 0 else 2, 2, Color([Color("f4b4c4"), Color("ffe4e8"), Color("d87c98")][i % 3], sin(q * PI))) # petals
 		"volt", "arc": # it will not stay in her
-			var n := floorf(t * (11 if elem == "volt" else 16)); var many := 3 if elem == "volt" else 8
+			var n := floorf(t * (11 if elem == "volt" else 16)); var many := (1 if k > 0.5 else 0) if elem == "volt" else 3
 			for i in many:
 				var r := i * 17 + n; if h(r) > 0.45 + 0.3 * k or (i % 2 == 0) == front: continue
 				var a := Vector2((h(r + 1) - 0.5) * 40, -tall * (0.05 + 1.05 * h(r + 2))); var P := PackedVector2Array([a]); for j in 4: P.append(P[-1] + Vector2((h(r + j * 5) - 0.5) * 20, (h(r + j * 7) - 0.5) * 20))
 				draw_polyline(P, C[1], 3 if elem == "arc" else 2); draw_polyline(P, C[3], 1)
-			for i in (6 if elem == "volt" else 14): var q := fmod(t * 1.4 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 3) - 0.5) * 48, -q * tall * 1.2, 2, 2 + 3 * (1 - q), C[2 if i % 3 else 3])
+			for i in (3 if elem == "volt" else 7): var q := fmod(t * 1.4 + h(i), 1.0); if (i % 2 == 0) == front: _px((h(i + 3) - 0.5) * 48, -q * tall * 1.2, 2, 2 + 3 * (1 - q), C[2 if i % 3 else 3])
 		"dark", "void": # it is thicker near him, and it goes up
 			if not front: for i in (13 if elem == "dark" else 23):
 				var x := (i - (6 if elem == "dark" else 11)) * 3.4; var u := absf(x) / 42.0; var H: float = tall * (0.5 if elem == "dark" else 1.25) * (1 - u * u) * (0.7 + 0.3 * sin(t * 3.1 + i * 1.9)) * maxf(0.4, k); var sway := sin(t * 2.2 + i) * 4; for j in 5: var v := j / 5.0; _px(x + sway * v * v, -H * (v + 0.2), 4 - 3 * v, H * 0.2 + 1, Color(C[0] if j < 3 else C[1], 0.62 * (1 - v * 0.6)))

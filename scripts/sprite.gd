@@ -28,8 +28,10 @@ var face := 1
 var lit := Color.WHITE
 var floor_ := INF        ## nothing of them is drawn lower than this, measured from their feet: they are in the ground, or in water
 
+## The sheets with other weapons and with nothing held back come after the rest of the game (see Rest). Until they are here, whoever it is keeps their own.
+static func have(name: String) -> String: return name if ResourceLoader.exists("res://assets/sprites/%s.png" % name) else name.get_slice("_", 0)
 func setup(name: String) -> void:
-	who = name; info = INFO[name]
+	name = have(name); who = name; info = INFO[name]
 	if body.get_parent() == null:
 		for s in [body, shine]: s.region_enabled = true; s.centered = false; add_child(s)
 		body.material = ShaderMaterial.new(); body.material.shader = shader_

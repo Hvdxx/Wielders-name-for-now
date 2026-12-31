@@ -69,25 +69,33 @@ static func road(h: Hud, p: Vector2, w: float, n: int, c: Color) -> void:
 		h.draw_primitive(PackedVector2Array([q + Vector2(0, -z - 1), q + Vector2(z + 1, 0), q + Vector2(0, z + 1), q + Vector2(-z - 1, 0)]), PackedColorArray([k, k, k, k]), PackedVector2Array())
 
 # ------------------------------------------------------------------ the title
+## One of them at a time, close to, with their element all round them; the way in is down the left, and the other five wait along the foot of it.
+const HERE := 7.0         ## seconds each of them has
+const FEET := {"kestrel": 14.0, "maren": -4.0, "morrow": -4.0}
 static func title(h: Hud) -> void:
-	var g := h.game; var L := (g.lean * 10).round(); var t := g.clock
-	for i in 22: h.draw_rect(Rect2(0, 0 + i * 9, 640, 9), Color(INK, 0.62 * (1 - i / 22.0))); h.draw_rect(Rect2(0, 360 - i * 8, 640, 8), Color(INK, 0.8 * (1 - i / 22.0)))
-	h.drift.step(Kit.HEROES[Kit.ORDER[h.chosen]].elem, h.before, h.pick, t); h.drift.back(h, 0.8); h.living = true
-	h.draw_texture_rect(Game.haze, Rect2(60, -50, 520, 230), false, Color(INK, 0.75)); h.draw_texture_rect_region(Hud.logo, Rect2(Vector2(120, 8) - L, Vector2(400, 116)), Rect2(0, int(t * 7) % 4 * 116, 400, 116))
-	h.text(Vector2(320, 134) - L * 0.5, "Pick one element. See how far it takes you.", 12, Color("e8dcc4"), 1)
-	# everyone, on one ledge: half of them each side of the way in
-	var n := Kit.ORDER.size(); var floor_ := 300.0
-	for x in range(0, 640, 4): var y := floor_ + 3 * sin(x * 0.05) + 2 * sin(x * 0.17); h.draw_rect(Rect2(x, y, 4, 70), Color("0b0913")); h.draw_rect(Rect2(x, y, 4, 2), Color("4a4258")); if x % 20 == 8: h.draw_rect(Rect2(x, y - 3, 1, 4), Color("5c5468"))
+	var g := h.game; var L := (g.lean * 10).round(); var t := g.clock; var who: String = Kit.ORDER[h.chosen]; var e: String = Kit.HEROES[who].elem; var C: Array = Elements.COLORS[e]; var u := clampf((t - h.turned_) * 2.2, 0, 1); u = 1 - pow(1 - u, 3)
+	if t - maxf(h.turned_, h.touched_t) > HERE and h.pick not in ["options", "help"]: h.chosen = (h.chosen + 1) % Kit.ORDER.size(); h.turned_ = t
+	for i in 18: h.draw_rect(Rect2(i * 22, 0, 22, 360), Color(INK, 0.9 * pow(1 - i / 18.0, 0.8))); h.draw_rect(Rect2(0, 360 - i * 7, 640, 7), Color(INK, 0.86 * (1 - i / 18.0)))
+	# the light they stand in
+	h.draw_texture_rect(Game.haze, Rect2(290, -30, 380, 380), false, Color(C[1], 0.5 * u)); h.draw_texture_rect(Game.haze, Rect2(380, 60, 200, 220), false, Color(C[2], 0.20 * u))
+	h.drift.step(e, h.before, h.pick, t); h.drift.back(h, 0.7); h.living = true
+	h.draw_texture_rect(Game.haze, Rect2(368, 262, 230, 34), false, Color(0, 0, 0, 0.9)); var busy := t - h.touched_t < 1.6 and h.touched == who
+	figure(h, who + "_big", "victory" if busy else "idle", (Vector2(476.0 + FEET.get(who, 0.0) + (1 - u) * 40, 280) - L).round(), 2.0, Color(1, 1, 1, u), 1, clampf((t - h.touched_t) / 0.9, 0, 0.999) if busy else -1.0); h.stands[who] = Rect2(400, 60, 160, 224)
+	# their name, small, and what they are
+	h.sign_(Vector2(604, 9), e, C[2], 2.0); h.text(Vector2(596, 21), Kit.HEROES[who].say.capitalize(), 16, Color.WHITE, 2); h.text(Vector2(622, 38), Kit.HEROES[who].name.capitalize() + ". " + ABOUT[e][0], 12, Color("d0c4d2"), 2)
+	# the way in
+	h.draw_texture_rect_region(Hud.logo, Rect2(Vector2(14, 14) - L * 0.4, Vector2(320, 93)), Rect2(0, int(t * 7) % 4 * 116, 400, 116)); h.text(Vector2(34, 118), "Pick one element. See how far it takes you.", 12, Color("e8dcc4"))
+	var y := 134.0; var saved := Save.has_run("trip")
+	if saved: var r: Dictionary = Save.run if Save.slot == "trip" else Save.slots.trip; var e2: String = Kit.HEROES[r.hero].elem; choice(h, "go", Rect2(32, y, 214, 40), "Continue", Elements.color(e2, 2), 16, "%s, room %d of %d" % [Kit.HEROES[r.hero].say.capitalize(), int(r.trip.n) + 1, Trip.total()]); y += 45
+	choice(h, "new", Rect2(32, y, 214, 32), "New run" if saved else "Play", C[2], 16); y += 37
+	choice(h, "wander", Rect2(32, y, 214, 24), "Open world", GOLD, 12); y += 29; choice(h, "options", Rect2(32, y, 104, 24), "Options", GOLD, 12); choice(h, "help", Rect2(142, y, 104, 24), "How to play", GOLD, 12)
+	# the six of them
+	var n := Kit.ORDER.size(); var x0 := 320.0
 	for i in n:
-		var side := -1 if i < n / 2 else 1; var k := i if i < n / 2 else n - 1 - i; var x := 320 + side * (292.0 - k * (178.0 / maxf(1, n / 2 - 1))); var who: String = Kit.ORDER[i]; var e: String = Kit.HEROES[who].elem; var lit := h.touched == who and g.clock - h.touched_t < 1.6
-		h.draw_texture_rect(Game.haze, Rect2(x - 52, floor_ - 92, 104, 120), false, Color(Elements.color(e, 1), 0.42 if lit else 0.26 + 0.05 * sin(t * 2 + i))); h.draw_texture_rect(Game.haze, Rect2(x - 26, floor_ - 6, 52, 14), false, Color(0, 0, 0, 0.8))
-		figure(h, who, Kit.HEROES[who].skill.move if lit else "idle", Vector2(x, floor_ + 3 * sin(x * 0.05) + 2), 1.0, Color.WHITE, -side, clampf((g.clock - h.touched_t) / 0.7, 0, 1) if lit else -1.0); h.stands[who] = Rect2(x - 24, floor_ - 74, 48, 80)
-		if fmod(t + i * 0.31, 0.24) < 0.016: g.glow.jet(Vector2(x + randf_range(-10, 10), floor_ - randf_range(4, 40)) - g.stage.position, Vector2(0, -1), e, 1, 40, 0.5, -20)
-	var y := 152.0; var c := GOLD
-	if Save.has_run("trip"): var r: Dictionary = Save.run if Save.slot == "trip" else Save.slots.trip; var e2: String = Kit.HEROES[r.hero].elem; choice(h, "go", Rect2(220, y, 200, 36), "Continue", Elements.color(e2, 2), 16, "%s, room %d of %d" % [Kit.HEROES[r.hero].say.capitalize(), int(r.trip.n) + 1, Trip.total()]); y += 40
-	choice(h, "new", Rect2(220, y, 200, 26), "Choose an element", c, 16); y += 30
-	choice(h, "wander", Rect2(220, y, 98, 22), "Open world", c, 12); choice(h, "options", Rect2(322, y, 98, 22), "Options", c, 12); y += 26; choice(h, "help", Rect2(220, y, 200, 22), "How to play", c, 12)
-	h.text(Vector2(320, 346), "Arrows to choose, Enter to begin" if not g.touch.on else "Tap to choose", 12, DIMMED, 1)
+		var w: String = Kit.ORDER[i]; var q: String = Kit.HEROES[w].elem; var on := i == h.chosen; var R := Rect2(x0 + i * 52, 304, 46, 40); if not on: h.stands[w] = R
+		plate(h, R, Elements.color(q, 2), on, 0.8); h.sign_(R.position + Vector2(16, 10), q, Elements.color(q, 2) if on else Elements.color(q, 1), 2.0)
+		if on: h.draw_rect(Rect2(R.position + Vector2(5, 35), Vector2(36 * clampf((t - maxf(h.turned_, h.touched_t)) / HERE, 0, 1), 2)), Elements.color(q, 2))
+	h.text(Vector2(34, 346), "Arrows to choose, Enter to begin" if not g.touch.on else "Tap to choose", 12, DIMMED)
 
 # ------------------------------------------------------------------ choosing an element
 static func choose(h: Hud) -> void:
@@ -130,20 +138,24 @@ static func hearth(h: Hud) -> void:
 	choice(h, "back", Rect2(285, 320, 70, 22), "Back", c, 12)
 
 # ------------------------------------------------------------------ the way there
+## The land you are going to goes by behind you while you run to it.
+static var lands := {}
+static func _land_(n: String) -> Texture2D:
+	if not lands.has(n): lands = {} if lands.size() > 6 else lands; lands[n] = load("res://assets/scenery/%s.png" % n)
+	return lands[n]
 static func loading(h: Hud) -> void:
-	var g := h.game; var t := g.load_t; var trip := g.trip != null; var e: String = g.hero.kit.elem; var C: Array = Elements.COLORS[e]; var k := clampf(t / Hud.LOADING, 0, 1); air(h, e)
-	h.draw_texture_rect(Game.haze, Rect2(150, 40, 340, 260), false, Color(C[1], 0.45)); h.sign_(Vector2(320 - 69, 58), e, Color(C[2], 1.0), 3.0) if h.has_big else null
-	var y0 := 262.0
-	for i in 60: # the ground runs under, made of the element
-		var x := fposmod(i * 14.0 - t * 330, 840) - 100; var z := 3 + 10 * Aura.h(i * 3.1) * (0.4 + 0.6 * smoothstep(420.0, 60.0, x)); h.draw_primitive(PackedVector2Array([Vector2(x - 7, y0 + 3), Vector2(x + 5, y0 - z), Vector2(x + 14, y0 + 3)]), PackedColorArray([C[0], C[2] if i % 3 else C[3], C[0]]), PackedVector2Array())
-	h.draw_rect(Rect2(0, y0, 640, 100), INK); h.draw_rect(Rect2(0, y0, 640, 2), C[1]); for i in 5: h.draw_rect(Rect2(0, y0 + 2 + i * 3, 640, 3), Color(C[0], 0.5 - i * 0.1))
-	for i in 16: var u := fmod(i * 0.23 + t * 2.4, 1.0); h.draw_rect(Rect2(Vector2(300 - u * 260, y0 - 30 - 70 * Aura.h(i * 1.7) + 8 * sin(t * 9 + i)).round(), Vector2(10 + 24 * (1 - u), 2 + i % 3)), Color(C[1 + i % 3], (1 - u) * 0.8))
-	figure(h, g.hero.id + "_big", "sprint", Vector2(330, y0 + 1), 2.0, Color.WHITE, 1, fmod(t * 1.7, 1.0))
-	if trip: var n := int(Save.run.trip.n); road(h, Vector2(140, 296), 360 , n, C[2]); h.runes(Vector2(24, 40), World.REGIONS.filter(func(q): return q.land == Trip.land_of(n))[0].name.trim_prefix("THE "), h.way_(e), 0, 1.0, 1.0)
-	else: h.runes(Vector2(24, 40), g.world.region(g.hero.position.x).name.trim_prefix("THE "), h.way_(e), 0, 1.0, 1.0)
-	var tips: Array = ABOUT[e][1]; h.text(Vector2(320, 324), tips[h.scene % tips.size()], 12, PALE, 1)
-	h.draw_rect(Rect2(140, 340, 360, 4), Color(1, 1, 1, 0.12)); h.draw_rect(Rect2(140, 340, 360 * k, 4), C[2]); h.draw_rect(Rect2(140 + 360 * k - 3, 338, 3, 8), Color.WHITE)
-	if t < 0.4: h.draw_rect(Rect2(0, 0, 640, 360), Color(INK, 1 - t * 2.5))
+	var g := h.game; var t := g.load_t; var trip := g.trip != null; var e: String = g.hero.kit.elem; var C: Array = Elements.COLORS[e]; var k := clampf(t / Hud.LOADING, 0, 1); var here: Dictionary = World.REGIONS.filter(func(q): return q.land == Trip.land_of(int(Save.run.trip.n)))[0] if trip else g.world.region(g.hero.position.x); h.living = false
+	for l in [["sky", 6.0, 0.0], ["far", 40.0, -30.0], ["mid", 100.0, -34.0], ["near", 210.0, -44.0]]:
+		var tex := _land_("%s_%s" % [here.land, l[0]]); var w := float(tex.get_width()); var x := fmod(200.0 + t * l[1], w); var a := minf(640, w - x); h.draw_texture_rect_region(tex, Rect2(0, l[2], a, 360), Rect2(x, 0, a, 360)); if a < 640: h.draw_texture_rect_region(tex, Rect2(a, l[2], 640 - a, 360), Rect2(0, 0, 640 - a, 360))
+	h.draw_rect(Rect2(0, 0, 640, 360), Color(INK.lerp(C[0], 0.25), 0.34)); for i in 12: h.draw_rect(Rect2(0, i * 7, 640, 7), Color(INK, 0.7 * (1 - i / 12.0)))
+	var y0 := 268.0; h.draw_rect(Rect2(0, y0, 640, 100), INK); h.draw_rect(Rect2(0, y0, 640, 2), C[1])
+	for i in 40: var x := fposmod(i * 17.0 - t * 330, 680) - 20; var z := 2 + 5 * Aura.h(i * 3.1); h.draw_rect(Rect2(x, y0 - z, 2, z + 1).abs(), Color("2c2836") if i % 3 else C[0])
+	h.draw_texture_rect(Game.haze, Rect2(210, 80, 240, 220), false, Color(C[1], 0.4)); h.draw_texture_rect(Game.haze, Rect2(262, y0 - 8, 130, 18), false, Color(0, 0, 0, 0.8))
+	figure(h, g.hero.id + "_big", "sprint", Vector2(328, y0 + 2), 2.0, Color.WHITE, 1, fmod(t * 1.7, 1.0))
+	h.runes(Vector2(24, 44), here.name.trim_prefix("THE "), h.way_(e), 0, 1.0, 1.0); var tips: Array = ABOUT[e][1]; h.text(Vector2(320, 294), tips[h.scene % tips.size()], 12, PALE, 1)
+	if trip: road(h, Vector2(140, 316), 360, int(Save.run.trip.n), C[2])
+	h.draw_rect(Rect2(140, 336, 360, 4), Color(1, 1, 1, 0.12)); h.draw_rect(Rect2(140, 336, 360 * k, 4), C[2]); h.draw_rect(Rect2(140 + 360 * k - 3, 334, 3, 8), Color.WHITE)
+	if t < 0.3: h.draw_rect(Rect2(0, 0, 640, 360), Color(INK, 1 - t * 3.3))
 
 # ------------------------------------------------------------------ three cards
 static func draft(h: Hud) -> void:

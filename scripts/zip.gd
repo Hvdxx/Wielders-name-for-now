@@ -39,7 +39,7 @@ func start() -> void:
 		"water": g.jet(h.position + Vector2(0, -6), Vector2(-f * 0.4, -1), h.elem, 16, 220, 0.5, 420)
 		"grass": g.burst(h.position, h.elem, 14, 120, 80, 3, 0.7, 200)
 		"wind": g.jet(h.mid, Vector2(-f, 0), h.elem, 16, 330, 0.7, 0)
-		"volt": g.burst(h.mid, h.elem, 14, 220, 0, 2, 0.3); g.bolt(h.position + Vector2(0, -h.kit.tall - 30), h.position, h.elem, 0.26)
+		"volt": g.burst(h.mid, h.elem, 10, 200, 0, 2, 0.3)
 		"dark": g.burst(h.position + Vector2(0, -10), h.elem, 12, 70, 20, 4, 0.6, -20)
 func step() -> void:
 	var h := game.hero; var g := game.glow; var f := h.spr.face; queue_redraw()
@@ -58,7 +58,7 @@ func stop() -> void:
 		"water": g.jet(h.position, Vector2(f * 0.5, -1), h.elem, 16, 240, 0.6, 460)
 		"grass": g.burst(h.position + Vector2(0, -14), h.elem, 18, 140, 90, 4, 0.8, 120); g.spikes(h.position, h.elem, 30, 0.5, 8)
 		"wind": g.jet(h.mid, Vector2(f, -0.2), h.elem, 10, 240, 0.9, 0)
-		"volt": g.bolt(from + Vector2(0, -26), h.mid, h.elem, 0.3); g.burst(h.mid, h.elem, 12, 190, 0, 2, 0.3); left.append({"skin": _look(), "p": h.position + Vector2(-f * 12, 0), "t": 0.45})
+		"volt": g.bolt(from + Vector2(0, -26), h.mid, h.elem, 0.22); left.append({"skin": _look(), "p": h.position + Vector2(-f * 12, 0), "t": 0.45})
 		"dark": g.burst(h.position, h.elem, 14, 80, 70, 4, 0.6, -10)
 func _col(x: float, y: float, h: float, c: Color) -> void: draw_rect(Rect2(roundf(x / 2) * 2, roundf(y / 2) * 2, 2, maxf(2, roundf(h / 2) * 2)), c)
 func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void: draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())
@@ -91,7 +91,7 @@ func _draw() -> void:
 		"wind": # long strips of him
 			for i in 9: var y := m.y - 30 + i * 7.5; var L := 40 + 46 * Aura.h(i + floorf(t * 30)); var o := 18 * Aura.h(i * 3.3 + floorf(t * 30)); for q in int(L / 4): var u := q * 4 / L; draw_rect(Rect2(Vector2(m.x + f * (20 - o - q * 4), y + 3 * sin(q * 0.5 + i + t * 30)).round(), Vector2(4, 3 if u < 0.4 and i % 2 else 2 if u < 0.7 else 1)), Color(C[3 if i % 2 else 2], 1 - u * 0.8))
 		"volt": # one line, broken in a few places, and she is the end of it
-			var n := int(t * 24); Arc.draw(self, Arc.make(from + Vector2(0, -30), m, n, 5, 0.12), C, 1.0, 5.0); Arc.draw(self, Arc.make(from + Vector2(0, -10), p + Vector2(0, -8), n + 50, 3, 0.10), C, 0.8, 2.6, false)
+			var n := int(t * 24); Arc.draw(self, Arc.make(from + Vector2(0, -30), m, n, 5, 0.12), C, 0.9, 3.0, false)
 		"dark": # flat on the floor, with the hands of it out in front
 			var y := game.floor_at(p.x, p.y - 6) if h.ground else p.y; for i in range(-19, 20): var hh := 5.0 * cos(i / 20.0 * PI / 2); draw_rect(Rect2(Vector2(p.x + i * 2, y - hh).round(), Vector2(2, hh * 2)), C[0]); draw_rect(Rect2(Vector2(p.x + i * 2, y - hh).round(), Vector2(2, 1)), C[2])
 			for s in 3: var b := Vector2(p.x + f * (6 + s * 12), y - 2); var e := b + Vector2(f * (14 + 3 * sin(t * 30 + s)), -20 + s * 5 + 3 * sin(t * 24 + s * 2)); draw_line(b, e, C[0], 6); draw_line(b, e, C[1], 3); for q in 4: var a := (-0.9 + q * 0.42) * f + (0.0 if f > 0 else PI); draw_line(e, e + Vector2(cos(a), sin(a)) * 9, C[1], 2)

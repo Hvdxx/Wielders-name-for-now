@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cc7ew5u1qnb8s"
-path="res://.godot/imported/load_0.png-2d13800498a799cdd10c6ae8bc33e0cc.ctex"
+uid="uid://dwc650go30j5l"
+path="res://.godot/imported/strokes_sky.png-c1278ae677d88efdd14dd5ba4087c354.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/scenery/load_0.png"
-dest_files=["res://.godot/imported/load_0.png-2d13800498a799cdd10c6ae8bc33e0cc.ctex"]
+source_file="res://assets/sprites/strokes_sky.png"
+dest_files=["res://.godot/imported/strokes_sky.png-c1278ae677d88efdd14dd5ba4087c354.ctex"]
 
 [params]
 

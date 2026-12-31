@@ -228,6 +228,17 @@ func _trips() -> void:
 	ok(Trip.level(Trip.total() - 1) <= Trees.TOP and Trip.BOSS.keys() == Trip.LANDS, "and it ends where it should")
 	var w := World.new(); w.build(); for land in Trip.LANDS: for i in 8: T.seed = i * 31; var at := Trip.place(w, land, Trip.dice(T)); ok(w.region(at - Trip.HALF).land == land and w.region(at + Trip.HALF).land == land and w.ground(at - Trip.HALF) > 200 and w.ground(at + Trip.HALF) > 200, "a room lies inside its land: %s %d" % [land, at])
 	w.free()
+	# no two weapons are used alike, and none of them leaves another's mark
+	var firsts := {}; var marks := {}
+	for h in Arms.ALL: for n in 3: var m_: String = Arms.string(h, n)[0].move; ok(not firsts.has(m_ if n else h + m_) and not (n and m_ == Arms.string(h, 0)[0].move), "%s %d begins as nobody else does (%s)" % [h, n, m_]); firsts[m_ if n else h + m_] = 1
+	for h in Fx.MARKS: for q in Fx.MARKS[h]: ok(not marks.has(q) and ResourceLoader.exists("res://assets/sprites/strokes_%s.png" % q) and ResourceLoader.exists("res://assets/sprites/strokes_%sx.png" % q), "a mark of its own: " + q); marks[q] = 1
+	for h in Arms.ALL: for n in [1, 2]: for b in Arms.air(h, n): ok(PixelSprite.INFO["%s_%d" % [h, n + 1]].moves.has(b.move) , "%s %d can do %s in the air" % [h, n, b.move])
+	# who is dangerous stands as tall as a hero, and nothing but a guardian stands taller
+	for k in Kit.FOES: var h_: float = Kit.FOES[k].h; ok(h_ >= 38 and (h_ >= 80 and h_ <= 92 if Kit.FOES[k].has("heavy") and not Kit.FOES[k].has("boss") else true), "a fair size: " + k)
+	for k in Kit.FOES: for q in ([PixelSprite.INFO.get(k + "_fire")] if PixelSprite.INFO.has(k + "_fire") else []): var tall := 0.0; for i in int(q.moves.idle[1]): tall = maxf(tall, -float(q.lit[int(q.moves.idle[0]) + i][5])); ok(tall > Kit.FOES[k].h * 0.7 or Kit.FOES[k].has("fly"), "%s is painted the size it is struck at (%d, %d)" % [k, tall, Kit.FOES[k].h])
+	# a plain blow is quiet, the end of a string less so, and what has been earned is loud
+	var who_ := Hero.new(); who_.act = {"move": "bat1"}; var low_ := who_.volume(); who_.act = {"heavy": true}; var mid_ := who_.volume(); who_.act = {"skill": true}; ok(low_ < 0.5 and low_ < mid_ and mid_ < who_.volume() and who_.volume() == 1.0, "effects are earned"); who_.free()
+	ok(PixelSprite.have("juno_9") == "juno" and PixelSprite.have("juno") == "juno", "a sheet that is not here yet is stood in for")
 	var kept := Save.whole(JSON.parse_string(JSON.stringify({"hero": "juno", "level": 4, "trip": Trip.fresh("volt", 3, Save.META)}))); ok(kept.trip.n is int and kept.trip.rolls is int and kept.hero == "juno" and Save.whole({}).is_empty(), "a run comes back as it was")
 	var M := Save.META.duplicate(true); M.hearth = {"volt": {"luck": 2, "last": 1}}; var q := Trip.fresh("volt", 3, M); ok(q.rolls == 3 and q.lives == 1 and Trip.fresh("fire", 3, M).rolls == 1, "the Hearth is for the element that paid for it")
 	for id in Gifts.HEARTH: ok(Gifts.price(id, 0) > 0 and Gifts.price(id, 99) == -1, "has a price, and an end: " + id)

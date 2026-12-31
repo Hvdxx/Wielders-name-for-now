@@ -34,26 +34,27 @@ func tick(dt: float) -> void:
 	fat = lerpf(fat, (2.5 if h.arm == 0 else 1.9) * (1.4 if h.form > 0 else 1.0) * (0.0 if h.sprint and out < 0.1 else 1.0) + 6.6 * out, 1 - exp(-14 * dt))
 	if out > 0.5 and randf() < dt * 40: var v := (P[0] - P[2]).normalized(); game.glow.bits.append([P[0].x, P[0].y, v.x * 160 + randf_range(-40, 40), v.y * 160 - 50, 0.35, 0.35, 3.0, h.elem, 420.0, 1.0])
 	z_index = 4 if out < 0.2 and P[0].y > mid.y - 4 else 2; queue_redraw()
-## Drawn a few pixels at a time, along it and across: dark at the edges, the current running through it in broken threads, and foam torn off the
-## outside of every bend, in hooks that point the way it is going.
+## Drawn a few pixels at a time, along it and across: deep along its underside, clear above, one long light lying on it, and a little foam where it turns.
+const WATER := [Color("10364f"), Color("247096"), Color("52a8c0"), Color("e8f7f4")]
 func _px(p: Vector2, z: float, c: Color) -> void: draw_rect(Rect2((p - Vector2(z, z) * 0.5).round(), Vector2(z, z)), c)
+func _thick(u: float) -> float: return fat * sqrt(clampf(u * 11, 0, 1)) * pow(1 - u, 0.62) * (1 + 0.13 * sin(u * 13 - t * 9) + 0.07 * sin(u * 29 - t * 15))
 func _draw() -> void:
 	if P.is_empty() or fat < 0.8: return
-	var C: Array = Elements.COLORS[game.hero.elem]; var foam: Color = C[3]; var along := 0.0; var teeth := []
+	var C: Array = WATER if game.hero.form <= 0 else Elements.COLORS[game.hero.elem]
 	for lay in 2: # its dark side first, then the water
-		along = 0.0
+		var along := 0.0
 		for i in N - 1:
 			var a := P[i]; var b := P[i + 1]; var L := a.distance_to(b); if L < 0.2: continue
-			var d := (a - b) / L; var n := d.orthogonal(); var u := i / float(N - 1); var w := fat * smoothstep(-0.03, 0.2, u) * pow(1 - u, 0.7) * (1 + 0.22 * sin(u * 23 - t * 15)); var bend := 0.0; if i > 0: bend = signf((P[i - 1] - a).cross(d))
-			var many := maxi(1, int(L / 2.4))
-			for q in many:
-				var p := a.lerp(b, q / float(many)); var s := along + q * 2.4
-				if lay == 0: _px(p + n * (w + 1.2), 3, C[0]); _px(p - n * (w + 1.2), 3, C[0]); continue
-				var k := -w; while k <= w: # across it
-					var v := k / maxf(w, 0.1); var run := sin(s * 0.21 + v * 3.1 + sin(s * 0.07 + v * 2.0) * 1.6 + t * 21); _px(p + n * k, 3, C[2] if run > 0.62 else C[0].lerp(C[1], 0.45) if run < -0.72 else C[1]); if run > 0.93: _px(p + n * k, 2, foam)
-					k += 2.4
-				if out > 0.15 and bend != 0 and u < 0.8 and fmod(s + 400 - t * 60, 11.0) < 2.4: teeth.append([p - n * bend * w, d, -n * bend, (4.0 + 6.5 * out) * (1 - u * 0.7)])
+			var d := (a - b) / L; var n := d.orthogonal(); if n.y > 0: n = -n # n is up
+			var bend := 0.0; if i > 0: bend = (P[i - 1] - a).normalized().cross(d)
+			for q in maxi(1, int(L / 2.0)):
+				var f := q * 2.0 / L; var p := a.lerp(b, minf(1, f)); var w := _thick((i + f) / float(N - 1)); var s := along + q * 2.0; if w < 0.7: continue
+				if lay == 0: _px(p, w * 2 + 3, C[0]); continue
+				var k := -w; while k <= w: # across it, from the underside up
+					var v := k / w; var c: Color = C[1] if v < 0.1 else C[1].lerp(C[2], 0.5) if v < 0.55 else C[2]; var glint := sin(s * 0.06 - t * 7 + v * 1.4); if absf(v - 0.42 - 0.2 * glint) < 0.17 and glint > -0.5: c = C[3]
+					_px(p + n * k, 3, c); k += 2.0
+				if out > 0.3 and absf(bend) > 0.10 and fmod(s + 600 - t * 70, 13.0) < 5.0: var z := 2.0 + 2.0 * Aura.h(floorf(s / 13.0)); _px(p + n * (w + 0.5) * (1 if bend * d.x < 0 else -1), z, C[3])
 			along += L
-	for q in teeth: var r: Vector2 = q[0] - q[2] * 2; var e: Vector2 = q[1]; var o: Vector2 = q[2]; var z: float = q[3]; draw_primitive(PackedVector2Array([r - e * z * 0.5, r + o * z * 0.7 + e * z * 0.5, r + e * z * 0.5]), PackedColorArray([foam, foam, foam]), PackedVector2Array()); draw_primitive(PackedVector2Array([r + o * z * 0.55 + e * z * 0.1, r + o * z * 0.75 + e * z * 1.5, r + e * z * 0.5]), PackedColorArray([foam, foam, foam]), PackedVector2Array())
-	if out > 0.15: # and the front of it is a wave, not a drop
-		var d := (P[0] - P[2]).normalized() if P[0].distance_to(P[2]) > 0.1 else Vector2.RIGHT; var n := d.orthogonal() * (1 if d.orthogonal().y < 0 else -1); var z := fat * (0.7 + 0.5 * out); for q in [[-0.6, 1.2, 0.9], [0.1, 1.7, 0.9], [0.7, 1.1, 0.5]]: var b: Vector2 = P[0] - d * z * 0.7 + n * z * q[0]; draw_primitive(PackedVector2Array([b - n * z * 0.5, b + d * z * q[1] + n * z * (q[2] - 0.6), b + n * z * 0.5]), PackedColorArray([C[2] if q[0] == 0.0 else foam, foam, C[2] if q[0] == 0.0 else foam]), PackedVector2Array())
+	var r := _thick(0.05) # the front of it is round, and white where it meets the air
+	for i in 9: var g := i * 0.7 + t * 3; _px(P[0] + Vector2(cos(g), sin(g)) * r * 0.7, 3 + r * 0.25, C[2]); 
+	if out > 0.15: var d := (P[0] - P[2]).normalized(); for i in 6: var g := (i - 2.5) * 0.42; _px(P[0] + d.rotated(g) * r * 1.05, 2.0 + 2.0 * Aura.h(i + floorf(t * 12)), C[3])

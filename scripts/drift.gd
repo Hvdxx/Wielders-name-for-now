@@ -12,7 +12,7 @@ var elem := ""
 var was := 0.0
 var picked := ""
 var since := 0.0
-const MANY := {"fire": 60, "water": 90, "grass": 34, "wind": 26, "volt": 22, "dark": 46}
+const MANY := {"fire": 60, "water": 90, "grass": 34, "wind": 26, "volt": 9, "dark": 46}
 
 func _spawn(e: String, any: bool) -> Array:
 	var z := randi() % 3; var x := randf_range(-20, 660); var y := randf_range(0, 360) if any else -14.0
@@ -42,7 +42,7 @@ func step(e: String, boxes: Array, pick: String, now: float) -> void:
 		if q[1] > 380 or q[1] < -20 or q[0] > 900 or q[0] < -40: var n := _spawn(e, false); for i in 8: q[i] = n[i]
 	for q in pops.duplicate(): q[2] += dt * 4; if q[2] >= 1: pops.erase(q)
 	for q in runs.duplicate(): q[1] += q[3] * dt * (1.0 if q[1] < q[2] - 26 else 5.0); if q[1] >= q[2]: runs.erase(q)
-	if e == "volt" and rects.size() and randf() < dt * 2.6:
+	if e == "volt" and rects.size() and randf() < dt * 1.0:
 		var a: Rect2 = rects.pick_random(); var L := rects.filter(func(r): return r != a and r.get_center().distance_to(a.get_center()) < 230)
 		if L.size(): var b: Rect2 = L.pick_random(); arcs.append([_edge(a, b.get_center()), _edge(b, a.get_center()), 0.0, randf() * 99])
 	for q in arcs.duplicate(): q[2] += dt * 4.5; if q[2] >= 1: arcs.erase(q)
@@ -66,8 +66,8 @@ func back(h: Hud, a: float) -> void:
 				var L: float = 60.0 + q[4] * 46; for i in int(L / 5): var x: float = q[0] - i * 5; var u := i * 5 / L; var y := _past(x, q[1] + sin(i * 0.2 + q[5]) * 6 * u); h.draw_rect(Rect2(Vector2(x, y).round(), Vector2(5, 2 if q[4] == 2 and u < 0.4 else 1)), Color(C[2 + int(q[4] > 0)], (1 - u) * (0.25 + 0.15 * q[4]) * a))
 				if int(q[5]) % 3 == 0: _leaf(h, Vector2(q[0] + 8, _past(q[0] + 8, q[1])), int(t * 12 + q[5]) % 6, int(q[5]) % 2 == 0, 0.8 * a)
 		"volt": # it is a long way off, and then it is not: a strike down the whole of the picture now and then, and small ones all the time
-			var beat := floorf(t / 1.7); var u := t / 1.7 - beat; if u < 0.42: var x := 40 + 560 * Aura.h(beat * 7.7); Arc.draw(h, Arc.make(Vector2(x + 60 * (Aura.h(beat) - 0.5), -12), Vector2(x, 372), int(beat) * 3 + int(u * 14), 6, 0.10), C, (1 - u / 0.42) * 0.55 * a, 3.6, false); h.draw_rect(Rect2(0, 0, 640, 360), Color(C[1], 0.07 * (1 - u / 0.42) * a))
-			for q in bits: if fmod(t * 0.5 + q[5], 1.0) < 0.3: var g: float = q[5] * 3.0; Arc.draw(h, Arc.make(Vector2(q[0], q[1]), Vector2(q[0], q[1]) + Vector2.from_angle(g) * (22 + q[4] * 13), int(t * 9) + int(q[5] * 100), 2, 0.18), C, 0.42 * a, 1.4, false)
+			var beat := floorf(t / 4.0); var u := (t / 4.0 - beat) * 2.4; if u < 0.42: var x := 268 + 24 * Aura.h(beat * 7.7) + (150 if Aura.h(beat * 3.1) > 0.5 else 0); Arc.draw(h, Arc.make(Vector2(x + 60 * (Aura.h(beat) - 0.5), -12), Vector2(x, 372), int(beat) * 3 + int(u * 14), 6, 0.10), C, (1 - u / 0.42) * 0.3 * a, 2.0, false); h.draw_rect(Rect2(0, 0, 640, 360), Color(C[1], 0.07 * (1 - u / 0.42) * a))
+			for q in bits: if fmod(t * 0.5 + q[5], 1.0) < 0.3: var g: float = q[5] * 3.0; Arc.draw(h, Arc.make(Vector2(q[0], q[1]), Vector2(q[0], q[1]) + Vector2.from_angle(g) * (22 + q[4] * 13), int(t * 9) + int(q[5] * 100), 2, 0.18), C, 0.3 * a, 1.2, false)
 		"dark":
 			for q in bits: var z: int = 2 + q[4]; for i in 5: h.draw_rect(Rect2(Vector2(q[0] + sin(t * 1.6 + i * 0.6 + q[5]) * (3 + i * 1.4), q[1] + i * z).round(), Vector2(maxf(1, z + 1 - i), z)), Color(C[1 if i else 2], (0.55 - i * 0.1) * a))
 func _leaf(h: Hud, p: Vector2, f: int, petal: bool, a: float) -> void: h.draw_texture_rect_region(Weather.sheet, Rect2((p - Vector2(8, 8)).round(), Vector2(16, 16)), Rect2(400 + f * 16, 32 if petal else 16, 16, 16), Color(1, 1, 1, a))

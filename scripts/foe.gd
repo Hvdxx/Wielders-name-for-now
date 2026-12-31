@@ -148,7 +148,7 @@ func _hover(dt: float) -> void:
 	position.x = clampf(position.x + vel.x * dt, game.left + 12, game.right - 12); position.y = minf(position.y + vel.y * dt, game.world.ground(position.x) - 2)
 
 ## The front of a shell takes nearly everything. Not from behind, not from above, and not a reaction.
-func blocks(from: Vector2) -> bool: return cfg.has("guard") and held <= 0 and state not in ["dead", "hurt"] and signf(from.x - position.x) == spr.face and from.y > position.y - 58
+func blocks(from: Vector2) -> bool: return cfg.has("guard") and held <= 0 and state not in ["dead", "hurt"] and signf(from.x - position.x) == spr.face and from.y > position.y - 86
 
 func _move_new(dt: float, d: float, may: bool) -> void:
 	var a := absf(d)
@@ -233,7 +233,7 @@ func _strike(_dt: float) -> void:
 	if not hit and k >= at:
 		hit = true
 		match act if kind != "imp" else "claw":
-			"claw": g.slash(position + Vector2(f * 8, -18), 24, -1.4 if f > 0 else PI + 1.4, 0.8 if f > 0 else PI - 0.8, elem, 10, 0.2); game.sfx.hit("whoosh", -8, 1.4); _bite(Rect2(position.x + (0 if f > 0 else -40), position.y - 40, 40, 44), dmg)
+			"claw": g.slash(position + Vector2(f * 12, -26), 34, -1.4 if f > 0 else PI + 1.4, 0.8 if f > 0 else PI - 0.8, elem, 10, 0.2); game.sfx.hit("whoosh", -8, 1.4); _bite(Rect2(position.x + (0 if f > 0 else -54), position.y - 58, 54, 62), dmg)
 			"spit": game.sfx.hit("splash" if elem == "water" else "leaf" if elem == "grass" else "gust" if elem == "wind" else Sfx.VOICE.get(elem, "fire"), -8); var to := (h.mid - mid); var T := clampf(absf(to.x) / 190, 0.4, 1.3); game.shoot({"p": mid + Vector2(f * 12, 0), "v": Vector2(to.x / T, to.y / T - 170 * T), "g": 340.0, "elem": elem, "dmg": dmg, "mine": false, "r": 6, "life": 3.0}); g.jet(mid + Vector2(f * 12, 0), Vector2(f, -0.4), elem, 8, 110)
 			"smash": game.shake(8 if cfg.has("boss") else 5); game.sfx.hit("slam", -3); var R := 104 if cfg.has("boss") else 62; var x := position.x + f * R * 0.45; g.ring(Vector2(x, position.y), R * 0.7, elem, 0.4, 0.25); for i in range(-2, 3): g.spikes(Vector2(x + i * R * 0.24, position.y), elem, (40 if cfg.has("boss") else 24) - absi(i) * 6, 0.6)
 			"swipeR": g.sweep({"fire": "claws", "water": "koi", "grass": "frond"}[elem], position + Vector2(f * 30, -50), f, elem, 1.25, 0.36); game.sfx.hit("whoosh", 0, 0.6); _bite(Rect2(position.x + (0 if f > 0 else -112), position.y - 112, 112, 116), dmg)
@@ -244,7 +244,7 @@ func _strike(_dt: float) -> void:
 				game.sfx.hit("roar", -4)
 				for i in 7: var x := h.position.x + (i - 3) * 62 + randf_range(-12, 12); game.warn_at(x, 26, 0.75 + i * 0.05, elem, dmg * 0.8)
 			"leap": game.shake(11); game.sfx.hit("slam"); g.ring(position, 120, elem, 0.5, 0.25); game.wave(position, elem, dmg * 0.8)
-		if act == "smash" and kind != "imp": var R2 := 108 if cfg.has("boss") else 64; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 60, R2 + 14, 66), dmg * 1.2); if cfg.has("boss") and phase > 0: game.wave(position, elem, dmg * 0.7)
+		if act == "smash" and kind != "imp": var R2 := 108 if cfg.has("boss") else 78; _bite(Rect2(position.x + (-14 if f > 0 else -R2), position.y - 70, R2 + 14, 76), dmg * 1.2); if cfg.has("boss") and phase > 0: game.wave(position, elem, dmg * 0.7)
 	if spr.done:
 		rest = randf_range(cfg.rest[0], cfg.rest[1]) * (1 - phase * 0.12)
 		if kind == "warden" and act in ["swipeR", "smash", "orbs"] and randf() < 0.3 + phase * 0.2: then_ = {"swipeR": "smash", "smash": "leap", "orbs": "leap"}[act]; rest = 0.1 # and without a breath, the next
@@ -258,7 +258,7 @@ func _strike_new(k: float, dmg: float) -> void:
 			elif not hit: hit = true; vel = (h.mid - mid).normalized() * 350; spr.face = 1 if vel.x > 0 else -1; game.sfx.hit("whoosh", -4, 1.5)
 			elif k < 0.8:
 				if randf() < 0.5: g.jet(mid, -vel.normalized(), elem, 1, 80, 0.4)
-				if act != "" and mid.distance_to(h.mid) < 24: _bite(Rect2(position.x - 16, position.y - 30, 32, 36), dmg)
+				if act != "" and mid.distance_to(h.mid) < 30: _bite(Rect2(position.x - 20, position.y - 38, 40, 44), dmg)
 				if position.y > game.world.ground(position.x) - 8: vel.y = -120
 			else: vel = vel.move_toward(Vector2(f * 60, -150), 24)
 		"drop":
@@ -269,7 +269,7 @@ func _strike_new(k: float, dmg: float) -> void:
 		"hop":
 			if k < 0.3: vel.x = move_toward(vel.x, 0, 20)
 			elif not hit: hit = true; ground = false; vel = Vector2(clampf((h.position.x - position.x) * 1.35, -300, 300), -400); game.sfx.hit("whoosh", -3, 0.8)
-			elif ground and k > 0.42 and act != "": act = ""; vel.x = 0; game.shake(4); game.sfx.hit("slam", -6); g.ring(position, 46, elem, 0.35, 0.25); g.burst(position, elem, 14, 140, 60); _bite(Rect2(position.x - 36, position.y - 32, 72, 38), dmg)
+			elif ground and k > 0.42 and act != "": act = ""; vel.x = 0; game.shake(4); game.sfx.hit("slam", -6); g.ring(position, 46, elem, 0.35, 0.25); g.burst(position, elem, 14, 140, 60); _bite(Rect2(position.x - 42, position.y - 44, 84, 50), dmg)
 		"bash":
 			if k > 0.48 and k < 0.8:
 				vel.x = f * 330 * (1 - (k - 0.48) * 1.6); if not hit: _bash(dmg)
@@ -277,7 +277,7 @@ func _strike_new(k: float, dmg: float) -> void:
 	if spr.done and (ground or cfg.has("fly") or kind == "shell"): rest = randf_range(cfg.rest[0], cfg.rest[1]); _go("move")
 
 func _bash(dmg: float) -> void:
-	var box := Rect2(position.x + (0 if spr.face > 0 else -28), position.y - 34, 28, 36)
+	var box := Rect2(position.x + (0 if spr.face > 0 else -42), position.y - 76, 42, 78)
 	if box.has_point(game.hero.mid) or box.intersects(Rect2(game.hero.position.x - 9, game.hero.position.y - game.hero.kit.tall, 18, game.hero.kit.tall)): hit = true; _bite(box, dmg); game.sfx.hit("punch", -4, 0.7)
 
 func _bite(box: Rect2, dmg: float) -> void:
