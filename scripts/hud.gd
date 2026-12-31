@@ -78,17 +78,24 @@ func say_art(s: String, e: String) -> void: said = {"s": s, "e": e, "t": 0.0}
 func shout(a: String, e: String) -> void: cry = {"a": a, "e": e, "t": 0.0}
 func lore(k: Dictionary) -> void: words = {"k": k, "t": 0.0}
 func note(s: String) -> void:
-	if notes.is_empty() or notes[-1].s != s: notes.append({"s": s, "t": 0.0})
+	queue(notes, s)
+## Hints are said one after another: a pile of them hides everybody's feet. When others wait, each has less time.
+static func queue(q: Array, s: String) -> void:
+	if not q.any(func(n): return n.s == s): q.append({"s": s, "t": 0.0, "for": 4.0})
+static func tell(q: Array, dt: float) -> void:
+	if q.is_empty(): return
+	q[0].for = 4.0 if q.size() == 1 else 2.8; q[0].t += dt
+	if q[0].t >= q[0].for: q.pop_front()
 func tick(dt: float) -> void:
 	for d in [big, cry, words, gift, prize, said]: if d.size(): d.t += dt
-	for n in notes: n.t += dt
-	notes = notes.filter(func(n): return n.t < 4.0); point -= dt
+	tell(notes, dt); point -= dt
 	if page in ["paused", "dead"] and game.trip == null: _play_troupe(dt)
 	queue_redraw()
 
 # ------------------------------------------------------------------ menus
 func menu_input(i: Dictionary) -> void:
 	if game.clock < since + 0.15: return
+	if page == "title" and (i.get("next", false) or i.get("prev", false)): chosen = posmod(chosen + (1 if i.get("next", false) else -1), Kit.ORDER.size()); turned_ = game.clock; game.sfx.hit("select"); return
 	if i.get("back", false): press("back"); return
 	if buttons.is_empty(): return
 	var at := buttons.find_custom(func(b): return b.id == pick); var d := Vector2(int(i.get("menu_right", false)) - int(i.get("menu_left", false)), int(i.get("menu_down", false)) - int(i.get("menu_up", false)))
@@ -233,6 +240,10 @@ func text(p: Vector2, s: String, size := 12, c := Color("f0e6d2"), al := 0, edge
 	if edge: draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge, Color(0.05, 0.03, 0.08, c.a))
 	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 ## Write it as near to p as there is room, looking first the way it is told (up -1, down 1). Says whether it could.
+## The name of an element, or of whoever wields it, in its own hand. Gives back how wide it came out.
+func called(p: Vector2, s: String, e: String, size := 16, c := Color.WHITE, al := 0) -> float:
+	var f := Fx.face(e, size); var z := 16 if size <= 17 else 24; var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; if c.a <= 0.01: return w
+	p = (p - Vector2(w * al * 0.5, 0)).round(); claim(Rect2(p - Vector2(0, z * 0.7), Vector2(w, z * 0.9)), s); draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 3, Color(0.05, 0.03, 0.08, c.a)); draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); return w
 func put(p: Vector2, s: String, size := 12, c := Color("f0e6d2"), al := 0, way := -1, far := 60) -> bool:
 	var r := box(p, s, size, al); p.x += clampf(r.position.x, 4, 636 - r.size.x) - r.position.x; r = box(p, s, size, al)
 	for d in range(0, far, 2): for q in [way, -way]: if room(Rect2(r.position + Vector2(0, d * q), r.size)): text(p + Vector2(0, d * q), s, size, c, al); return true
@@ -342,10 +353,12 @@ func _paused() -> void:
 	text(Vector2(34, 348), "%s     %d foes     %d:%02d" % [game.world.region(h.position.x if game.hall == null else game.hall.back_to).name.capitalize(), r.kills, int(r.time) / 60, int(r.time) % 60], 12, Color("a89c8c"))
 	var P := Rect2(252, 22, 372, 316); draw_rect(P.grow(2), Color(0.04, 0.03, 0.06, 0.9)); draw_rect(P, Color("16121e")); for q in 12: draw_rect(Rect2(P.position + Vector2(0, q * 14), Vector2(108, 14)), Color(Elements.color(e, 0), 0.7 * (1 - q / 12.0) + 0.15)); draw_rect(P, Color(c, 0.6), false, 1); for g in [P.position, P.position + Vector2(P.size.x, 0), P.end, P.position + Vector2(0, P.size.y)]: _gem(g, c)
 	draw_texture_rect(Game.haze, Rect2(236, 50, 140, 140), false, Color(c, 0.2)); draw_rect(Rect2(264, 184, 84, 2), Color(c, 0.5))
-	runes(Vector2(374, 52), h.kit.name, way_(e), 0); text(Vector2(374, 70), "%s, level %d" % [h.kit.say.capitalize(), lv], 12, c); bar(Rect2(374, 75, 236, 5), float(r.xp) / Trees.need(lv) if lv < Trees.TOP else 1.0, Color("b98a3c")); text(Vector2(374, 94), "%d of %d to level %d" % [r.xp, Trees.need(lv), lv + 1] if lv < Trees.TOP else "As far as anyone goes", 12, Color("8a8088"))
+	runes(Vector2(374, 52), h.kit.name, way_(e), 0); var nw_ := called(Vector2(374, 70), h.kit.say.capitalize(), e, 16, c); text(Vector2(380 + nw_, 70), "Level %d" % lv, 12, c); bar(Rect2(374, 75, 236, 5), float(r.xp) / Trees.need(lv) if lv < Trees.TOP else 1.0, Color("b98a3c")); text(Vector2(374, 94), "%d of %d to level %d" % [r.xp, Trees.need(lv), lv + 1] if lv < Trees.TOP else "As far as anyone goes", 12, Color("8a8088"))
 	for i in Kit.ORDER.size(): # who walks with you
 		var id: String = Kit.ORDER[i]; var K: Dictionary = Kit.HEROES[id]; var m: Array = h.team.filter(func(q): return q.id == id); var at := Vector2(374 + i * 60, 104); var have := m.size() > 0; draw_rect(Rect2(at, Vector2(54, 38)), Color(Elements.color(K.elem, 0), 0.8) if have else Color("1e1a26")); draw_rect(Rect2(at, Vector2(54, 38)), Elements.color(K.elem, 2) if id == h.id else Color("3a3442"), false, 1)
-		sign_(at + Vector2(23, 4), K.elem, Elements.color(K.elem, 2) if have else Color("3a3442"), 1.0); text(at + Vector2(27, 26), K.name.capitalize() if have else "not yet", 12, Color("f0e6d2") if have else Color("5a5260"), 1); if have: bar(Rect2(at + Vector2(5, 31), Vector2(44, 3)), m[0].hp / m[0].max, Color("b83a34"))
+		sign_(at + Vector2(23, 4), K.elem, Elements.color(K.elem, 2) if have else Color("3a3442"), 1.0); if have: called(at + Vector2(27, 26), K.name.capitalize(), K.elem, 16, Color("f0e6d2"), 1)
+		else: text(at + Vector2(27, 26), "not yet", 12, Color("5a5260"), 1)
+		if have: bar(Rect2(at + Vector2(5, 31), Vector2(44, 3)), m[0].hp / m[0].max, Color("b83a34"))
 	text(Vector2(374, 160), "Health %d   Damage +%d%%   Crit %d%%" % [int(h.team[h.now].max), int(round((game.might() * (1 + game.mods.dmg) - 1) * 100)), int(round((Kit.CRIT.chance + game.mods.crit) * 100))], 12, Color("d8ccb4"))
 	text(Vector2(264, 206), "Shrine gifts  %d of %d" % [r.boons.size(), Puzzle.HALLS.size()], 12, Color("f5d27a"))
 	for i in Puzzle.HALLS.size(): var d: Dictionary = Puzzle.HALLS[i]; var got: bool = d.boon in r.boons; var mine: bool = got and d.elem == e; var at := Vector2(264 + i % 2 * 100, 222 + i / 2 * 26); sign_(at + Vector2(1, -7), d.elem, Elements.color(d.elem, 2) if got else Color("3a3442"), 1.0); text(at + Vector2(14, 3), Puzzle.BOONS[d.boon].name.capitalize() if got else "not found", 12, Color("fff0d8") if mine else Color("8a8088") if got else Color("4e4656"))
@@ -404,7 +417,7 @@ func _world_hud() -> void:
 	elif game.hall and not game.hall.puz.solved and game.hall.stage_ == "puzzle": put(Vector2(338, 352), game.hall.data.hint, 12, Color("d8ccb4"), 1, -1, 40)
 	_errand()
 	if said.size() and said.t < 1.5: put(Vector2(12, party_y + 14), said.s, 13, Color(Elements.color(said.e, 2), minf(1, (1.5 - said.t) * 4)), 0, 1)
-	for i in notes.size(): put(Vector2(320, 336 - i * 15), notes[-1 - i].s, 12, Color("d8ccb4", minf(1, (4 - notes[-1 - i].t) * 2)), 1, -1, 90)
+	if notes.size(): put(Vector2(320, 336), notes[0].s, 12, Color("d8ccb4", clampf(minf(notes[0].t * 5, (notes[0].for - notes[0].t) * 3), 0, 1)), 1, -1, 90)
 	# what you could do here, over your head; then what the things near you are
 	var key := "F" if not game.touch.on else "USE"; var hp: Vector2 = h.position + game.stage.position + Vector2(0, -78); var do: String = ""; var dc := Color("fff0c0")
 	match near:
@@ -413,7 +426,7 @@ func _world_hud() -> void:
 		"rival": do = key + ": challenge"
 		"door": do = key + ": leave"
 		"work": do = key + ": work it"
-		"gate": do = key + ": ride the wind " + ("up" if h.position.x < World.X1 else "down")
+		"gate": do = key + ": ride the air " + ("up" if h.position.x < World.X1 else "down")
 		"camp", "rest": do = key + ": rest, change weapon"; dc = Color("f5d27a")
 		"way": do = key + ": " + (Trip.DOORS[way].name if way != "boss" else "face what is behind it").to_lower(); dc = Color("f5d27a")
 		"shrine": do = key + ": take the trial" if Save.run.level >= 5 else "The stone is silent (level 5)"; dc = Color("8df0ff")
@@ -468,13 +481,21 @@ func _over_foes() -> void:
 			if not s.mine: for q in 12: var a := TAU * q / 12 + game.clock * 5; draw_rect(Rect2((p + Vector2(cos(a), sin(a)) * (s.get("r", 7) + 4)).round() - Vector2(1, 1), Vector2(3, 3)), Tells.RED if q % 2 else Color(0.05, 0.02, 0.04, 0.9))
 			if s.has("spear"): _spear(p, s.v.normalized(), 0.62 + 0.75 * s.spear, Elements.COLORS[s.elem], true); continue
 			if s.has("arrow"): Arc.draw(self, Arc.make(p - s.v.normalized() * 62, p, int(game.clock * 26), 2, 0.09), Elements.COLORS[s.elem], 1.0, 3.4); draw_set_transform(p, s.v.angle()); draw_colored_polygon(PackedVector2Array([Vector2(-4, -6), Vector2(15, 0), Vector2(-4, 6), Vector2(0, 0)]), Color.WHITE); draw_set_transform(Vector2.ZERO); continue
-			if s.mine and s.elem in ["wind", "gale"]: draw_set_transform(p, s.v.angle(), Vector2(0.42, 0.42)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-96, -73, 116, 146), Rect2((1 + int(game.clock * 15) % 2) * 240 + 92, 14, 116, 146)); draw_set_transform(Vector2.ZERO); continue # a crescent of air
+			if s.mine and s.elem in ["wind", "gale"]: _crescent(p, s.v.angle(), Elements.COLORS[s.elem]); continue # a slice of air
 			if s.mine and not s.get("ghost", false): draw_set_transform(p, s.v.angle(), Vector2(0.44, 0.5)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-104, -20, 148, 46), Rect2((1 + int(game.clock * 14 + s.life * 7) % 2) * 240 + 84, 2 * 176 + 84, 148, 46)); draw_set_transform(Vector2.ZERO); continue # yours is a dart of the thing itself; theirs keep their dark line
 			var big_ := 1.0 if s.mine else 0.86; draw_set_transform(p, s.v.angle(), Vector2(big_, big_)); draw_texture_rect_region(Fx.sheet("shots"), Rect2(-32, -14, 48, 28), Rect2(int(game.clock * 15 + s.life * 7) % 4 * 48, maxi(0, SHOTS.find(s.elem)) * 28, 48, 28)); draw_set_transform(Vector2.ZERO)
 	if game.hero.state == "charge": # what he is about to throw, growing round what he holds
 		var h_ := game.hero; var k_ := h_.drawn; var at_ := h_.mid + o + Vector2(h_.spr.face * 4, -26); if k_ > 0.12: _spear(at_, Vector2(h_.spr.face, 0.07).normalized(), 0.5 + 0.85 * k_, Elements.COLORS[h_.elem] if k_ < 1 or fmod(game.clock, 0.12) < 0.06 else [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE], false)
 	if game.gap.size(): var gx: float = game.gap[0] + o.x; var gy: float = game.world.ground(game.gap[0]) + o.y; var gk: float = 0.5 + 0.5 * sin(game.clock * 16); draw_texture_rect(Game.haze, Rect2(gx - 50, gy - 60, 100, 74), false, Color(1, 0.96, 0.75, 0.4 + 0.2 * gk)); for q in 3: draw_primitive(PackedVector2Array([Vector2(gx - 6, gy - 44 + q * 9 + gk * 4), Vector2(gx + 6, gy - 44 + q * 9 + gk * 4), Vector2(gx, gy - 37 + q * 9 + gk * 4)]), PackedColorArray([Color("fff6dc"), Color("fff6dc"), Color("ffe08a")]), PackedVector2Array())
 
+## A slice of air: thin at both ends and thick in the middle, three of them, one behind another.
+func _crescent(p: Vector2, g: float, C: Array) -> void:
+	draw_set_transform(p, g)
+	for lay in 3:
+		var A := PackedVector2Array(); var B := PackedVector2Array(); var r := 27.0 - lay * 3
+		for i in 11: var u := (i / 10.0 - 0.5) * 2.1; var w := (6.0 - lay * 1.4) * cos(u * 1.45); A.append(Vector2(cos(u) * r - 20 - lay * 8, sin(u) * r)); B.append(Vector2(cos(u) * (r - w) - 20 - lay * 8, sin(u) * r))
+		B.reverse(); draw_colored_polygon(A + B, Color(C[3 - mini(lay, 1)], [0.95, 0.55, 0.3][lay]))
+	draw_set_transform(Vector2.ZERO)
 ## One of the Skyspear's own: a shaft broken twice, a head, and two barbs. z: how large. gone: it is in the air, and leaves a line behind it.
 func _spear(p: Vector2, d: Vector2, z: float, C: Array, gone: bool) -> void:
 	var n := d.orthogonal(); var P := PackedVector2Array([p - d * 58 * z, p - d * 34 * z + n * 3.4 * z, p - d * 30 * z - n * 3.4 * z, p - d * 8 * z + n * 2.4 * z, p - d * 4 * z - n * 2.4 * z, p + d * 14 * z])
@@ -509,7 +530,7 @@ func _party(quiet := false) -> void:
 	for i in h.team.size():
 		var m: Dictionary = h.team[i]; var k: Dictionary = Kit.HEROES[m.id]; var on := i == h.now; var e: String = k.elem; var x := 10; var c := Elements.color(e, 2) if not m.down else Color("5a5560"); var z := 22 if on else 18
 		draw_rect(Rect2(x, y, z, z), Color("0d0912")); draw_rect(Rect2(x + 1, y + 1, z - 2, z - 2), Elements.color(e, 0) if not m.down else Color("221e28")); sign_(Vector2(x + (4 if on else 5), y + (4 if on else 5)), e, c, 2.0 if on else 1.0)
-		if on: draw_rect(Rect2(x, y, 22, 22), c, false, 1); bar(Rect2(x + 27, y + 2, 126, 8), m.hp / m.max, Color("b83a34"), m.id); text(Vector2(x + 27, y + 24), k.name, 12); var nw := Fx.small.get_string_size(k.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6; bar(Rect2(x + 27 + nw, y + 16, 126 - nw, 3), 1 - m.cd / ((Kit.FORM[m.id].skill if h.form > 0 else k.skill).cd), Elements.color(e, 1)); _arts(m, Vector2(x + 27, y + 30), h.elem); y += 31 + (15 if game.mods.great + game.mods.low + game.mods.high + game.mods.ally + game.mods.rush + game.mods.ward > 0 else 0)
+		if on: draw_rect(Rect2(x, y, 22, 22), c, false, 1); bar(Rect2(x + 27, y + 2, 126, 8), m.hp / m.max, Color("b83a34"), m.id); var nw := called(Vector2(x + 27, y + 24), k.name.capitalize(), e, 16, Color("f0e6d2")) + 6; bar(Rect2(x + 27 + nw, y + 16, 126 - nw, 3), 1 - m.cd / ((Kit.FORM[m.id].skill if h.form > 0 else k.skill).cd), Elements.color(e, 1)); _arts(m, Vector2(x + 27, y + 30), h.elem); y += 31 + (15 if game.mods.great + game.mods.low + game.mods.high + game.mods.ally + game.mods.rush + game.mods.ward > 0 else 0)
 		else: bar(Rect2(x + 23, y + 6, 60, 4), m.hp / m.max, Color("8a3432") if not m.down else Color("3a3440"), m.id); text(Vector2(x + 87, y + 12), str(i + 1), 12, Color("a89c8c")); y += 23
 	if game.hall == null: y = _purse(y)
 	party_y = y
@@ -541,7 +562,7 @@ func _purse(y: float) -> float:
 ## What the sky is doing, and whether you are glad of it.
 func _sky_sign() -> void:
 	var w := game.weather; if w.kind == "" or w.k < 0.3 or game.hall != null: return
-	var K: Dictionary = Weather.KINDS[w.kind]; var up := Weather.lift(w.kind, game.hero.kit.elem); text(Vector2(516, 34), K.name + ("  +%d%%" % roundi((up - 1) * 100) if up > 1 else ""), 12, Color(Elements.color(K.elem, 2), w.k), 2); sign_(Vector2(520, 25), K.elem, Color(Elements.color(K.elem, 2), w.k), 1.0)
+	var K: Dictionary = Weather.KINDS[w.kind]; var up := Weather.lift(w.kind, game.hero.kit.elem); text(Vector2(608, 50), K.name + ("  +%d%%" % roundi((up - 1) * 100) if up > 1 else ""), 12, Color(Elements.color(K.elem, 2), w.k), 2); sign_(Vector2(614, 41), K.elem, Color(Elements.color(K.elem, 2), w.k), 1.0)
 
 ## With nothing chosen: the nearest shrine that still has a crystal for whoever you are, and that will not kill you to reach.
 func _nearest() -> Dictionary:

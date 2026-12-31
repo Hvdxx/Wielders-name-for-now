@@ -12,7 +12,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', '
 KINDS = ['over', 'under', 'thrust', 'turn', 'rise', 'fall']
 PAL = { # the dark twin, deep, middle, light, the core
     'fire': ('#5a1518', '#c23a1c', '#f0802a', '#ffd070', '#fff6d8'), 'water': ('#0c2a44', '#1d5c86', '#3a90b6', '#9ad6de', '#f4fbf8'),
-    'grass': ('#28341e', '#56662e', '#8f9a44', '#d4d47c', '#fbf6cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
+    'grass': ('#2e261c', '#5e5232', '#8f8a44', '#d0c078', '#fbf2cc'), 'wind': ('#6a5c84', '#a89cb4', '#dcd2c8', '#fbf0dc', '#ffffff'),
     'azure': ('#1c2280', '#3558f0', '#78a8ff', '#ff9a3c', '#ffe9b0'), 'abyss': ('#08304a', '#14748c', '#34b8c2', '#a8f4ec', '#ffffff'),
     'elder': ('#4a3428', '#86703c', '#d89098', '#f8ccd0', '#fff6f0'), 'gale': ('#2c4a54', '#5c949c', '#9cd0cc', '#dcf4ec', '#ffffff'),
     'volt': ('#4a2c08', '#c87c0c', '#ffc81e', '#fff07a', '#ffffff'), 'arc': ('#2a2c8c', '#5a78ff', '#ffd21e', '#fff6a0', '#ffffff'),
@@ -111,6 +111,12 @@ def leaves(o, p, t, k, go):
             (x, y), (dx, dy) = p.at(u); w = float(p.thick(np.array(u))); a = math.atan2(dy, dx) + (j[0] - .5) * .5 + (-.42 if lay == 0 else .30) + go * (j[1] - .5) * 2.4; side = (-.42 if lay == 0 else .3) * w
             x += dy * side + dx * go * 16 * j[2] + dy * go * 14 * (j[0] - .2); y += -dx * side + dy * go * 14 * j[2] + go * go * 14 * j[1]
             leaf(o, x, y, a, (16 + w * 1.3) * (1 - .42 * go), max(1.8, w * .36) * (1 - .3 * go), 2 if lay == 0 else 3)
+def stones(o, p, t, k, go): # and what the root had hold of when it came up: broken stone, turning over
+    r = np.random.default_rng(60 + k)
+    for i in range(6):
+        u = .25 + .7 * r.random(); (x, y), (dx, dy) = p.at(u); w = float(p.thick(np.array(u))); s_ = (r.random() * 2 - 1) * w * .9; x += dy * s_ + dx * go * 26; y += -dx * s_ + dy * go * 26 + go * go * 30 * r.random(); z = (4.2 + 4.2 * r.random()) * (1 - .55 * go); a = r.random() * 6 + go * 3
+        if u * .8 + .1 < t: continue
+        X, Y = XX - x, YY - y; c, q = math.cos(a), math.sin(a); A, B = X * c + Y * q, -X * q + Y * c; m = np.maximum(np.maximum(np.abs(A) / z, np.abs(B) / (z * .8)), (np.abs(A) + np.abs(B)) / (z * 1.4)) < 1; o[m] = 1; o[m & (A + B < z * .5)] = 2; o[m & (A + B < -z * .3)] = 4
 def pieces(o, fam, p, go, k, n): # what is left flying when the shape has gone
     r = np.random.default_rng(90 + k)
     for i in range(n):
@@ -239,7 +245,7 @@ def whole_(fam, kind, f):
         for k, p in enumerate(P):
             m = (np.abs(p.v) < 1.0) & (p.u < .93) & (.62 * p.u + .38 * soft(p.u * 13 + k * 7, p.v * 2.6 + 9) > .08 + t * 1.25); s = int(3.2 * F); d = np.zeros_like(o); d[m] = 1; o = np.maximum(o, np.roll(np.roll(d, -s, 1), s if kind != 'under' else -s, 0))
     for k, p in enumerate(P):
-        if fam == 'grass': q = np.zeros_like(o); leaves(q, p, min(t, .98) if f < 5 else .8, k, go)
+        if fam == 'grass': q = np.zeros_like(o); leaves(q, p, min(t, .98) if f < 5 else .8, k, go); stones(q, p, t if f < 5 else 0, k + KINDS.index(kind) * 5, go)
         else: q = body(fam, p, t, k + KINDS.index(kind) * 3) if f < 5 else np.zeros_like(o)
         if go and fam != 'grass': pieces(q, fam, p, go, k + KINDS.index(kind) * 9, int((7 if len(P) > 2 else 15) * (.5 + .7 * go)))
         o = np.where(q > 0, q, o)

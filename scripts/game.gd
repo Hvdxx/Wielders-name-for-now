@@ -663,7 +663,7 @@ func _trial_step() -> void:
 		trial = -1; _open(); Save.run.stone = true; _braid(); _heal_all(); Save.write(); sfx.music("field"); sfx.hit("win", 2); flash(0.9, Color.WHITE); shake(10)
 		for e in Elements.BASE: glow.burst(Vector2(World.SHRINE, world.ground(World.SHRINE) - 60), e, 40, 260, 60, 4, 1.2)
 		hud.gift = {"t": 0.0}; mode = "paused"; hud.enter("gift"); return
-	var e: String = Elements.BASE[trial]; trial += 1; hud.shout({"fire": "FIRE", "water": "WATER", "grass": "GRASS"}[e], e)
+	var e: String = Elements.BASE[trial]; trial += 1; hud.shout({"fire": "FIRE", "water": "WATER", "grass": "EARTH"}[e], e)
 	for q in [["imp", -210], ["spitter", 230], ["imp", 190], ["brute", -250]].slice(0, 2 + trial): spawn(q[0], e, World.SHRINE + q[1], 5)
 
 ## What happened to you: {by, elem, left (of it), say, do, again}. The last screen tells you, so that next time it does not.

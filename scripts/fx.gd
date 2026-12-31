@@ -7,8 +7,13 @@ var bits := []    ## sparks: [x, y, vx, vy, life, max, size, elem or Color, grav
 var shapes := []  ## everything else: {kind, t, len, ...}
 static var small: Font = _crisp(16)
 static var tall: Font = _crisp(24)
-static func _crisp(n: int) -> Font: # hard pixels, no smoothing (cut by tools/build_font.py)
-	var f: FontFile = load("res://assets/fonts/Letters%d.ttf" % n); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
+## Only the name of an element, and of whoever wields it, is written in a hand of its own. Everything there is to read is in the plain bold one.
+static var faces := {}
+static func face(e: String, size: int) -> Font:
+	var n := 16 if size <= 17 else 24; var k := "Names_%s%d" % [Elements.FAMILY.get(e, "fire"), n]; if not faces.has(k): faces[k] = _crisp(n, k)
+	return faces[k]
+static func _crisp(n: int, name_ := "") -> Font: # hard pixels, no smoothing (cut by tools/build_font.py)
+	var f: FontFile = load("res://assets/fonts/%s.ttf" % (name_ if name_ != "" else "Letters%d" % n)); f.antialiasing = TextServer.FONT_ANTIALIASING_NONE; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED; f.hinting = TextServer.HINTING_NONE; return f
 ## The cut of the font for a size, and the nearest size at which it lands exactly on the pixels.
 static func cut(s: int) -> Font: return small if s <= 17 or s > 26 and s <= 36 else tall
 var game: Game

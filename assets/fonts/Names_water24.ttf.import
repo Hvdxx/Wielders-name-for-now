@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cc7w8w0w2oqy7"
-path="res://.godot/imported/Jersey15.ttf-9a09c92d37fd482a1438097f9b3a6d1e.fontdata"
+uid="uid://b0qh2out300ng"
+path="res://.godot/imported/Names_water24.ttf-e0c31b663cc55dccb151e3ccd3a95fe4.fontdata"
 
 [deps]
 
-source_file="res://tools/Jersey15.ttf"
-dest_files=["res://.godot/imported/Jersey15.ttf-9a09c92d37fd482a1438097f9b3a6d1e.fontdata"]
+source_file="res://assets/fonts/Names_water24.ttf"
+dest_files=["res://.godot/imported/Names_water24.ttf-e0c31b663cc55dccb151e3ccd3a95fe4.fontdata"]
 
 [params]
 

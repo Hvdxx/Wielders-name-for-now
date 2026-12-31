@@ -7,7 +7,7 @@ extends Node2D
 
 const KINDS := {
 	"rain": {"elem": "water", "name": "Rain", "loves": {"water": 1.25, "volt": 1.35, "grass": 1.15}, "say": {"water": "Everything is wet. You hit harder", "volt": "Everyone is wet. Your blows jump between them", "grass": "It is good for you. You heal while it falls"}},
-	"cinders": {"elem": "fire", "name": "Cinders", "loves": {"fire": 1.3, "wind": 1.15}, "say": {"fire": "It lights them for you. You hit harder", "wind": "It feeds on your wind. You hit harder"}},
+	"cinders": {"elem": "fire", "name": "Cinders", "loves": {"fire": 1.3, "wind": 1.15}, "say": {"fire": "It lights them for you. You hit harder", "wind": "It feeds on your air. You hit harder"}},
 	"bloom": {"elem": "grass", "name": "Seedfall", "loves": {"grass": 1.3, "water": 1.15}, "say": {"grass": "Everything takes root. You hit harder", "water": "It grows for you. You hit harder"}},
 	"gale": {"elem": "wind", "name": "A gale", "loves": {"wind": 1.3, "fire": 1.2}, "say": {"wind": "It carries you. You hit harder and move faster", "fire": "It fans you. You hit harder"}},
 	"storm": {"elem": "volt", "name": "Thunder", "loves": {"volt": 1.3, "water": 1.15}, "say": {"volt": "It falls on them, and fills your form", "water": "The water carries it. You hit harder"}},
@@ -127,8 +127,8 @@ func _draw() -> void:
 			for q in marks: _leaf(Vector2(q[0], q[1] - 2), 3 if int(q[3]) % 2 else 0, int(q[3]) % 3 == 0, k * minf(1, (1 - q[2]) * 3))
 		"gale":
 			for q in drops: # the wind itself, torn, and now and then a leaf in it
-				var L: float = 40.0 + q[3] * 34; var y0: float = q[1]; for i in int(L / 4): var u: float = i * 4 / L; draw_rect(Rect2(Vector2(q[0] - i * 4, y0 + sin(i * 0.24 + q[2]) * 5 * u).round(), Vector2(4, 1 + int(q[3] == 2 and u < 0.5))), Color(C[2 + int(q[3] > 0)], (1 - u) * (0.32 + 0.14 * q[3]) * k))
-				if int(q[2]) % 4 == 0: _leaf(Vector2(q[0] + 8, y0), int(t * 14 + q[2]) % 6, int(q[2]) % 8 == 0, k)
+				if int(q[2]) % 4 == 0: _leaf(Vector2(q[0], q[1]), int(t * 14 + q[2]) % 6, int(q[2]) % 8 == 0, k); continue
+				var L: float = 44.0 + q[3] * 30; for i in int(L / 4): var u: float = absf(i * 8 / L - 1); if u < 0.96: draw_rect(Rect2(Vector2(q[0] - i * 4, q[1] + sin(i * 0.16 + q[2]) * 3).round(), Vector2(4, 1)), Color(C[2 + int(q[3] > 0)], (1 - u) * (0.24 + 0.10 * q[3]) * k)) # a breath, faint at both ends
 		"eclipse":
 			for q in drops: var z := 2 + int(q[3]); for i in 4: draw_rect(Rect2(Vector2(q[0] + sin(t * 2 + i * 0.7 + q[2]) * (2 + i), q[1] + i * z).round(), Vector2(maxf(1, z - i), z)), Color(C[1 + int(i == 0)], (0.7 - i * 0.16) * k))
 			for i in 26: var x := o.x - 20 + i * 27.0; var y := float(game.world.ground(x)); var h := (7 + 9 * Aura.h(i + floorf(o.x / 27.0))) * (0.6 + 0.4 * sin(t * 2.2 + i * 1.9)) * k; draw_rect(Rect2(Vector2(x, y - h).round(), Vector2(3, h)), Color(C[0], 0.8)); draw_rect(Rect2(Vector2(x, y - h).round(), Vector2(3, 2)), C[1])

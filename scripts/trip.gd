@@ -137,7 +137,7 @@ func tick(dt: float) -> void:
 	if has("wings") and h.aloft: h.fuel = 1.0
 	if not game.tips.has("answer") and q.phase == "fight" and h.kit.elem != "": for f in game.foes: if f.coming_at_you() and absf(f.position.x - x) < 120:
 		var r := Elements.answers(h.kit.elem, f.elem); if r == "" or game.tips.has("answer_"): continue
-		game.tip("answer_"); game.hud.note("%s and %s: hit them as they attack, and it turns on them" % [h.kit.say.capitalize(), {"fire": "fire", "water": "water", "grass": "grass", "wind": "wind", "volt": "electricity", "dark": "the dark"}[f.elem]])
+		game.tip("answer_"); game.hud.note("%s and %s: hit them as they attack, and it turns on them" % [h.kit.say.capitalize(), {"fire": "fire", "water": "water", "grass": "earth", "wind": "air", "volt": "electricity", "dark": "the dark"}[f.elem]])
 	if sky.size(): sky[1] -= dt; if sky[1] <= 0: game.weather.bring(sky[0], 9999); sky = []
 	if going >= 0:
 		going += dt; game.veil = clampf(going * 3.2, 0, 1); if going > 0.42: going = -1; _next()

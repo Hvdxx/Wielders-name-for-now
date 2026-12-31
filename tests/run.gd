@@ -236,6 +236,18 @@ func _trips() -> void:
 	# the bow is never used to hit anybody in the air, and the spear can be held back and thrown from either place
 	for b in Arms.air("juno", 1): ok(b.like in ["shot", "shot3", "volley"], "in the air the bow shoots: " + b.move)
 	for q in ["aim", "hurl", "air_aim", "air_hurl"]: ok(PixelSprite.INFO["juno_3"].moves.has(q) and PixelSprite.INFO["juno_3_x"].moves.has(q), "the spear: " + q)
+	# hints wait for one another, and none is lost or said twice
+	var q_ := []; var H_: GDScript = load("res://scripts/hud.gd"); for w_ in ["a", "b", "a", "c"]: H_.queue(q_, w_)
+	ok(q_.size() == 3, "a hint already waiting is not asked for again"); var heard := []
+	for i in 140: 
+		if q_.size() and (heard.is_empty() or heard[-1] != q_[0].s): heard.append(q_[0].s)
+		H_.tell(q_, 0.1)
+	ok(heard == ["a", "b", "c"] and q_.is_empty(), "each is said in its turn, and then it is quiet")
+	# each element has a hand of its own, and nothing else is written in any of them
+	var hands := {}
+	for e in Elements.ALL: var f_: FontFile = Fx.face(e, 16); hands[f_.resource_path] = 1; ok(f_.has_char("K".unicode_at(0)) and not f_.has_char("7".unicode_at(0)), "a hand for names only: " + e)
+	ok(hands.size() == Elements.ALL.size() and Fx.small.resource_path.ends_with("Letters16.ttf"), "no two elements share one")
+	for h in Kit.HEROES: ok(Kit.HEROES[h].say not in ["GRASS", "WIND"], "earth and air, by name")
 	# who is dangerous stands as tall as a hero, and nothing but a guardian stands taller
 	for k in Kit.FOES: var h_: float = Kit.FOES[k].h; ok(h_ >= 38 and (h_ >= 80 and h_ <= 92 if Kit.FOES[k].has("heavy") and not Kit.FOES[k].has("boss") else true), "a fair size: " + k)
 	for k in Kit.FOES: for q in ([PixelSprite.INFO.get(k + "_fire")] if PixelSprite.INFO.has(k + "_fire") else []): var tall := 0.0; for i in int(q.moves.idle[1]): tall = maxf(tall, -float(q.lit[int(q.moves.idle[0]) + i][5])); ok(tall > Kit.FOES[k].h * 0.7 or Kit.FOES[k].has("fly"), "%s is painted the size it is struck at (%d, %d)" % [k, tall, Kit.FOES[k].h])

@@ -3,7 +3,7 @@
 A 2D side-view pixel-art action roguelite in Godot 4.7: swap between heroes who each wield one
 element, make the elements react, and let your element all the way out.
 Everything in it (art, sound, music, code) is original and built by the scripts in `tools/`,
-except the shapes of the small font, Jersey by The Soft Type Project (SIL Open Font License).
+except the shapes of the letters and figures, which are cut into pixels from seven open typefaces (SIL Open Font License: `tools/faces/`).
 
 | To do this | Run |
 |---|---|

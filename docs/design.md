@@ -264,3 +264,10 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 ## WIELDERS-46: the Skyspear throws
 - Each thrust sends a small spear on ahead of it (`_hurl`), which skips whoever the point has already met. Hold the attack: the blow lands, he draws it back (`charge`, `DRAW` seconds to full, slow steps, a dash or a jump lets it go), and letting go throws one as large as it has grown, through everybody. A full one calls the sky down on each of them.
 - The Stormbow has four shots of its own in the air (`airs`): it is never swung at anybody there.
+
+## WIELDERS-47: lettering, air and earth, doors
+- **Lettering.** Everything there is to read is in one bold plain face (`Letters16/24`, `Hud.text`). Only the name of an element, and of whoever wields it, is written in a hand of its own (`Names_<element>16/24`, `Hud.called`, `Fx.face`): six elements, six hands. Damage has figures of its own (`digits.png`). All cut into real pixels by `tools/build_font.py` and `build_digits.py` from the open typefaces in `tools/faces/`. Small letters that could be taken for one another are cut by hand there (the K, the C, the E of earth, the Q's tail, stops and commas).
+- **Air and earth.** The fourth element is AIR and the third is EARTH. In the code and in saves they are still `wind` and `grass`: only what is said has changed. Earth has stone in it: its sign is a mossy peak, its strokes carry stones, stones hang in its air.
+- **The air behind the screens** for air is clouds, feathers and small birds. Never a line with a round end and a tail, anywhere.
+- **The title** is six slanted doors, the chosen one wide (`Screens.title`). Q and E, or a click.
+- **Paused in a run**: the run is a ring round the hero, room by room, and the gifts hang on a thread inside it (`Screens.paused`). The open world still has its old one (`Hud._paused`).

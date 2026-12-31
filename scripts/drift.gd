@@ -12,7 +12,7 @@ var elem := ""
 var was := 0.0
 var picked := ""
 var since := 0.0
-const MANY := {"fire": 60, "water": 90, "grass": 34, "wind": 26, "volt": 9, "dark": 46}
+const MANY := {"fire": 60, "water": 90, "grass": 34, "wind": 24, "volt": 9, "dark": 46}
 
 func _spawn(e: String, any: bool) -> Array:
 	var z := randi() % 3; var x := randf_range(-20, 660); var y := randf_range(0, 360) if any else -14.0
@@ -20,7 +20,8 @@ func _spawn(e: String, any: bool) -> Array:
 		"fire": return [x, y if any else 368.0, 0.0, -randf_range(26, 74), z, randf() * 9, null, 0.0]
 		"water": return [x, y, -26.0 - z * 8, 300.0 + z * 90, z, randf(), null, 0.0]
 		"grass": return [x, y, 0.0, randf_range(20, 40), z, randf() * 9, null, 0.0]
-		"wind": return [-randf_range(20, 260) if not any else x, randf_range(6, 354), randf_range(170, 340), 0.0, z, randf() * 9, null, 0.0]
+		"wind": # clouds, going by at their own pace; feathers, coming down; and now and then some small birds
+			var what := [0, 0, 1, 1, 2].pick_random() as int; return [x if any else -39.0, randf_range(10, 340) if what != 2 else randf_range(20, 170), [randf_range(9, 24), randf_range(18, 34), randf_range(52, 74)][what], [0.0, randf_range(7, 13), 0.0][what], what, randf() * 9, null, 0.0]
 		"volt": return [x, y, 0.0, randf_range(8, 22), z, randf() * 9, null, 0.0]
 	return [x, y if any else 372.0, 0.0, -randf_range(12, 34), z, randf() * 9, null, 0.0]
 ## boxes: [{id, r}] as they were laid out in the last picture.
@@ -60,16 +61,26 @@ func back(h: Hud, a: float) -> void:
 			for q in bits: var s: Vector2 = [Vector2(1, 9), Vector2(2, 14), Vector2(3, 20)][q[4]]; h.draw_texture_rect_region(Weather.sheet, Rect2(Vector2(q[0], q[1] - s.y).round(), s), Rect2(401 + q[4] * 6, 0, s.x, s.y), Color(1, 1, 1, (0.30 + 0.2 * q[4]) * a))
 		"fire":
 			for q in bits: var u := clampf(q[1] / 360.0, 0, 1); var z: int = 1 + q[4]; var p := Vector2(q[0], q[1]).round(); h.draw_rect(Rect2(p - Vector2(1, 1), Vector2(z + 2, z + 2)), Color(C[1], 0.30 * u * a)); h.draw_rect(Rect2(p, Vector2(z, z)), Color(C[3] if fmod(t * 2 + q[5], 1) < 0.4 else C[2], (0.25 + 0.75 * u) * a)); if z > 1: h.draw_rect(Rect2(p + Vector2(sin(t * 5 + q[5]), z + 2).round(), Vector2(1, 3)), Color(C[1], 0.6 * u * a))
-		"grass": for q in bits: if q[6] == null: _leaf(h, Vector2(q[0], q[1]), int(t * 4 + q[5]) % 6, q[4] == 0, 0.85 * a)
+		"grass":
+			for i in 9: var p := Vector2(fposmod(i * 83.0 + t * (2 + i % 3), 700) - 30, 40 + i * 37 % 300 + 5 * sin(t * 0.7 + i)); var z := 3 + i % 3 * 2; h.draw_rect(Rect2(p.round(), Vector2(z + 3, z)), Color(0.36, 0.30, 0.24, 0.7 * a)); h.draw_rect(Rect2((p + Vector2(1, -2)).round(), Vector2(z, 2)), Color(0.52, 0.44, 0.34, 0.7 * a)); h.draw_rect(Rect2((p + Vector2(z, z - 1)).round(), Vector2(3, 1)), Color(0.18, 0.14, 0.12, 0.7 * a)) # stones, hanging there
+			for q in bits: if q[6] == null: _leaf(h, Vector2(q[0], q[1]), int(t * 4 + q[5]) % 6, q[4] == 0, 0.85 * a)
 		"wind":
+			for q in bits: if q[4] == 0: _cloud(h, Vector2(q[0], q[1]), 0.7 + fmod(q[5], 0.8), Color(C[2], (0.05 + 0.03 * fmod(q[5], 2.0)) * a))
 			for q in bits:
-				var L: float = 60.0 + q[4] * 46; for i in int(L / 5): var x: float = q[0] - i * 5; var u := i * 5 / L; var y := _past(x, q[1] + sin(i * 0.2 + q[5]) * 6 * u); h.draw_rect(Rect2(Vector2(x, y).round(), Vector2(5, 2 if q[4] == 2 and u < 0.4 else 1)), Color(C[2 + int(q[4] > 0)], (1 - u) * (0.25 + 0.15 * q[4]) * a))
-				if int(q[5]) % 3 == 0: _leaf(h, Vector2(q[0] + 8, _past(q[0] + 8, q[1])), int(t * 12 + q[5]) % 6, int(q[5]) % 2 == 0, 0.8 * a)
+				var p := Vector2(q[0], q[1] + sin(t * 1.3 + q[5]) * (7 if q[4] == 1 else 3))
+				if q[4] == 1: _feather(h, p, sin(t * 1.3 + q[5] + 1.2) * 0.9 + 0.5, C, 0.75 * a)
+				elif q[4] == 2: for n in 3: var b := p + Vector2(-n * 15, absf(n - 1) * 8 - 4); var up := 3 if sin(t * 9 + n * 1.3 + q[5]) > 0 else -1; for s in [-1, 1]: h.draw_rect(Rect2((b + Vector2(s * 2 - 1, 0)).round(), Vector2(2, 1)), Color(C[3], 0.6 * a)); h.draw_rect(Rect2((b + Vector2(s * 4 - 1, -up)).round(), Vector2(2, 1)), Color(C[3], 0.6 * a))
 		"volt": # it is a long way off, and then it is not: a strike down the whole of the picture now and then, and small ones all the time
 			var beat := floorf(t / 4.0); var u := (t / 4.0 - beat) * 2.4; if u < 0.42: var x := 268 + 24 * Aura.h(beat * 7.7) + (150 if Aura.h(beat * 3.1) > 0.5 else 0); Arc.draw(h, Arc.make(Vector2(x + 60 * (Aura.h(beat) - 0.5), -12), Vector2(x, 372), int(beat) * 3 + int(u * 14), 6, 0.10), C, (1 - u / 0.42) * 0.3 * a, 2.0, false); h.draw_rect(Rect2(0, 0, 640, 360), Color(C[1], 0.07 * (1 - u / 0.42) * a))
 			for q in bits: if fmod(t * 0.5 + q[5], 1.0) < 0.3: var g: float = q[5] * 3.0; Arc.draw(h, Arc.make(Vector2(q[0], q[1]), Vector2(q[0], q[1]) + Vector2.from_angle(g) * (22 + q[4] * 13), int(t * 9) + int(q[5] * 100), 2, 0.18), C, 0.3 * a, 1.2, false)
 		"dark":
 			for q in bits: var z: int = 2 + q[4]; for i in 5: h.draw_rect(Rect2(Vector2(q[0] + sin(t * 1.6 + i * 0.6 + q[5]) * (3 + i * 1.4), q[1] + i * z).round(), Vector2(maxf(1, z + 1 - i), z)), Color(C[1 if i else 2], (0.55 - i * 0.1) * a))
+## Round on top and flat underneath.
+func _cloud(h: Hud, p: Vector2, z: float, c: Color) -> void:
+	for q in [[0, 0, 74, 7], [8, -7, 52, 7], [17, -13, 30, 6], [46, -11, 14, 4]]: h.draw_rect(Rect2((p + Vector2(q[0] - 80, q[1]) * z).round(), (Vector2(q[2], q[3]) * z).round()), c)
+## One feather, side on: a vane either side of a quill.
+func _feather(h: Hud, p: Vector2, g: float, C: Array, a: float) -> void:
+	h.draw_set_transform(p.round(), g); h.draw_colored_polygon(PackedVector2Array([Vector2(-8, 1), Vector2(-3, -3), Vector2(5, -3), Vector2(9, 0), Vector2(4, 3), Vector2(-4, 3)]), Color(C[3], a)); h.draw_line(Vector2(-11, 1), Vector2(8, 0), Color(C[1], a), 1.0); h.draw_line(Vector2(-1, 3), Vector2(1, 0), Color(C[0], a), 1.0); h.draw_set_transform(Vector2.ZERO)
 func _leaf(h: Hud, p: Vector2, f: int, petal: bool, a: float) -> void: h.draw_texture_rect_region(Weather.sheet, Rect2((p - Vector2(8, 8)).round(), Vector2(16, 16)), Rect2(400 + f * 16, 32 if petal else 16, 16, 16), Color(1, 1, 1, a))
 
 func front(h: Hud) -> void:
@@ -90,8 +101,8 @@ func front(h: Hud) -> void:
 			if big:
 				var L: float = (R.size.x + R.size.y) * 2 * up; var d := 0.0
 				for step_ in int(L / 2): d = step_ * 2.0; var p := _round(R, d) + Vector2(sin(d * 0.2) * 1.5, cos(d * 0.23) * 1.5); h.draw_rect(Rect2(p.round() - Vector2(1, 1), Vector2(2, 2)), C[1]); if int(d) % 18 == 0: _leaf(h, p, int(d / 18) * 5 % 6, int(d / 18) % 5 == 0, 1.0)
-		"wind":
-			if big: for i in 2: var d := fmod(t * 240 + i * (R.size.x + R.size.y), (R.size.x + R.size.y) * 2); for q in 26: var p := _round(R.grow(3), fposmod(d - q * 4.0, (R.size.x + R.size.y + 12) * 2)); h.draw_rect(Rect2(p.round(), Vector2(3, 2 if q < 9 else 1)), Color(C[3], (1 - q / 26.0) * up))
+		"wind": # a bank of cloud has settled along the top of it
+			if big: for i in int(R.size.x / 2 * up): var x := R.position.x + i * 2; var hh := roundf(2 + 5 * sqrt(absf(sin((x + t * 7) * 0.13))) * (0.75 + 0.25 * sin(x * 0.05))); h.draw_rect(Rect2(x, R.position.y - hh + 1, 2, hh), C[2]); h.draw_rect(Rect2(x, R.position.y - hh + 1, 2, maxf(1, hh - 3)), C[3])
 		"volt":
 			for q in arcs: _zig(h, q[0], q[1], q[3] + floorf(q[2] * 4), 1 - q[2], C)
 			if big: var O := R.grow(4); var round_ := (O.size.x + O.size.y) * 2; for i in 3: var d := fmod(t * 300 + i * round_ / 3, round_); _zig(h, _round(O, d), _round(O, fmod(d + 40, round_)), i + floorf(t * 16), up, C)
