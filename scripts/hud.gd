@@ -466,11 +466,22 @@ func _over_foes() -> void:
 			draw_rect(Rect2(p + Vector2(-1, -10), Vector2(2, 5)), Color("76803a")); draw_rect(Rect2(p + Vector2(1, -11), Vector2(5, 3)), Color("a4a452"))
 		else: # a thing says what it is made of before it lands, and a ring says that it is coming for you
 			if not s.mine: for q in 12: var a := TAU * q / 12 + game.clock * 5; draw_rect(Rect2((p + Vector2(cos(a), sin(a)) * (s.get("r", 7) + 4)).round() - Vector2(1, 1), Vector2(3, 3)), Tells.RED if q % 2 else Color(0.05, 0.02, 0.04, 0.9))
+			if s.has("spear"): _spear(p, s.v.normalized(), 0.62 + 0.75 * s.spear, Elements.COLORS[s.elem], true); continue
 			if s.has("arrow"): Arc.draw(self, Arc.make(p - s.v.normalized() * 62, p, int(game.clock * 26), 2, 0.09), Elements.COLORS[s.elem], 1.0, 3.4); draw_set_transform(p, s.v.angle()); draw_colored_polygon(PackedVector2Array([Vector2(-4, -6), Vector2(15, 0), Vector2(-4, 6), Vector2(0, 0)]), Color.WHITE); draw_set_transform(Vector2.ZERO); continue
 			if s.mine and s.elem in ["wind", "gale"]: draw_set_transform(p, s.v.angle(), Vector2(0.42, 0.42)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-96, -73, 116, 146), Rect2((1 + int(game.clock * 15) % 2) * 240 + 92, 14, 116, 146)); draw_set_transform(Vector2.ZERO); continue # a crescent of air
 			if s.mine and not s.get("ghost", false): draw_set_transform(p, s.v.angle(), Vector2(0.44, 0.5)); draw_texture_rect_region(Fx.sheet("strokes_" + s.elem), Rect2(-104, -20, 148, 46), Rect2((1 + int(game.clock * 14 + s.life * 7) % 2) * 240 + 84, 2 * 176 + 84, 148, 46)); draw_set_transform(Vector2.ZERO); continue # yours is a dart of the thing itself; theirs keep their dark line
 			var big_ := 1.0 if s.mine else 0.86; draw_set_transform(p, s.v.angle(), Vector2(big_, big_)); draw_texture_rect_region(Fx.sheet("shots"), Rect2(-32, -14, 48, 28), Rect2(int(game.clock * 15 + s.life * 7) % 4 * 48, maxi(0, SHOTS.find(s.elem)) * 28, 48, 28)); draw_set_transform(Vector2.ZERO)
+	if game.hero.state == "charge": # what he is about to throw, growing round what he holds
+		var h_ := game.hero; var k_ := h_.drawn; var at_ := h_.mid + o + Vector2(h_.spr.face * 4, -26); if k_ > 0.12: _spear(at_, Vector2(h_.spr.face, 0.07).normalized(), 0.5 + 0.85 * k_, Elements.COLORS[h_.elem] if k_ < 1 or fmod(game.clock, 0.12) < 0.06 else [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE], false)
 	if game.gap.size(): var gx: float = game.gap[0] + o.x; var gy: float = game.world.ground(game.gap[0]) + o.y; var gk: float = 0.5 + 0.5 * sin(game.clock * 16); draw_texture_rect(Game.haze, Rect2(gx - 50, gy - 60, 100, 74), false, Color(1, 0.96, 0.75, 0.4 + 0.2 * gk)); for q in 3: draw_primitive(PackedVector2Array([Vector2(gx - 6, gy - 44 + q * 9 + gk * 4), Vector2(gx + 6, gy - 44 + q * 9 + gk * 4), Vector2(gx, gy - 37 + q * 9 + gk * 4)]), PackedColorArray([Color("fff6dc"), Color("fff6dc"), Color("ffe08a")]), PackedVector2Array())
+
+## One of the Skyspear's own: a shaft broken twice, a head, and two barbs. z: how large. gone: it is in the air, and leaves a line behind it.
+func _spear(p: Vector2, d: Vector2, z: float, C: Array, gone: bool) -> void:
+	var n := d.orthogonal(); var P := PackedVector2Array([p - d * 58 * z, p - d * 34 * z + n * 3.4 * z, p - d * 30 * z - n * 3.4 * z, p - d * 8 * z + n * 2.4 * z, p - d * 4 * z - n * 2.4 * z, p + d * 14 * z])
+	if gone: draw_line(p - d * 58 * z, p - d * 128 * z, Color(C[2], 0.28), 2.0); draw_line(p - d * 40 * z + n * 5 * z, p - d * 92 * z + n * 5 * z, Color(C[3], 0.2), 1.0)
+	draw_polyline(P, C[0], 6.0 * z); draw_polyline(P, C[2], 3.8 * z); draw_polyline(P, Color.WHITE, 1.4 * z)
+	for q in [[0.0, C[0]], [2.2, C[2]], [4.2, Color.WHITE]]: var w: float = 7.5 * z - q[0]; if w > 0.6: draw_colored_polygon(PackedVector2Array([p + d * (30 * z - q[0] * 1.8), p + d * 12 * z + n * w, p + d * 5 * z, p + d * 12 * z - n * w]), q[1])
+	for s in [-1, 1]: draw_line(p + d * 8 * z, p - d * 7 * z + n * s * 10 * z, C[2], 2.2 * z)
 
 ## A great one: its name, how much is left of it, its balance, and what it is about to do.
 func _great_one(f: Foe) -> void:

@@ -211,7 +211,10 @@ func tick(dt: float) -> void:
 				if move != 0: _look(move)
 			if queue_t > 0: _begin(queued)
 		"attack":
-			act_t += dt / act.len * (1 + game.trip.much("paper") / 100 if game.trip != null else 1.0); if move != 0 and signf(move) != spr.face and not act.has("dive"): _turn_blow(move)
+			held_t = held_t + dt if inp.get("hold_attack", false) else 0.0
+			if _throws() and held_t > 0.24 and landed and not (act.has("skill") or act.has("art") or act.has("dive") or act.has("charge")): state = "charge"; drawn = 0.0; held_t = 0.0; queue_t = 0; game.sfx.hit("zap", -6, 0.6)
+			if state == "attack": act_t += dt / act.len * (1 + game.trip.much("paper") / 100 if game.trip != null else 1.0)
+			if state == "attack" and move != 0 and signf(move) != spr.face and not act.has("dive"): _turn_blow(move)
 			if state != "attack": pass
 			elif act.has("dive"): _diving()
 			elif not aloft and sprint: vel.x = move_toward(vel.x, move * _pace() * 0.8, dt * 700)
@@ -224,6 +227,13 @@ func tick(dt: float) -> void:
 			if state != "attack": pass
 			elif act_t >= minf(0.96, act.at + 0.26) and queue_t > 0: state = "free"; _begin(queued)
 			elif act_t >= 1 and not act.has("dive"): state = "free"
+		"charge": # the spear held back over his shoulder, filling
+			var was := drawn; drawn = minf(1.0, drawn + dt / DRAW); if move != 0: _look(move)
+			vel.x = move_toward(vel.x, move * speed * 0.3 if ground else vel.x * 0.6, dt * 900); if not ground: vel.y = minf(vel.y, 46)
+			spr.hold("aim" if ground else "air_aim", minf(1.0, drawn * 2.6)); if randf() < dt * 26 * drawn: var o := mid + Vector2(randf_range(-46, 46), randf_range(-44, 24)); game.glow.bits.append([o.x, o.y, (mid.x - o.x) * 3.4, (mid.y - 22 - o.y) * 3.4, 0.26, 0.26, 2.0, elem, 0.0, 0.0])
+			if was < 1 and drawn >= 1: game.sfx.hit("ready", 0, 1.3); game.sfx.hit("zap", -3, 0.7); game.glow.ring(mid + Vector2(0, -20), 30, elem, 0.25); spr.flash = 0.5
+			if queue_t > 0 and queued in ["dash", "jump"]: state = "free"; _begin(queued)
+			elif not inp.get("hold_attack", false): _do({"move": "hurl" if ground else "air_hurl", "like": "hurl", "len": 0.42, "at": 0.3, "reach": 120, "dmg": 15.0, "push": 120, "step": 60, "charge": drawn, "heavy": drawn >= 1}, "attack")
 		"dash":
 			var Z: Dictionary = Zip.STEP[kin]; act_t += dt / float(Z.len); vel = Vector2(spr.face * lerpf(Z.v, _pace() if sprint else speed, clampf(act_t * act_t * act_t, 0, 1)), 0); zip.step()
 			if queue_t > 0 and queued == "attack" and act_t > 0.35: sprint = true; state = "free"; _begin(queued)
@@ -474,6 +484,7 @@ func _echo(what: Callable) -> void: var who := kin; if game.has("echo"): game.la
 ## two of the great blows, made with whatever it is.
 func _loosed(on_ground: bool) -> Array:
 	if arm == 0: return way.combo if on_ground else way.air
+	if not on_ground and Arms.ALL[id][arm].has("airs"): return Arms.air(id, arm).map(func(q): var b: Dictionary = q.duplicate(); b.len *= 0.82; b.dmg *= 1.45; return b)
 	var own: Array = Arms.string(id, arm).slice(0, 4) if on_ground else Arms.air(id, arm).slice(0, 2); var last: Array = (way.combo if on_ground else way.air).slice(-2)
 	return own.map(func(q): var b: Dictionary = q.duplicate(); b.len *= 0.82; b.dmg *= 1.45; b.reach *= 1.2; return b) + last
 ## As much of the string as has been learned: three blows on the ground and two in the air to begin with.
@@ -529,7 +540,7 @@ func _diving() -> void:
 
 ## The moment a move connects.
 ## How loud this blow may be: see Fx.loud.
-func volume() -> float: return 1.0 if act.get("skill", false) or act.has("art") or act.has("call") else 0.85 if form > 0 and act.get("heavy", false) else 0.55 if form > 0 else 0.7 if act.get("heavy", false) else 0.35
+func volume() -> float: return 0.5 + 0.5 * act.charge if act.has("charge") else 1.0 if act.get("skill", false) or act.has("art") or act.has("call") else 0.85 if form > 0 and act.get("heavy", false) else 0.55 if form > 0 else 0.7 if act.get("heavy", false) else 0.35
 func _land() -> void:
 	game.glow.loud = volume()
 	spr.squash = -0.16 if act.has("lift") or act.get("like", "") in ["flare", "rise", "updraft"] else 0.2 if act.get("heavy", false) else 0.13 # drawn in, then thrown out
@@ -594,6 +605,7 @@ func _land() -> void:
 			game.sfx.hit("splash", 0); for i in 9: game.later(i * 0.025, func(): var x := position.x + f * (20 + i * r / 9.0); var y := game.floor_at(x, position.y - 6); g.shapes.append({"kind": "beam", "p": Vector2(x - f * 26, y - 190), "q": Vector2(x, y), "elem": e, "t": 0.0, "len": 0.2}); g.jet(Vector2(x, y), Vector2(0, -1), e, 5, 200, 0.4, 420))
 		"gust": # one stroke of a fan, over or under
 			g.stroke("under" if act.get("under", act.move in ["fan2", "air3"]) else "over", c + Vector2(-f * 4, 0), f, e, r / 116.0, 0.26, 0.0, Vector2(f * 14, 0)); g.jet(c + Vector2(f * r * 0.6, 0), Vector2(f, 0.05), e, 4, 280, 0.3, 0)
+		"hurl": _hurl(dmg * (1 + 2.4 * act.charge), act.charge); return
 		"shot": _arrow(0.0, dmg)
 		"shot3": for q in [-0.15, 0.0, 0.15]: _arrow(q, dmg * 0.7)
 		"volley": # straight up, and then it is weather
@@ -629,6 +641,22 @@ func _land() -> void:
 	if act.has("lift"): game.launch(act.lift)
 	elif not ground: game.launch(70) # keep them up here with you
 
+## The Skyspear gives more of itself: another one comes out of it, as large as he has given it time to be. off: aside, k: 0..1 how long it was held.
+const DRAW := 0.85       ## seconds until it is as large as it gets
+var drawn := 0.0
+var held_t := 0.0
+func _throws() -> bool: return arm > 0 and Arms.ALL[id][arm].does == "strike"
+func _hurl(dmg: float, k: float, spare := []) -> void:
+	var f := spr.face; var at := mid + Vector2(f * 30, -8 if ground else -16); var way_ := Vector2(f, 0.0 if ground else 0.42).normalized()
+	if aim and is_instance_valid(aim): way_ = Vector2(f, clampf((aim.mid.y - at.y) / maxf(40, absf(aim.mid.x - at.x)), -0.7, 0.9)).normalized()
+	var been := {}; for q in spare: been[q] = 1 # the point of the real one has had them already
+	game.shoot({"p": at, "v": way_ * lerpf(680, 980, k), "elem": elem, "dmg": dmg, "mine": true, "r": 9.0 + 15 * k, "push": 50 + 160 * k, "life": lerpf(0.34, 0.75, k) * (1 + game.mods.reach), "pierce": been, "spear": k})
+	game.sfx.hit("zap", -3 + 4 * k, 1.3 - 0.5 * k); if k > 0.5: game.sfx.hit("thunder", -5 + 5 * k, 1.4); game.shake(3 + 7 * k); game.lens.wave(at, 60 + 90 * k, 4, 0.35); vel.x -= f * 90 * k
+## It has gone through somebody. A full one brings the sky down on them.
+func passed(s: Dictionary, f: Foe) -> void:
+	if s.get("spear", 0.0) < 1.0: return
+	var p := f.position; game.later(0.09, func(): _sky(p, s.dmg * 0.4, 42))
+
 ## A blow thrown out of a sprint: everything that carried them goes on without them.
 func _rush(dmg: float) -> void:
 	var f := spr.face; var g := game.glow; game.shake(6); var c := position + Vector2(f * 34, -26); game.lens.wave(c, 90, 4, 0.35)
@@ -653,7 +681,7 @@ func _blade(off: float, dmg: float, life: float) -> void:
 ## A ring with an edge: out through everyone, and back to her hand.
 ## An arrow off the string: it does not stop for anybody.
 func _arrow(off: float, dmg: float) -> void:
-	var f := spr.face; var at := mid + Vector2(f * 26, -5); var way := Vector2(f, 0); if aim and off == 0.0: way = Vector2(f, clampf((aim.mid.y - at.y) / maxf(40, absf(aim.mid.x - at.x)), -0.6, 0.6)).normalized()
+	var f := spr.face; var at := mid + Vector2(f * 26, -5 if ground else -18); var way := Vector2(f, 0.0 if ground else 0.3).normalized(); if aim and absf(off) < 0.5: way = Vector2(f, clampf((aim.mid.y - at.y) / maxf(40, absf(aim.mid.x - at.x)), -0.6, 0.6)).normalized()
 	way = way.rotated(off * f); game.shoot({"p": at, "v": way * 720, "elem": elem, "dmg": dmg, "mine": true, "r": 9, "push": 40, "life": 0.42 * (1 + game.mods.reach), "pierce": {}, "arrow": true}); game.glow.jet(at, way, elem, 7, 300, 0.3, 0); game.glow.burst(at, elem, 6, 160, 0, 2, 0.25); vel.x -= f * 30; game.sfx.hit("zap", -2, 1.5)
 func _disc(off: float, dmg: float) -> void:
 	var way_ := Vector2(spr.face, 0).rotated(off * spr.face); if aim and off == 0.0: way_ = Vector2(spr.face, clampf((aim.mid.y - mid.y) / maxf(40, absf(aim.mid.x - mid.x)), -0.6, 0.6)).normalized()
@@ -669,9 +697,11 @@ func _trait(r: float, dmg: float, c: Vector2) -> void:
 		"quake": if heavy and ground: game.shake(10); game.lens.wave(position + Vector2(f * r * 0.5, 0), 220, 6, 0.45); for q in game.foes: if not q.nap and q.state not in ["dead", "in"] and not q.cfg.has("boss") and q.ground and absf(q.position.x - position.x - f * r * 0.5) < 190: q.vel.y = -250 if not q.cfg.has("heavy") else -120; q.ground = false; q.hold(0.7)
 		"reap": if hits.size(): var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + minf(6, hits.size()) * 0.7); for q in hits.slice(0, 5): if is_instance_valid(q): g.bits.append([q.mid.x, q.mid.y, (mid.x - q.mid.x) * 2.2, (mid.y - q.mid.y) * 2.2, 0.45, 0.45, 4.0, "grass", 0.0, 0.0])
 		"gusts": if act.get("like", "") == "gust": _blade(0.0, dmg * 0.45, 0.42)
-		"arrows": if not ground or act.like == "rise": _arrow(0.0 if ground else 0.35, dmg * 0.6) # and one more from anywhere
+		"arrows": if act.like == "rise": _arrow(0.0 if ground else 0.35, dmg * 0.6) # and one more from anywhere
 		"loose": for q in hits.slice(0, 2): if is_instance_valid(q): var near_ := game.foes.filter(func(o): return o != q and not o.nap and o.state not in ["dead", "in"] and o.mid.distance_to(q.mid) < 120); if near_.size(): g.bolt(q.mid, near_[0].mid, elem, 0.2); game.hurt(near_[0], dmg * 0.4, elem, 20, false, position.x, true)
-		"strike": if heavy and hits.size() and is_instance_valid(hits[0]): var p: Vector2 = hits[0].position; game.later(0.1, func(): _sky(p, dmg * 0.7, 46))
+		"strike":
+			if act.move.ends_with("sky1") or act.like == "spear": _hurl(dmg * 0.55, 0.0, hits)
+			if heavy and hits.size() and is_instance_valid(hits[0]): var p: Vector2 = hits[0].position; game.later(0.1, func(): _sky(p, dmg * 0.7, 46))
 		"wane": for q in hits.slice(0, 6): if is_instance_valid(q) and not q.cfg.has("boss"): q.mark = "cursed"; q.mark_t = 6.0; q.vel.x *= -0.4
 		"bite": # it draws something out of each of them, and it goes into the lantern
 			if hits.size(): var me: Dictionary = team[now]; me.hp = minf(me.max, me.hp + minf(4, hits.size()) * 0.9)

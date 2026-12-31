@@ -32,8 +32,9 @@ const ALL := {
 	"juno": [
 		{"name": "Live Batons", "say": "One in each hand, and neither ever still", "does": ""},
 		{"name": "Stormbow", "say": "Its arrows go through everyone in the way", "does": "arrows", "air": [1.2, 1.15, 1.15],
+			"airs": [{"move": "air_draw", "like": "shot", "len": 0.40, "at": 0.43, "reach": 60, "dmg": 12.5, "push": 30, "step": 0}, {"move": "air_draw2", "like": "shot", "len": 0.38, "at": 0.43, "reach": 60, "dmg": 12.5, "push": 30, "step": 0}, {"move": "air_draw", "like": "shot3", "len": 0.44, "at": 0.43, "reach": 60, "dmg": 12.5, "push": 60, "step": -40}, {"move": "air_volley", "like": "volley", "len": 0.58, "at": 0.45, "reach": 90, "dmg": 25.0, "push": 80, "step": 0, "heavy": true}],
 			"combo": [{"move": "draw", "like": "shot", "len": 0.40, "at": 0.43, "reach": 60, "dmg": 11.5, "push": 30, "step": 0}, {"move": "draw2", "like": "shot", "len": 0.38, "at": 0.43, "reach": 60, "dmg": 11.5, "push": 30, "step": 0}, {"move": "sweep", "like": "whip2", "len": 0.36, "at": 0.4, "reach": 104, "dmg": 14.0, "push": 90, "step": 50}, {"move": "draw", "like": "shot3", "len": 0.46, "at": 0.43, "reach": 60, "dmg": 11.5, "push": 60, "step": -40}, {"move": "loft", "like": "rise", "len": 0.38, "at": 0.38, "reach": 92, "dmg": 18.0, "push": 30, "step": 40, "heavy": true, "lift": 320}, {"move": "volley", "like": "volley", "len": 0.62, "at": 0.45, "reach": 90, "dmg": 27.0, "push": 80, "step": 0, "heavy": true}]},
-		{"name": "Skyspear", "say": "A bolt, caught halfway. Heavy blows call more", "does": "strike", "own": ["sky1", "sky2"], "air": [1.4, 1.35, 1.15],
+		{"name": "Skyspear", "say": "It throws more of itself. Hold to charge one", "does": "strike", "own": ["sky1", "sky2"], "air": [1.4, 1.35, 1.15],
 			"combo": [{"move": "sky1", "like": "spear", "len": 0.34, "at": 0.38, "reach": 146, "dmg": 12.5, "push": 80, "step": 60, "under": false}, {"move": "sweep", "like": "whip2", "len": 0.36, "at": 0.4, "reach": 120, "dmg": 12.5, "push": 60, "step": 40}, {"move": "sky1", "like": "spear", "len": 0.34, "at": 0.38, "reach": 150, "dmg": 13.0, "push": 80, "step": 60, "under": false}, {"move": "sky2", "like": "spear", "len": 0.4, "at": 0.4, "reach": 168, "dmg": 16.0, "push": 120, "step": 60, "under": true}, {"move": "loft", "like": "updraft", "len": 0.36, "at": 0.38, "reach": 96, "dmg": 17.0, "push": 30, "step": 40, "heavy": true, "lift": 340}, {"move": "gale", "like": "axe", "len": 0.56, "at": 0.42, "reach": 150, "dmg": 36.0, "push": 280, "step": 60, "heavy": true}]}],
 	"morrow": [
 		{"name": "The Other Arm", "say": "It is not his, and it is very long", "does": ""},
@@ -56,6 +57,7 @@ static func string(id: String, n: int) -> Array: return Kit.HEROES[id].combo if 
 ## In the air: how large their own blows become with it, and the first and third are made the way that weapon is.
 static func air(id: String, n: int) -> Array:
 	if n == 0: return Kit.HEROES[id].air
+	if ALL[id][n].has("airs"): return ALL[id][n].airs # it is not for hitting people with
 	var k: Array = ALL[id][n].air; var own: Array = ALL[id][n].get("own", []); var out := []
 	for i in Kit.HEROES[id].air.size():
 		var q: Dictionary = Kit.HEROES[id].air[i].duplicate(); q.reach *= k[0]; q.dmg *= k[1]; q.len *= k[2]; out.append(q)

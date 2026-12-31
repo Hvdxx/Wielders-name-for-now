@@ -233,6 +233,9 @@ func _trips() -> void:
 	for h in Arms.ALL: for n in 3: var m_: String = Arms.string(h, n)[0].move; ok(not firsts.has(m_ if n else h + m_) and not (n and m_ == Arms.string(h, 0)[0].move), "%s %d begins as nobody else does (%s)" % [h, n, m_]); firsts[m_ if n else h + m_] = 1
 	for h in Fx.MARKS: for q in Fx.MARKS[h]: ok(not marks.has(q) and ResourceLoader.exists("res://assets/sprites/strokes_%s.png" % q) and ResourceLoader.exists("res://assets/sprites/strokes_%sx.png" % q), "a mark of its own: " + q); marks[q] = 1
 	for h in Arms.ALL: for n in [1, 2]: for b in Arms.air(h, n): ok(PixelSprite.INFO["%s_%d" % [h, n + 1]].moves.has(b.move) , "%s %d can do %s in the air" % [h, n, b.move])
+	# the bow is never used to hit anybody in the air, and the spear can be held back and thrown from either place
+	for b in Arms.air("juno", 1): ok(b.like in ["shot", "shot3", "volley"], "in the air the bow shoots: " + b.move)
+	for q in ["aim", "hurl", "air_aim", "air_hurl"]: ok(PixelSprite.INFO["juno_3"].moves.has(q) and PixelSprite.INFO["juno_3_x"].moves.has(q), "the spear: " + q)
 	# who is dangerous stands as tall as a hero, and nothing but a guardian stands taller
 	for k in Kit.FOES: var h_: float = Kit.FOES[k].h; ok(h_ >= 38 and (h_ >= 80 and h_ <= 92 if Kit.FOES[k].has("heavy") and not Kit.FOES[k].has("boss") else true), "a fair size: " + k)
 	for k in Kit.FOES: for q in ([PixelSprite.INFO.get(k + "_fire")] if PixelSprite.INFO.has(k + "_fire") else []): var tall := 0.0; for i in int(q.moves.idle[1]): tall = maxf(tall, -float(q.lit[int(q.moves.idle[0]) + i][5])); ok(tall > Kit.FOES[k].h * 0.7 or Kit.FOES[k].has("fly"), "%s is painted the size it is struck at (%d, %d)" % [k, tall, Kit.FOES[k].h])

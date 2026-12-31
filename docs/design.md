@@ -260,3 +260,7 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 - **The title** shows one of them at a time, close to. The loading picture on the page is six runners cut from their own sheets (`tools/build_loading.py`, after the sprites).
 - **Every weapon is its own.** Two blows and an end that nobody else has (`cin`, `wng`, `tri`, `mae`, `stu`, `ros`, `fnn`, `ndl`, `sky`, `scy` in clips.py; the bow draws, the lantern swings), the first two again with nothing underfoot (`air_...`), and a mark of its own in the air (`Fx.MARKS`, `held` in build_strokes.py). Four waves one above the other belong to water alone.
 - **Marks are rough and thin**: bitten into like the people who make them, half clear inside, whole only along the edge that leads (`broken`). You must be able to see who is behind one.
+
+## WIELDERS-46: the Skyspear throws
+- Each thrust sends a small spear on ahead of it (`_hurl`), which skips whoever the point has already met. Hold the attack: the blow lands, he draws it back (`charge`, `DRAW` seconds to full, slow steps, a dash or a jump lets it go), and letting go throws one as large as it has grown, through everybody. A full one calls the sky down on each of them.
+- The Stormbow has four shots of its own in the air (`airs`): it is never swung at anybody there.

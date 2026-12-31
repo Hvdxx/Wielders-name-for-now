@@ -370,7 +370,7 @@ func _arrive() -> void:
 
 func _read() -> void:
 	if bot: return
-	input.x = Input.get_axis("left", "right"); input.x = signf(input.x) if absf(input.x) > 0.3 else 0.0; input.down = Input.is_action_pressed("down"); input.hold_jump = Input.is_action_pressed("jump"); input.hold_dash = Input.is_action_pressed("dash"); input.hold_guard = Input.is_action_pressed("guard")
+	input.x = Input.get_axis("left", "right"); input.x = signf(input.x) if absf(input.x) > 0.3 else 0.0; input.down = Input.is_action_pressed("down"); input.hold_jump = Input.is_action_pressed("jump"); input.hold_attack = Input.is_action_pressed("attack"); input.hold_dash = Input.is_action_pressed("dash"); input.hold_guard = Input.is_action_pressed("guard")
 	for k in PRESSES: input[k] = Input.is_action_just_pressed(k)
 	touch.merge(input); touch.queue_redraw()
 
@@ -849,7 +849,7 @@ func _shots(dt: float) -> void:
 		if s.has("ghost"): pass # only for the look of it
 		elif not s.mine and hero.guarding() and (s.p.x - hero.position.x) * hero.spr.face > -6 and absf(s.p.x - hero.position.x) < Kit.BLOCK.far and s.p.y > hero.position.y - hero.kit.tall - 34 and s.p.y < hero.position.y + 12: hero.turn_back(s); gone = false
 		elif s.has("pierce"):
-			for f in foes.duplicate(): if not f.nap and f.state not in ["dead", "in"] and not s.pierce.has(f) and Rect2(f.position.x - f.cfg.h * 0.26, f.position.y - f.cfg.h, f.cfg.h * 0.52, f.cfg.h).grow(s.r).has_point(s.p): s.pierce[f] = 1; glow.impact(f.mid, s.elem, signf(s.v.x), true); sfx.hit("foehit", 0, 1.3); hurt(f, s.dmg, s.elem, s.push, true, s.p.x - s.v.x)
+			for f in foes.duplicate(): if not f.nap and f.state not in ["dead", "in"] and not s.pierce.has(f) and Rect2(f.position.x - f.cfg.h * 0.26, f.position.y - f.cfg.h, f.cfg.h * 0.52, f.cfg.h).grow(s.r).has_point(s.p): s.pierce[f] = 1; hero.passed(s, f); glow.impact(f.mid, s.elem, signf(s.v.x), true); sfx.hit("foehit", 0, 1.3); hurt(f, s.dmg, s.elem, s.push, true, s.p.x - s.v.x)
 		elif s.has("disc"): # out, round, and home to the hand
 			s.age += dt; gone = s.life <= 0; if s.age > 0.3: s.v = s.v.lerp((hero.mid - s.p).normalized() * 560, 1 - exp(-9 * dt)); if s.p.distance_to(hero.mid) < 22: gone = true
 			for f in foes.duplicate(): if not f.nap and f.state not in ["dead", "in"] and clock - s.cut.get(f, -9.0) > 0.35 and Rect2(f.position.x - f.cfg.h * 0.26, f.position.y - f.cfg.h, f.cfg.h * 0.52, f.cfg.h).grow(s.r).has_point(s.p): s.cut[f] = clock; glow.impact(f.mid, s.elem, signf(s.v.x), false); sfx.hit("foehit", -6, 1.4); run_n += 1; run_t = 2.2; hurt(f, s.dmg, s.elem, s.push, false, s.p.x - s.v.x)
@@ -1032,6 +1032,8 @@ func _bot(dt: float) -> void:
 		input.x = 1.0; input.hold_dash = opts.has("on"); input.dash = fmod(clock, 1.0) < dt if not opts.has("nodash") else clock < 1.0; input.hold_jump = opts.has("fly")
 		input.jump = opts.has("fly") and hero.ground and hero.sprint or opts.has("air") and fmod(clock + 0.25, 1.0) < dt
 		if opts.has("shoot"): input.x = 0.0; input.dash = false; input.attack = true
+		if opts.has("hop"): input.jump = hero.ground; input.hold_jump = true; input.attack = input.attack and not hero.ground
+		if opts.has("charge"): input.x = 0.0; input.dash = false; input.attack = fmod(clock, 2.0) < dt; input.hold_attack = fmod(clock, 2.0) < 1.6
 		if opts.has("titan") and hero.form <= 0: mods.can_form = 1.0; hero.surge = 100.0; input.attack = false; input.form = hero.state == "free"
 		return
 	if opts.has("cast"): _recital(); return

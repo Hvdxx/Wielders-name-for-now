@@ -30,6 +30,7 @@ func merge(input: Dictionary) -> void:
 	if pull.y > 20: input.down = true
 	if "jump" in fingers.values(): input.hold_jump = true
 	if "dash" in fingers.values(): input.hold_dash = true
+	if "attack" in fingers.values(): input.hold_attack = true
 	if "guard" in fingers.values(): input.hold_guard = true
 	for k in fresh: input[k] = true
 	fresh = {}

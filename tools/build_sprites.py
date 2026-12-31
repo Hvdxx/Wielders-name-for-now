@@ -281,7 +281,7 @@ def juno(c, b, w):
         q = o if held else h - d * 9; [c.tube([t, q], [.45, .45], L, True) for t in tips]; c.tube([h - n * 4, h + n * 4], [1.7, 1.7], suit[1:4]); [c.tube([h + n * k - d * 1.7, h + n * k + d * 1.7], [.5, .5], cop[2:]) for k in (-3.4, 3.4)]
         if held: P = zig(q, h + d * 15, 6, 1.7, r); bolt(c, P, 1.0, V, L); c.poly([P[-1] - n * 3.4, P[-1] + d * 8, P[-1] + n * 3.4, P[-1] + d * 1.6], V[3:], base=.72); c.poly([P[-1] - n * 1.4, P[-1] + d * 6, P[-1] + n * 1.4], L, True)
     def spear(h, u): # one bolt, caught halfway down
-        d = turned(u, -4); n = np.array([d[1], -d[0]]); P = [h - d * 26 + n, h - d * 14 - n * 2.4, h - d * 12 + n * 2, h, h + d * 13 - n * 2, h + d * 15 + n * 2.4, h + d * 27]; c.tube([h - d * 6, h + d * 6], [1.4, 1.4], suit[:3]); bolt(c, P[:4], 1.5, V, L); bolt(c, P[3:], 1.5, V, L); c.tube([h - d * 6, h + d * 6], [1.4, 1.4], suit[:3]); c.poly([h + d * 24 - n * 3.4, h + d * 30 - n * 1.6, h + d * 40, h + d * 29 + n * 3, h + d * 24 + n * 1.4], V[2:5], base=.66); c.poly([h + d * 26 - n * 1.4, h + d * 37, h + d * 27 + n], L, True); [bolt(c, zig(h + d * k, h + d * (k + 5) + n * s * 7, 3, 1.6, r), .6, V, L) for k, s in ((24, 1), (-20, -1), (30, -1))]
+        d = turned(u, -4) if 'point' not in w else Body.unit(np.array(w['point'], float)); n = np.array([d[1], -d[0]]); P = [h - d * 26 + n, h - d * 14 - n * 2.4, h - d * 12 + n * 2, h, h + d * 13 - n * 2, h + d * 15 + n * 2.4, h + d * 27]; c.tube([h - d * 6, h + d * 6], [1.4, 1.4], suit[:3]); bolt(c, P[:4], 1.5, V, L); bolt(c, P[3:], 1.5, V, L); c.tube([h - d * 6, h + d * 6], [1.4, 1.4], suit[:3]); c.poly([h + d * 24 - n * 3.4, h + d * 30 - n * 1.6, h + d * 40, h + d * 29 + n * 3, h + d * 24 + n * 1.4], V[2:5], base=.66); c.poly([h + d * 26 - n * 1.4, h + d * 37, h + d * 27 + n], L, True); [bolt(c, zig(h + d * k, h + d * (k + 5) + n * s * 7, 3, 1.6, r), .6, V, L) for k, s in ((24, 1), (-20, -1), (30, -1))]
     def arm(s):
         b.far(c, 'hand' + s); a, e, h = b.J['arm' + s], b.J['fore' + s], b.J['hand' + s]; u = b.unit(h - e); K = np.hypot(*(h - e)); v_ = u if K > 3 else np.array([1., 0]); m = np.array([u[1], -u[0]])
         if arms == 0: rod(h, v_, s == 'R')
@@ -666,8 +666,9 @@ for e in EL:
 CAST['linden'][4].update(lash=13, thorns=14)
 # ---- and with the other two things each of them can carry: <hero>_2 and <hero>_3. Whatever is left out here is taken from the plain sheet's list
 MORE = {'juno_2': dict(draw=14, draw2=14, volley=16, sweep=12, loft=13), 'juno_3': dict(lance=12, sweep=12, loft=13, thorns=14, gale=16), 'morrow_2': dict(gale=16, fan1=11, gyre=16, loft=13), 'morrow_3': dict(gyre=16, axe=16), 'ashka_2': dict(whip1=12, whip2=12, twirl=16, spin=16, crash=16), 'ashka_3': dict(fan1=11, fan2=11, gyre=16, sweep=13, crash=16, gale=16, loft=13), 'maren_2': dict(loft=13, sweep=13, thorns=14), 'maren_3': dict(fan1=11, fan2=11, gyre=16, loft=13), 'linden_2': dict(crash=16, upper=12), 'linden_3': dict(gale=16, whip1=12, upper=12), 'kestrel_2': {}, 'kestrel_3': dict(lance=12, twirl=16, sweep=13)}
-OWNED = {'ashka_2': 'cin1 cin2 cin3', 'ashka_3': 'wng1 wng2 wng3', 'maren_2': 'tri1 tri2', 'maren_3': 'mae1 mae2', 'linden_2': 'stu1 stu2 stu3', 'linden_3': 'ros1 ros2 ros3', 'kestrel_2': 'fnn1 fnn2 fnn3', 'kestrel_3': 'ndl1 ndl2', 'juno_3': 'sky1 sky2', 'morrow_2': 'scy1 scy2 scy3', 'morrow_3': 'lan1 lan2'}
-for h_, q in OWNED.items(): MORE[h_].update({m: 12 for m in q.split()}, **{'air_' + m: 11 for m in q.split()[:2]}) # and the first two again with nothing under their feet
+OWNED = {'ashka_2': 'cin1 cin2 cin3', 'ashka_3': 'wng1 wng2 wng3', 'maren_2': 'tri1 tri2', 'maren_3': 'mae1 mae2', 'linden_2': 'stu1 stu2 stu3', 'linden_3': 'ros1 ros2 ros3', 'kestrel_2': 'fnn1 fnn2 fnn3', 'kestrel_3': 'ndl1 ndl2', 'juno_3': 'sky1 sky2 aim hurl', 'morrow_2': 'scy1 scy2 scy3', 'morrow_3': 'lan1 lan2'}
+for h_, q in OWNED.items(): MORE[h_].update({m: 12 for m in q.split()}, **{'air_' + m: 11 for m in q.split()[:2] + ([] if h_ != 'juno_3' else ['aim', 'hurl'])}) # and the first two again with nothing under their feet
+MORE['juno_2'].update(air_draw=11, air_draw2=11, air_volley=13) # with the bow he never strikes anybody in the air: he shoots them
 for h_ in MORE: fn, sp, st_, sz, mv = CAST[h_[:-2]]; CAST[h_] = ((lambda fn, k: lambda c, b, w: fn(c, b, {**w, 'arms': k}))(fn, int(h_[-1]) - 1), sp, st_, (sz[0] + 50, sz[1] + 40), {**mv, **MORE[h_]})  # these two he can do any day
 # ---- the same four with nothing held back: no larger, only more so. Their own moves, and some they have only then
 POWER = {'ashka': dict(flurry=14, wheel=15, burst=14, meteor=17), 'maren': dict(ribbon=14, rain=15, serpent=15, undertow=17), 'linden': dict(waltz=17, oak=17), 'kestrel': {}, 'juno': dict(flurry=14, wheel=15, burst=14, meteor=17), 'morrow': dict(ribbon=14, waltz=17, undertow=17, serpent=15)}
@@ -777,7 +778,7 @@ def blow(K, t, st, move, name):
     """An attack. Between the keys of its clip: it gathers, goes, runs a little past the end, and settles into how they stand. On the ground the feet are placed, not swung (stand)."""
     T_ = [k[0] for k in K]; hit = 1; full = []; have = dict(st)
     for _, q in K: have = {**have, **q}; full.append(have)
-    parts = [q for q in full[-1] if q != 'tumble']; ends = name[:3] != 'air' and max(abs(full[-1].get('hips', (0, 0, 0))[1]), 0) < 90
+    parts = [q for q in full[-1] if q != 'tumble']; ends = name[:3] != 'air' and name != 'aim' and max(abs(full[-1].get('hips', (0, 0, 0))[1]), 0) < 90
     def at(q, u):
         u = min(1., max(0., u)); j = max(k for k in range(len(T_)) if T_[k] <= u + 1e-6); d3 = (0, 0, 0)
         if j == len(T_) - 1: v = full[-1].get(q, d3)
@@ -808,7 +809,7 @@ def stand(p, K, t, st, spec):
         for s_ in 'RL': h = f[s_][1] - l; f[s_][1] = fo if h < .12 else fo + h
     b0 = legs(st); H0 = {s_: b0.P['foot' + s_].copy() for s_ in 'RL'}; m = min(H0['R'][1], H0['L'][1])
     for s_ in 'RL': H0[s_][1] = fo
-    T_ = [k[0] for k in K]; seq = [(0., F[0])] + list(zip(T_[1:-1], F[1:-1])) + [(1., H0)]; j = max(k for k in range(len(seq)) if seq[k][0] <= t + 1e-6); a = seq[j]; e = seq[min(j + 1, len(seq) - 1)]; u = 0 if e[0] <= a[0] else (t - a[0]) / (e[0] - a[0]); D = {s_: float(np.hypot(e[1][s_][0] - a[1][s_][0], e[1][s_][2] - a[1][s_][2])) for s_ in 'RL'}; fwd = max('RL', key=lambda s_: e[1][s_][2] - a[1][s_][2]); goal = {}
+    T_ = [k[0] for k in K]; seq = [(0., F[0])] + list(zip(T_[1:-1], F[1:-1])) + [(1., H0 if K is not clips.ALL['aim']['keys'] else F[-1])]; j = max(k for k in range(len(seq)) if seq[k][0] <= t + 1e-6); a = seq[j]; e = seq[min(j + 1, len(seq) - 1)]; u = 0 if e[0] <= a[0] else (t - a[0]) / (e[0] - a[0]); D = {s_: float(np.hypot(e[1][s_][0] - a[1][s_][0], e[1][s_][2] - a[1][s_][2])) for s_ in 'RL'}; fwd = max('RL', key=lambda s_: e[1][s_][2] - a[1][s_][2]); goal = {}
     for s_ in 'RL':
         w0, w1 = ((0., .8) if s_ == fwd else (.24, 1.)) if j == 0 else ((.3, .8) if s_ == fwd else (.45, 1.)); v = min(1., max(0., (u - w0) / (w1 - w0))); v = v * v * (3 - 2 * v); q = a[1][s_] + (e[1][s_] - a[1][s_]) * v; q = q.copy()
         if D[s_] > .05: q[1] += math.sin(v * math.pi) * min(.13, D[s_] * .3) # a step has to leave the ground
@@ -835,7 +836,7 @@ def footed(stance, move, i, n, spec, p):
 def pose_(stance, move, i, n, floaty):
     if move[:4] == 'air_': # a blow that belongs on the ground, made in the air: the same from the hips up, and the legs drawn up, trailing
         p, w = pose_(stance, move[4:], i, n, floaty); t = i / max(1, n - 1); g = 1 - .5 * math.sin(math.pi * min(1, t * 1.2)); a = 7 * math.sin(t * 7); p = {**p, 'legR': (-62 * g + a, 0, -6), 'shinR': (84 * g + a, 0, 0), 'legL': (-10 + 24 * (1 - g) - a, 0, 6), 'shinL': (62 * g + a, 0, 0)}; r = p.get('root', (0, 0, 0)); p['root'] = (0, .14 + r[1] * .3, r[2]); return p, {**w, 'cloth': w['cloth'] + 24}
-    return pose__(stance, move, i, n, floaty)
+    p, w = pose__(stance, move, i, n, floaty); return p, ({**w, 'point': (1, .07 if move == 'aim' else .07 + .16 * min(1, i / max(1, n - 1) / .3))} if move in ('aim', 'hurl') else w) # it points at whoever it is for, whatever the arm is doing
 def pose__(stance, move, i, n, floaty):
     """The pose, and how hair and cloth are blown, for frame i of n."""
     if move in ('idle', 'run'):
