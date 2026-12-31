@@ -2,7 +2,7 @@
 
 For a new Claude session with no memory of the old one. Read this, then `CLAUDE.md`, then the part of `docs/design.md` you need. Current to story **WIELDERS-47** (31 December 2026).
 
-To begin a new chat, say something like: *"Read HANDOFF.md in the wielders repo and carry on from there."*
+To begin a new chat, say something like: *"Read HANDOFF.md and NEXT.md in the wielders repo and carry on from there."*
 
 ## 1. What it is
 A 2D side-view pixel-art action roguelite in **Godot 4.7.2** (GDScript, `gl_compatibility`, 640x360). You pick one element, go through 25 rooms in five lands with a great one (boss) at the end of each, take a gift after each room, and fall or win. There is also an older **open world** with levels, shrines, hordes, a map and a skill tree. Working title: *Wielders*.
@@ -122,4 +122,4 @@ Everything asked for up to WIELDERS-47 is in. Last round: new fonts; clouds and 
 - The open world's pause screen still has the old layout.
 - Some lore and one weapon name (The Long Wind) still say "wind" as a word, on purpose. Change them if the person minds.
 
-**Ideas they have talked about, not begun**: ten to twelve elements; a story and lore to find; crafting; more bosses; the Turning (a harder world after the Warden, `docs/design.md`); a real name; Steam, then the App Store and Play Store.
+**What next**: `NEXT.md`.

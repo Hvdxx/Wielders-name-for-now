@@ -1,6 +1,6 @@
 # Wielders
 
-A 2D side-view pixel-art action game in **Godot 4.7.2** (GDScript, `gl_compatibility`, 640x360). Everything is built in code from `main.tscn`; there are no other scenes. Design and rules: `docs/design.md`. New here: read `HANDOFF.md` first.
+A 2D side-view pixel-art action game in **Godot 4.7.2** (GDScript, `gl_compatibility`, 640x360). Everything is built in code from `main.tscn`; there are no other scenes. Design and rules: `docs/design.md`. New here: read `HANDOFF.md`, then `NEXT.md`.
 
 ## Working on it
 - Art, lettering, ground and sound are made by the Python tools in `tools/`, never edited by hand. If the shape of the land changes, run `tools/heights.gd` and then `tools/build_ground.py`.
