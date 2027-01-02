@@ -107,7 +107,7 @@ After repainting a picture run `--import`. If the old one still shows, delete th
 ### The test build, which is another page
 The person asked for it apart from the game, for trying things out. **Never publish it to the game's page, or the game to its.**
 1. `mkdir -p build/web-test`, then `tools/dev/godot.sh h --export-release "Web Test" build/web-test/index.html`, `tools/dev/godot.sh h -s res://tools/pack.gd -- test`, `$PYTHON tools/build_page.py test`.
-2. The page is in `build/page-test`. It is called "Wielders Test Build": ask for the list of artifacts to find it, and for its live version before updating it.
+2. The page is in `build/page-test`. It is called "Wielders Test Build": https://claude.ai/artifact/DqV6Y5cGon37fZGdS8P6XY (slug `67f2ade7-7d22-4f84-9810-ff6ff5b0529f`). Ask for its live version before updating it. All the files together pass the limit for one call, so send `rest.pck` and `rest2.pck` in a second one.
 3. Its own save: `user://wielders_test.json`.
 
 `Lumen` is the new light, in that build only, until the person says it goes in. To put it in the game: set `Lumen.on` in `game.gd` for everybody, and check the speed on a phone first.
