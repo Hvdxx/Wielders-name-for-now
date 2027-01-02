@@ -1,9 +1,11 @@
 """
 Turns the browser build into a page that can be hosted where one file may not pass 32 MB: the
 engine is squeezed and unpacked by the page itself, and the game comes in two halves that the page puts together. Usage: python tools/build_page.py (after the Web export)
+With `test` after it: the test build, from build/web-test into build/page-test. It is another page, and never goes where the game itself is.
 """
-import base64, gzip, os, re, shutil
-R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build'); W, P = R + '/web', R + '/page'; os.makedirs(P, exist_ok=True)
+import base64, gzip, os, re, shutil, sys
+TEST = "test" in sys.argv[1:]
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build'); W, P = R + ('/web-test' if TEST else '/web'), R + ('/page-test' if TEST else '/page'); os.makedirs(P, exist_ok=True)
 for f in ('index.js', 'index.audio.worklet.js', 'index.audio.position.worklet.js'): shutil.copy(f'{W}/{f}', f'{P}/{f}')
 PART = 26 << 20
 def cut(name): # nothing may be larger than 32 MB
@@ -15,8 +17,8 @@ logo = io.BytesIO(); Image.open(f'{R}/../assets/type/title.png').convert('RGBA')
 raw = open(W + '/index.wasm', 'rb').read(); open(P + '/engine.bin', 'wb').write(gzip.compress(raw, 9, mtime=0)); page = open(W + '/index.html').read(); cfg = re.search(r'const GODOT_CONFIG = (.*?);\n', page).group(1)
 open(P + '/index.html', 'w').write(f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Wielders</title>
-<meta name="claude:search" content="A side-view pixel art action roguelite. Choose fire, water, earth, air, electricity or dark, fight through a dark world room by room, level up, grow a skill tree, earn the other three heroes, combine elements into reactions, let your element all the way out and face a boss. Plays with keys, a controller or touch.">
+<title>{'Wielders Test Build' if TEST else 'Wielders'}</title>
+<meta name="claude:search" content="{"The developer test build of Wielders, with cheats, a jump to any room, and new lighting being tried out. Press the DEV button. " if TEST else ""}A side-view pixel art action roguelite. Choose fire, water, earth, air, electricity or dark, fight through a dark world room by room, level up, grow a skill tree, earn the other three heroes, combine elements into reactions, let your element all the way out and face a boss. Plays with keys, a controller or touch.">
 <style>
 html,body{{margin:0;height:100%;background:#0b1013;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}}
 canvas{{display:block;position:absolute;inset:0;outline:0}}

@@ -104,7 +104,16 @@ After repainting a picture run `--import`. If the old one still shows, delete th
 
 `build/` and `shots/` are not in the repository.
 
+### The test build, which is another page
+The person asked for it apart from the game, for trying things out. **Never publish it to the game's page, or the game to its.**
+1. `mkdir -p build/web-test`, then `tools/dev/godot.sh h --export-release "Web Test" build/web-test/index.html`, `tools/dev/godot.sh h -s res://tools/pack.gd -- test`, `$PYTHON tools/build_page.py test`.
+2. The page is in `build/page-test`. It is called "Wielders Test Build": ask for the list of artifacts to find it, and for its live version before updating it.
+3. Its own save: `user://wielders_test.json`.
+
+`Lumen` is the new light, in that build only, until the person says it goes in. To put it in the game: set `Lumen.on` in `game.gd` for everybody, and check the speed on a phone first.
+
 ## 8. Traps
+- A `DirectionalLight2D` falls on everything in this renderer, whatever its cull mask says: `Lumen` uses a far off `PointLight2D` instead. A shader cannot hand `TEXTURE` to a function of its own; use a `#define`.
 - `:=` cannot work out a type from a Dictionary value. Write the type.
 - After a one-line `if`, a loop on the same line belongs to the `if`; and `elif`/`else` after a one-line `if` containing another `if` belongs to the inner one. The tests look for this (`_hanging`).
 - New classes and assets need `--import` before anything finds them.

@@ -26,7 +26,7 @@ func _init() -> void:
 			else: ok(r != "" and r == Elements.reaction(Elements.MARK[b], a), "%s then %s = %s then %s" % [a, b, b, a])
 	for k in Elements.REACTIONS: ok(Elements.REACTION.has(Elements.REACTIONS[k]), "has rules: " + k)
 	for e in Elements.EVOLVED.values(): ok(Elements.COLORS.has(e), "has colours: " + e)
-	_more(); _trips(); _hanging()
+	_more(); _trips(); _hanging(); _apart()
 	print("%d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 func fr_() -> Dictionary: return Save.FRESH
 func _more() -> void:
@@ -269,3 +269,17 @@ func _hanging() -> void:
 			var m := other.search(L[i]); if m == null: continue
 			var j := i - 1; while j > 0 and (L[j].strip_edges() == "" or L[j].strip_edges().begins_with("#")): j -= 1
 			var p := strings.sub(L[j], "''", true); var ind := m.get_string(1); ok(not (p.begins_with(ind) and not p.begins_with(ind + "\t") and first.search(p) != null), "%s:%d an else that belongs to somebody else" % [f, j + 1])
+
+## The test build is a thing apart: its own save, its own export, and nothing of it in the game itself.
+func _apart() -> void:
+	ok(not Dev.here({}) and Dev.here({"dev": "1"}) and not Lumen.on and not Lumen.lit(), "the game itself has no panel and no new light")
+	ok(Save.PATH == "user://wielders.json" and Dev.SAVE != Save.PATH, "the test build keeps its own save")
+	ok(not Dev.FRESH.values().any(func(v): return v is bool and v), "every cheat is off to begin with")
+	var s := PixelSprite.new(); s.setup("ashka"); ok(s.body.material.shader == PixelSprite.shader_ and s.body.light_mask == 1, "people are drawn as they always were"); s.free()
+	Lumen.on = true; s = PixelSprite.new(); s.setup("ashka"); ok(s.body.material.shader == Lumen.body() and s.body.light_mask & Lumen.ACTOR, "and with a shape when there is light to fall on it"); s.free(); Lumen.on = false
+	for l in World.LANDS: ok(Lumen.SKY.has(l), "has a light of its own: " + l)
+	ok(Lumen.body().code.contains("NORMAL") and Lumen.body().code.count("{") == Lumen.body().code.count("}") and Lumen.body().get_shader_uniform_list().size() >= 5 and Lumen.land().shader.get_shader_uniform_list().size() == 1, "the light can be drawn")
+	var c := ConfigFile.new(); c.load("res://export_presets.cfg"); var P := {}; for i in 3: P[c.get_value("preset.%d" % i, "name")] = "preset.%d" % i
+	ok(P.has("Web Test") and c.get_value(P["Web Test"], "custom_features", "") == "dev" and "dev" not in str(c.get_value(P["Web"], "custom_features", "")) and "dev" not in str(c.get_value(P["Windows"], "custom_features", "")) and c.get_value(P["Web Test"], "export_path") != c.get_value(P["Web"], "export_path"), "only the test export has it")
+	for w in Kit.ORDER: for i in 3: ok(Arms.ALL[w][i].has("name"), "the panel can name it: %s %d" % [w, i])
+	for e in Elements.ALL: for id in Trees.SHAPE: ok(Trees.WORDS[e].has(id), "the panel can name it: %s %s" % [e, id])

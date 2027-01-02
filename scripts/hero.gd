@@ -992,6 +992,7 @@ func hurt(dmg: float, from_x: float, e: String) -> void:
 	if game.trip != null: dmg = game.trip.softer(dmg, from_x)
 	var m := Elements.matchup(e, kit.elem); dmg *= m * (Kit.GUARD if form > 0 else 1.0); var me: Dictionary = team[now]; me.hp -= dmg; game.stats.hurt += dmg; Save.run.heat = maxf(0, Save.run.heat - Spoils.HEAT_HURT); safe = 0.7; spr.flash = 1; game.sfx.hit("hurt"); game.shake(5); game.stop(0.07); game.tally.count(self, mid + Vector2(0, -34), dmg, "hurt"); game.glow.burst(mid, e, 10, 130)
 	if form <= 0: state = "hurt"; act_t = 0; sprint = false; aloft = false; turning = 0; latch = false; spr.play("hurt", 0.3); vel = Vector2(signf(position.x - from_x) * 170, -120)
+	if game.dev != null and game.dev.C.life: me.hp = me.max
 	if me.hp > 0: return
 	if game.has("spring") and spring_t <= 0: spring_t = 120.0; me.hp = me.max * 0.4; safe = 2.0; game.title_text("SECOND SPRING", "grass"); game.sfx.hit("bloom", 3); game.flash(0.4, Color("d8e8a0")); game.glow.tree(position + Vector2(-20, 0), 90, 1.8); for i in range(-2, 3): game.glow.spikes(position + Vector2(i * 20, 0), "elder", 40, 1.2)
 	if me.hp > 0: return

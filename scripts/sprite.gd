@@ -34,8 +34,9 @@ func setup(name: String) -> void:
 	name = have(name); who = name; info = INFO[name]
 	if body.get_parent() == null:
 		for s in [body, shine]: s.region_enabled = true; s.centered = false; add_child(s)
-		body.material = ShaderMaterial.new(); body.material.shader = shader_
+		body.material = ShaderMaterial.new(); body.material.shader = shader_ if not Lumen.on else Lumen.body()
 		shine.material = plain_
+	if Lumen.on: Lumen.dress(self)
 	body.texture = load("res://assets/sprites/%s.png" % name); shine.texture = load("res://assets/sprites/%s_glow.png" % name)
 	lit = Color(1.16, 1.16, 1.18) if name.ends_with("_x") else Color(1.32, 1.3, 1.26) # people stand out a little from the dark; with nothing held back they bring their own light
 	body.self_modulate = lit; move = ""; play("idle", 0.9, true)

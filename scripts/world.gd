@@ -144,6 +144,7 @@ class Chunk extends Node2D:
 	var world: World
 	var k := 0
 	func _ready() -> void: # the flames stand behind the kettle
+		if Lumen.on: material = Lumen.land(); light_mask = 1 | Lumen.ACTOR
 		for c in CAMPS: if c >= k * WIDE and c < k * WIDE + WIDE: var f := Flame.new(); f.position = Vector2(c, world.ground(c) - 2); f.texture = world.tex.flame; f.show_behind_parent = true; add_child(f)
 	func _enter_tree() -> void:
 		for d in world.decor: if d.x >= k * WIDE and d.x < k * WIDE + WIDE: var s := Glim.new(); s.texture = world.tex.decor_glow; s.region_enabled = true; s.region_rect = Rect2(d.n * 132, d.land * 88, 132, 88); s.flip_h = d.flip; s.position = Vector2(d.x, world.ground(d.x) - 39); add_child(s)

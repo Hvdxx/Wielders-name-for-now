@@ -60,6 +60,8 @@ var back := Node2D.new()
 var stage := Node2D.new()
 var front := Node2D.new()
 var god := false
+var dev: Dev = null      ## the panel of the test build, and the light it is trying out: neither is there in the game itself
+var lumen: Lumen = null
 var bot := false
 var opts := {}
 var clock := 0.0
@@ -82,7 +84,8 @@ func _ready() -> void:
 	randomize()
 	for a in OS.get_cmdline_user_args(): var q := a.split("="); opts[q[0]] = q[1] if q.size() > 1 else "1"
 	god = opts.has("god"); bot = opts.has("bot"); _keys(); if opts.has("seed"): seed(int(opts.seed))
-	if not opts.has("hero"): Save.load_all()
+	if Dev.here(opts): Save.PATH = Dev.SAVE
+	Lumen.on = Dev.here(opts) or opts.has("light"); if not opts.has("hero"): Save.load_all()
 	add_child(sfx); add_child(back); add_child(stage); add_child(sun); world.build(); stage.add_child(world); lit.game = self; glow.game = self
 	var m := CanvasItemMaterial.new(); m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; glow.material = m
 	for l in [lamp, form_light, blaze_]: _light(l, Color("ffe6c0"), 2.6, 0.55)
@@ -99,7 +102,9 @@ func _ready() -> void:
 	soil.z_index = 1; soil.material = PixelSprite.plain_
 	stream.material = PixelSprite.plain_; halo.game = self; stage.add_child(halo); halo.z_index = 7; lens.game = self; add_child(lens)
 	var c := CanvasLayer.new(); c.layer = 2; add_child(c); tally = Tally.new(); tally.game = self; c.add_child(tally); hud = Hud.new(); hud.game = self; c.add_child(hud); touch.game = self; c.add_child(touch)
-	_hero("ashka"); to_title(); var rest_ := Rest.new(); rest_.game = self; add_child(rest_)
+	if Lumen.on: lumen = Lumen.new().begin(self)
+	_hero("ashka"); to_title(); if Dev.here(opts): dev = Dev.new().begin(self)
+	var rest_ := Rest.new(); rest_.game = self; add_child(rest_)
 	if opts.has("hero"): 
 		if opts.has("trip"): set_out(opts.hero)
 		else: start(opts.hero, int(opts.get("level", "1")))
@@ -297,7 +302,7 @@ func _pace(real: float) -> void:
 	if smooth and mode == "play" and not opts.has("shots") and clock > 6: lag = maxf(0, lag + (real if real > 1 / 42.0 else -real))
 
 func _process(real: float) -> void:
-	_pace(real)
+	_pace(real); if dev != null and dev.holds(): dev.hold(minf(real, 1 / 20.0)); return
 	real = minf(real, 1 / 20.0); clock += real; _read(); if bot: _bot(real)
 	stand_t += real; if mode == "title" and stand_t > 13.0 and veil >= 0.99: stand = (stand + 1) % STANDS.size(); stand_t = 0; _camera(0, true)
 	veil = move_toward(veil, 1.0 if mode == "title" and stand_t > 13.0 or mode == "load" and load_t > 1.0 else 0.0, real * 2.4); white = maxf(0, white - real * 2.2); hud.tick(real)
@@ -319,14 +324,15 @@ func _process(real: float) -> void:
 			else: _wake()
 		if mode == "play": _done(); return
 	elif mode == "won" and trip == null and clock > hud.end_at + 2.0 and (input.get("ok", false) or bot): mode = "play"
-	freeze -= real; var dt: float = real * slow * PACE[clampi(int(Save.options.pace), 0, 2)] * (0.04 if freeze > 0 else 1.0); slow = move_toward(slow, 1.0, real * 1.4); hush -= real; if hush > 0: slow = 0.22 # Still Water: everything but you
+	freeze -= real; var dt: float = real * slow * PACE[clampi(int(Save.options.pace), 0, 2)] * (0.04 if freeze > 0 else 1.0) * (dev.C.speed if dev != null else 1.0); slow = move_toward(slow, 1.0, real * 1.4); hush -= real; if hush > 0: slow = 0.22 # Still Water: everything but you
 	day = fmod(day + dt / 480.0, 1.0); Save.run.time += dt
 	run_t -= dt; if run_t <= 0: run_n = 0
 	for q in todo.duplicate(): q[0] -= dt; if q[0] <= 0: todo.erase(q); q[1].call()
 	if pull.size(): pull[1] -= dt; hero.vel.x += signf(pull[0] - hero.position.x) * pull[2] * dt * 2.2; if pull[1] <= 0 or absf(pull[0] - hero.position.x) < 10: pull = []
 	if gap.size(): gap[1] -= dt; if gap[1] <= 0: gap = []
+	if dev != null: dev.tick(dt)
 	hero.tick(dt if hush <= 0 else minf(real, dt * 4)); stream.tick(dt); warm = maxf(0, warm - dt); if warm > 0 and randf() < dt * 26: glow.jet(hero.mid + Vector2(randf_range(-9, 9), 10), Vector2(0, -1), "fire", 1, 60, 0.4, -30)
-	for f in foes.duplicate(): f.tick(dt); if f.state == "dead" and f.dead_t > 1.1: foes.erase(f); f.queue_free()
+	for f in foes.duplicate(): f.tick(dt if dev == null or not dev.frozen(f) else 0.0); if f.state == "dead" and f.dead_t > 1.1: foes.erase(f); f.queue_free()
 	for q in calls.duplicate(): q.tick(dt); if q.done: calls.erase(q); q.queue_free()
 	_brush(); spoils.tick(dt)
 	busy = move_toward(busy, clampf((foes.filter(func(f): return f.state != "dead" and absf(f.position.x - hero.position.x) < 260).size() - 3) / 6.0, 0, 1), dt * 2.0); streak_t -= dt; _whirls(dt); _pools(dt); _shots(dt); _patches(dt); _rollers(dt); lit.tick(dt); grove.tick(dt); glow.tick(dt); _camera(real); _lights(real); _drift(real)
@@ -347,7 +353,7 @@ func _winds(dt: float) -> void:
 func _shine(dt: float) -> void:
 	for c in World.CAMPS: if absf(c - cam.x - 320) < 340: lens.warp(Vector2(c, world.ground(c) - 58), Vector2(22, 34), 1.3, "heat")
 	for q in heat: q[1] -= dt; lens.warp(q[0], Vector2(34, 40), 1.5, "heat")
-	heat = heat.filter(func(q): return q[1] > 0); lens.tick(dt); halo.queue_redraw()
+	heat = heat.filter(func(q): return q[1] > 0); lens.tick(dt); halo.queue_redraw(); if lumen != null: lumen.tick(dt)
 
 func _done() -> void:
 	_impact(get_process_delta_time())
@@ -370,12 +376,14 @@ func _arrive() -> void:
 
 func _read() -> void:
 	if bot: return
+	if dev != null and dev.deafened(): input = {"x": 0.0}; for k in PRESSES: input[k] = false
+	if dev != null and dev.deafened(): touch.fresh = {}; touch.queue_redraw(); return
 	input.x = Input.get_axis("left", "right"); input.x = signf(input.x) if absf(input.x) > 0.3 else 0.0; input.down = Input.is_action_pressed("down"); input.hold_jump = Input.is_action_pressed("jump"); input.hold_attack = Input.is_action_pressed("attack"); input.hold_dash = Input.is_action_pressed("dash"); input.hold_guard = Input.is_action_pressed("guard")
 	for k in PRESSES: input[k] = Input.is_action_just_pressed(k)
 	touch.merge(input); touch.queue_redraw()
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and mode != "play": hud.click(e.position)
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and mode != "play" and (dev == null or not dev.deafened()): hud.click(e.position)
 	elif e is InputEventMouseMotion and mode != "play": hud.hover(e.position)
 
 func _lights(dt: float) -> void:
@@ -775,6 +783,7 @@ func hurt(f: Foe, dmg: float, e: String, push: float, heavy: bool, from_x: float
 	var fed := not chained and Elements.feeds(f.mark, e); if fed: d *= Elements.FAN
 	var crit: bool = not chained and (randf() < Kit.CRIT.chance + mods.crit or trip != null and trip.keen > 0); if crit and trip != null and trip.has("crit"): hero.team[hero.now].cd = maxf(0, hero.team[hero.now].cd - 1.0)
 	if crit: d *= Kit.CRIT.times; stop(0.05); shake(5); sfx.hit("punch", 2, 1.35); glow.burst(f.mid, Color("ffd92e"), 14, 240, 30, 4, 0.5)
+	if dev != null: d *= dev.C.hit
 	if f.broken: d *= 1.5 if m <= 1 else 1.3
 	var was_: String = f.mark; if trip != null: d *= trip.harder(f, e, heavy, chained)
 	tally.count(f, _over(f), d, Tally.kind_of(maxf(m, 1.5) if fed else m, crit))

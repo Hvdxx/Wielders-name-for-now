@@ -12,6 +12,11 @@ A 2D side-view pixel-art action game in **Godot 4.7.2** (GDScript, `gl_compatibi
 - What is said is AIR and EARTH; the ids are still `wind` and `grass`. Reading text goes through `Hud.text`; only the name of an element or a hero is written with `Hud.called`, in its own hand.
 - Helpers for running, pictures, bots and the page are in `tools/dev/`.
 
+## The test build
+- `scripts/dev.gd` (the cheat panel) and `scripts/lumen.gd` (the light being tried out) exist only with the export feature `dev` (preset `Web Test`) or the option `dev`; `light` gives the light alone. The game itself must stay exactly as it is without them, and the two never share a page or a save.
+- New things under trial go behind `Dev` or `Lumen` until the person says to put them in the game. The panel reads the game's own tables, so new gifts, moves, foes, heroes and weather appear in it by themselves.
+- After touching either: `tools/dev/godot.sh h --fixed-fps 60 -s res://tools/dev/press.gd -- hero=juno trip room=6 seed=4 dev` presses every button.
+
 ## Skills
 `.claude/skills/` holds 14 guides chosen from awesome-gamedev-agent-skills (Apache-2.0, see the LICENSE and NOTICE there). Read the one that fits before a change in its area: GDScript, tests, shaders, export, audio, game feel, saves, input, performance, menus, jumping and flight, levels and items, Steam.
 - They describe Godot 4.8 and ordinary scene-based projects. This game is on 4.7.2 and draws and moves things itself, so take their advice and not their scene layouts.

@@ -271,3 +271,15 @@ A test holds every string to about the same damage a second, so a weapon is a wa
 - **The air behind the screens** for air is clouds, feathers and small birds. Never a line with a round end and a tail, anywhere.
 - **The title** is six slanted doors, the chosen one wide (`Screens.title`). Q and E, or a click.
 - **Paused in a run**: the run is a ring round the hero, room by room, and the gifts hang on a thread inside it (`Screens.paused`). The open world still has its old one (`Hud._paused`).
+
+## The test build, and light with a direction (WIELDERS-48)
+The idea came from Wet Pixels (MIT), which lights flat pixel art as if it had depth. It is a renderer of its own for another version of Godot, so none of it is used: this is the same thought done with the lights the game already had.
+
+- **Shape without painting.** Which way a surface faces is worked out in the shader from the picture's own outline and its lights and darks. No second sheet for each hero, nothing more to download, and whatever is added later is lit too.
+- **In steps.** Light falls on people and ground in five hard steps, never a smooth slope, so that it stays rough.
+- **Everything darker, and lights that matter.** Each land has a colour of its own from the sky, which leans with the time of day; the rest is darker by about a third. Fires, blows, shots, doors, lamps and great ones light what is round them (the nine strongest at once, three of them with shadows).
+- **Shadows.** The land and the ledges stop light. Everybody throws their own outline along the ground, away from the strongest light near them, and is darkest under the feet.
+- **Wet ground** in rain, and always in the Drowned Hollow: a sheen, streaks under lights, and people upside down in pieces.
+- **Green is held back** in strong light: nothing here is ever bright green.
+
+The panel (`Dev`) stops the game while it is open, unless told not to. Six pages: cheats, run, gifts, foes, world, light.

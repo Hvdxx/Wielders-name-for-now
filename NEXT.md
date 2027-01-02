@@ -25,6 +25,10 @@ An update is small enough to finish in one sitting: one headline, two or three s
 - [ ] Ask the person how it sounds, and to try it on their phone. Neither has ever been checked.
 - [ ] Music: see whether there is enough of it, and whether each land has its own.
 
+### The test build and its light (WIELDERS-48)
+- [x] A build of its own with a cheat panel, and new light through the whole game.
+- [ ] Ask the person what they think of the light, and how it runs on their phone. Then: into the game, changed, or dropped.
+
 ### 49: a seventh element
 They want ten to twelve in the end. Ask which one first. Ice is the clearest: slow, brittle, breaks into pieces, and answers fire and water. (Others: metal, light, sound, sand, poison, time.)
 - [ ] One finished hero is worth more than three begun: outline, three weapons with their own moves, form, gifts, tree, sign, lettering, reactions, weather, a door on the title.

@@ -1,6 +1,6 @@
 class_name Save
 ## Your progress and your options, kept on the device (user://). In a browser that is the browser's own storage.
-const PATH := "user://wielders.json"
+static var PATH := "user://wielders.json" ## the test build keeps its own (Dev.SAVE)
 const FRESH := {"hero": "", "level": 1, "xp": 0, "learned": {"fire": [], "water": [], "grass": [], "wind": [], "volt": [], "dark": []}, "stone": false, "won": false, "camp": 0, "fires": [0], "seen": ["gloam"], "beasts": [], "boons": [], "allies": [], "tree": 0, "kills": 0, "time": 0.0,
 	"carry": {"fire": 0, "water": 0, "grass": 0, "wind": 0, "volt": 0, "dark": 0}, "bank": {"fire": 0, "water": 0, "grass": 0, "wind": 0, "volt": 0, "dark": 0}, "heat": 0.0, "lost": {}, "tempers": [], "hunt": {}, "turn": 1, "hunted": 0, "open": [], "depth": {}, "arms": {}, "trip": {}, "earned": [], "finds": {"fire": [], "water": [], "grass": [], "wind": [], "volt": [], "dark": []}}
 const TREE := 3          ## goes up when the skill tree changes shape
